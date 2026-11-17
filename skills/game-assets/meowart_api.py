@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.08.1"
+MEOWART_API_CLI_VERSION = "2026.11.18.1"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -3670,6 +3670,7 @@ def submit_hd_gen(
     remove_bg_method: str = "standard",
     generation_model: str = "image-2.5",
     generation_speed: str = "normal",
+    hd_mode: str = "v2",
     reference_file: str = "",
     reference_files: list[str] | None = None,
     project_id: str | None = None,
@@ -3688,6 +3689,7 @@ def submit_hd_gen(
         "remove_bg_method": remove_bg_method,
         "generation_provider": "nanobanana" if generation_model == "nano-banana" else generation_model.replace("image-2.", "image2_") if generation_model in NATIVE_IMAGE2_MODELS else "image2",
         "generation_speed": "normal",
+        "hd_mode": hd_mode,
     }
     if project_id is not None:
         data["project_id"] = project_id
@@ -3783,6 +3785,7 @@ def run_hd_gen(
     remove_bg_method: str = "standard",
     generation_model: str = "image-2.5",
     generation_speed: str = "normal",
+    hd_mode: str = "v2",
     reference_file: str = "",
     reference_files: list[str] | None = None,
     project_id: str | None = None,
@@ -3805,6 +3808,7 @@ def run_hd_gen(
         remove_bg_method=remove_bg_method,
         generation_model=generation_model,
         generation_speed=generation_speed,
+        hd_mode=hd_mode,
         reference_file=reference_file,
         reference_files=reference_files,
         project_id=project_id,
@@ -7875,6 +7879,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hd_submit.add_argument("--direction", default="", help="Preset direction exposed by the selected web preset")
     hd_submit.add_argument(
+        "--hd-mode",
+        default="v2",
+        choices=["v2", "v1"],
+        help="Generation mode: v2 (new, default) restyles the whole preset sheet; v1 is the classic grid fill",
+    )
+    hd_submit.add_argument(
         "--remove-bg-method",
         default="standard",
         choices=["none", "standard", "advanced"],
@@ -10245,6 +10255,7 @@ def main() -> int:
                 "remove_bg_method": args.remove_bg_method,
                 "generation_model": args.generation_model,
                 "generation_speed": "normal",
+                "hd_mode": args.hd_mode,
                 "reference_file": args.reference_file,
                 "reference_files": list(args.reference_files or []),
                 "project_id": args.project_id,
@@ -10263,6 +10274,7 @@ def main() -> int:
                 remove_bg_method=args.remove_bg_method,
                 generation_model=args.generation_model,
                 generation_speed=args.generation_speed,
+                hd_mode=args.hd_mode,
                 reference_file=args.reference_file,
                 reference_files=list(args.reference_files or []),
                 project_id=args.project_id,
@@ -10300,6 +10312,7 @@ def main() -> int:
                 "remove_bg_method": args.remove_bg_method,
                 "generation_model": args.generation_model,
                 "generation_speed": "normal",
+                "hd_mode": args.hd_mode,
                 "reference_file": args.reference_file,
                 "reference_files": list(args.reference_files or []),
                 "project_id": args.project_id,
@@ -10318,6 +10331,7 @@ def main() -> int:
                 remove_bg_method=args.remove_bg_method,
                 generation_model=args.generation_model,
                 generation_speed=args.generation_speed,
+                hd_mode=args.hd_mode,
                 reference_file=args.reference_file,
                 reference_files=list(args.reference_files or []),
                 project_id=args.project_id,

@@ -925,6 +925,15 @@
           ],
           "request_field": "generation_provider"
         },
+        "hd_mode": {
+          "flag": "--hd-mode",
+          "default": "v2",
+          "choices": [
+            "v2",
+            "v1"
+          ],
+          "request_field": "hd_mode"
+        },
         "quality": {
           "flag": "--quality",
           "default": "standard",
