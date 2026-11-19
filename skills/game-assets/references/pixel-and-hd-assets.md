@@ -44,6 +44,7 @@ Use this module to create the base still asset for a character, prop, item, icon
 | Discover large-pixel presets | `large-pixel-template-info` | Choose a supported large canvas shape | Lists only the large-pixel family |
 | Generate a large pixel asset | `large-pixel-gen-run` | Produce a scene, illustration, portrait, building, or other large pixel composition | Requires a preset from large-pixel discovery |
 | Generate a general-purpose 4:3 pixel image or asset pack | `pixel-universal-gen-run` | Produce a normal-view or top-down pixel composition without choosing a preset | Uses the fixed large 4:3 `xlarge` canvas contract |
+| Generate a themed pixel asset sheet | `pixel-asset-pack-run` | Describe the assets with `--requirement`. Choose `--viewpoint top-down\|isometric`, `--resolution 1K\|2K`, and `--remove-bg-method none\|standard` | Defaults to top-down, 1K, and no background removal |
 | Generate one pixel object at a custom size | `custom-size-pixel-gen-run` | Produce one object, or regenerate one source image, at a user-specified width and height | Not suitable for asset packs; less reliable than a matching fixed-size preset |
 | Generate directional character views | `character-multi-view-run` | Produce an eight-direction character set | Requires a stable character reference |
 | Remove a background | `remove-background-run` | Produce a transparent version of an existing asset | Edge quality depends on source complexity |

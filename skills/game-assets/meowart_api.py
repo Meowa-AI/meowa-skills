@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.19.2"
+MEOWART_API_CLI_VERSION = "2026.11.19.3"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -7762,6 +7762,21 @@ def build_parser() -> argparse.ArgumentParser:
     pixel_run.set_defaults(job_name="", template_config="{}")
     add_shared_runtime_args(pixel_run)
 
+    pixel_asset_pack_run = subparsers.add_parser(
+        "pixel-asset-pack-run", help="Generate a top-down or isometric pixel asset pack",
+    )
+    add_shared_path_args(pixel_asset_pack_run)
+    add_shared_runtime_args(pixel_asset_pack_run)
+    pixel_asset_pack_run.add_argument("--requirement", required=True)
+    pixel_asset_pack_run.add_argument("--viewpoint", default="top-down", choices=["top-down", "isometric"])
+    pixel_asset_pack_run.add_argument("--resolution", default="1K", choices=["1K", "2K"])
+    pixel_asset_pack_run.add_argument("--remove-bg-method", default="none", choices=["none", "standard"])
+    pixel_asset_pack_run.add_argument("--reference-file", default="")
+    pixel_asset_pack_run.add_argument("--reference-files", action="append", default=[])
+    pixel_asset_pack_run.set_defaults(
+        template_name="pixel_asset_pack", job_name="", template_config="{}", aspect_ratio="1:1", direction="",
+    )
+
     subparsers.add_parser(
         "large-pixel-template-info",
         help="List large-pixel presets for scenes, illustrations, and other large assets",
@@ -8910,6 +8925,7 @@ def build_parser() -> argparse.ArgumentParser:
         "hd-side-scrolling-map-run",
         "pixel-gen-template-info",
         "pixel-gen-run",
+        "pixel-asset-pack-run",
         "large-pixel-template-info",
         "large-pixel-gen-run",
         "pixel-universal-gen-run",
@@ -10130,7 +10146,7 @@ def main() -> int:
             print(_format_json_for_display(payload))
             return 0
 
-        if args.command == "pixel-gen-run":
+        if args.command in {"pixel-gen-run", "pixel-asset-pack-run"}:
             template_config = _parse_json_arg(args.template_config, name="template_config")
             template_config.update(
                 {
@@ -10140,6 +10156,9 @@ def main() -> int:
             )
             if args.direction:
                 template_config["direction"] = args.direction
+            if args.command == "pixel-asset-pack-run":
+                template_config["viewpoint"] = args.viewpoint
+                template_config["resolution"] = args.resolution
             request_payload = {
                 "template_name": args.template_name,
                 "requirement": args.requirement,
