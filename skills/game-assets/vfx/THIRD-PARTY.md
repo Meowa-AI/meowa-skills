@@ -2,6 +2,8 @@
 
 The knife-trail and afterimage systems reference [Frame-sequence (光台)](https://github.com/zc572667255/Frame-sequence).
 
+The bundled Godot runtime (`godot-sources.zip`) includes pixelfx by Patch and Hugo Duprez (MIT) and its Godot port by winkidney (MIT).
+
 ## pixelfx · LICENSE
 
 MIT License

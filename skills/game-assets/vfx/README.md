@@ -9,11 +9,11 @@ node "<skill-dir>/vfx/cli.cjs" render ice/frost-nova --out ./frost --options '{"
 node "<skill-dir>/vfx/cli.cjs" render swords/sword-rain --out ./sword-rain --options '{"swordPreset":"frost","sword":{"blade":"#54d9ce"}}' --godot
 ```
 
-Use the selected effect's `params` object for its specific controls. `frameCount`, `frameMs`, `scale`, `flip`, `angle`, `seed`, `light` and `palette` use the workshop fields. Flying swords take a `swordPreset` and optional `sword` overrides for blade, guard, runes, glow and other blade details. Check the preset list for valid IDs.
+You can pass the `defaults` object from a standalone effect’s `inspect` output directly to `render --options`. Use the selected effect's `params` object for its specific controls. `frameCount`, `frameMs`, `scale`, `flip`, `angle`, `seed`, `light` and `palette` use the workshop fields. Flying swords take a `swordPreset` and optional `sword` overrides for blade, guard, runes, glow and other blade details. Check the preset list for valid IDs.
 
 ## Apply effects to sprite frames
 
-Run `node "<skill-dir>/vfx/cli.cjs" apply attack.json --out ./attack-vfx --godot`. The input contains ordered PNG frames with optional stage offsets, or a `sheet` object with `image` and `json` pointing to a PNG atlas and its unrotated Aseprite-style frame metadata. Paths are relative to the project JSON.
+Run `node "<skill-dir>/vfx/cli.cjs" apply attack.json --out ./attack-vfx --godot`. The input contains ordered PNG frames with optional stage offsets, or a `sheet` object with `image` and `json` pointing to a PNG atlas and its unrotated Aseprite-style frame metadata. Paths are relative to the project JSON. You can use the `defaults` object from `inspect afterimage/<preset>` as an entry in `effects`.
 
 ```json
 {
