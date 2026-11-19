@@ -217,6 +217,14 @@ python3 skills/game-assets/meowart_api.py custom-size-pixel-gen-run \
 - `--strong-pixelation` requires at least one reference. Try it when the reference is low quality or already pixelated, because those sources can encourage copying instead of regeneration. Strong pixelation applies a more forceful redraw step, but it still cannot guarantee a successful result.
 - Inspect the final dimensions, silhouette, readable pixel clusters, and reference fidelity. If the first result is too detailed or too close to the source, simplify the prompt before changing models.
 
+## Pixel character template reskin
+
+Use `pixel-character-reskin-run --reference-image character.png --output-dir <dir>` to reskin a preset's movement with one static PNG, JPEG, or WebP character reference. The default template `wuxia_01` uses 42×42 frames for walking and running in four directions. The template catalog is `GET /api/workflows/pixel_character_reskin/templates`. Use `--template-id` to select a preset from that catalog.
+
+Both `--resolution 1K` (default) and `--resolution 2K` generate walking and running in two stages and export 42×42 frames. Base cost is 20 credits for 1K or 30 for 2K. Standard background removal adds 10 credits for both stages.
+
+The optional `--prompt` describes appearance changes. Choose `--background-color white|green|magenta` (default green) and `--remove-bg-method none|standard` (default none). The workflow returns a final PNG sheet and individual WebP actions. If running fails after walking is complete, the runner reports partial success. Recover an accepted job with `workflow-poll --workflow-id pixel_character_reskin --job-id <id>`.
+
 ## Large-pixel and Pixel Universal generation
 
 Use the large-pixel preset family when a small exact-size character or prop preset does not provide enough canvas space:

@@ -12,6 +12,7 @@ Use this module to select one primary public command. Prefer a specialized capab
 | HD character, prop, icon, or asset pack | `hd-gen-run` | `pixel-and-hd-assets.md` |
 | General generation: freely styled HD or pixel image, character, UI, game background, or batch such as nine props in one sheet | `general-image-run` (default Image2.5; select Image2 or Nano Banana with `--generation-model`) | `pixel-and-hd-assets.md` |
 | Eight-direction character sheet using mirrored or nine-grid generation | `character-multi-view-run` | `pixel-and-hd-assets.md` |
+| Reskin the character in a pixel animation template | `pixel-character-reskin-run` | [Pixel character template reskin](pixel-and-hd-assets.md#pixel-character-template-reskin) |
 | Remove a background | `remove-background-run` | `pixel-and-hd-assets.md` |
 | Convert existing art into crisp pixel art | `pixelate-run` | `pixel-and-hd-assets.md` |
 | Generate a UI sheet, HUD, menu, buttons, icons, or extract UI components | `ui-gen-run` | `ui-and-image-editing.md` |

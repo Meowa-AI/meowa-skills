@@ -882,6 +882,48 @@
         }
       }
     },
+    "pixel_character_reskin": {
+      "command": "pixel-character-reskin-run",
+      "web_sources": [
+        "components/SettingsPanel.tsx",
+        "components/Workspace.tsx",
+        "services/customWorkflowService.ts"
+      ],
+      "parameters": {
+        "template_id": {
+          "flag": "--template-id",
+          "default": "wuxia_01",
+          "request_field": "template_id"
+        },
+        "reference_image": {
+          "flag": "--reference-image",
+          "request_field": "reference_image"
+        },
+        "prompt": {
+          "flag": "--prompt",
+          "default": "",
+          "request_field": "values.prompt"
+        },
+        "resolution": {
+          "flag": "--resolution",
+          "default": "1K",
+          "choices": ["1K", "2K"],
+          "request_field": "values.resolution"
+        },
+        "background_color": {
+          "flag": "--background-color",
+          "default": "green",
+          "choices": ["white", "green", "magenta"],
+          "request_field": "values.background_color"
+        },
+        "remove_bg_method": {
+          "flag": "--remove-bg-method",
+          "default": "none",
+          "choices": ["none", "standard"],
+          "request_field": "values.remove_bg_method"
+        }
+      }
+    },
     "large_pixel_preset": {
       "command": "large-pixel-gen-run",
       "web_sources": [

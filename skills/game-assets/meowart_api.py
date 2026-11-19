@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.18.1"
+MEOWART_API_CLI_VERSION = "2026.11.19.2"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -1772,6 +1772,7 @@ _WORKFLOW_FINAL_OUTPUT_FIELDS: dict[str, frozenset[str]] = {
     "meowa_animation": frozenset({"video_path", "background_video_path", "audio_path", "url"}),
     "one_click_pixelate": frozenset({"output_path"}),
     "one_click_upgrade": frozenset({"output_paths"}),
+    "pixel_character_reskin": frozenset({"output_paths"}),
     "pixel_gen": frozenset({"final_sprite", "final_sprite_paths", "sprite_pack_preview_path", "output_url", "url"}),
     "pixel_gen_general": frozenset({"final_sprite_paths", "sprite_pack_preview_path", "url"}),
     "pixel_gen_grid_24px": frozenset({"final_sprite_paths", "sprite_pack_preview_path", "url"}),
@@ -1920,6 +1921,8 @@ def _looks_like_downloadable_output_url(key: str, url: str, *, workflow_id: str 
     allowed_fields = _WORKFLOW_FINAL_OUTPUT_FIELDS.get(normalized_workflow_id)
     if not allowed_fields:
         return False
+    if normalized_workflow_id == "pixel_character_reskin":
+        return key_parts == ["result", "output_paths"]
     if normalized_workflow_id == "animate" and _is_declared_animate_download_url(key_parts, parsed):
         return True
 
@@ -2367,6 +2370,60 @@ def submit_custom_workflow(
     if response.status_code >= 400:
         raise RuntimeError(_format_json_for_display(payload))
     return payload
+
+
+def submit_pixel_character_reskin(*, args: argparse.Namespace, verify: bool) -> dict[str, Any]:
+    reference = Path(args.reference_image).expanduser().resolve()
+    if not reference.is_file():
+        raise FileNotFoundError(f"image upload not found: {reference}")
+    mime_type = _mime_for_path(reference)
+    if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
+        raise ValueError("character reference must be a PNG, JPEG, or WebP image")
+    endpoint = "/api/workflows/pixel_character_reskin/templates"
+    response, catalog = _request_json(
+        method="GET", url=_normalize_base_url(args.api_base, endpoint),
+        headers=_base_headers(args.api_key), timeout=args.timeout, verify=verify,
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(_format_json_for_display(catalog))
+    template = _custom_workflow_catalog_item(catalog, "pixel_character_reskin", args.template_id)
+    schema_version = str(template.get("schema_version") or "").strip()
+    if not schema_version:
+        raise ValueError("pixel character reskin catalog is missing the form version")
+
+    project_id, thread_id = prepare_workflow_project_context(
+        api_base=args.api_base, api_key=args.api_key, title="Pixel Character Reskin",
+        project_id=args.project_id, thread_id=args.thread_id, timeout=args.timeout, verify=verify,
+    )
+    operation_id = f"pixel-character-reskin:{uuid.uuid4().hex}"
+    request_message_id = _create_workflow_source_message(
+        api_base=args.api_base, api_key=args.api_key, project_id=project_id, thread_id=thread_id,
+        prompt=args.prompt.strip() or f"Reskin with {template['template_title']}",
+        timeout=args.timeout, verify=verify, client_id=operation_id,
+    )
+    payload = {
+        "schema_version": schema_version,
+        "project_id": project_id,
+        "thread_id": thread_id,
+        "client_operation_id": operation_id,
+        "values": {
+            "prompt": args.prompt.strip(),
+            "background_color": args.background_color,
+            "resolution": args.resolution,
+            "remove_bg_method": args.remove_bg_method,
+        },
+    }
+    response, submitted = _request_json(
+        method="POST",
+        url=_normalize_base_url(args.api_base, f"{endpoint}/{quote(args.template_id, safe='')}/jobs"),
+        headers={**_base_headers(args.api_key), "X-Meowa-Request-Message-Id": request_message_id},
+        data={"payload": json.dumps(payload, ensure_ascii=False)},
+        files=[("reference_image", (reference.name, reference.read_bytes(), mime_type))],
+        timeout=args.timeout, verify=verify,
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(_format_json_for_display(submitted))
+    return submitted
 
 
 def _save_custom_workflow_outputs(
@@ -7067,7 +7124,7 @@ class GameAssetsArgumentParser(argparse.ArgumentParser):
         finally:
             for action, choices, help_text in help_actions:
                 action.choices, action.help = choices, help_text
-        if parsed.command in {"image-expander-run", "image-expander-prompt", "custom-workflow-run"} and parsed.thread_id and not parsed.project_id:
+        if parsed.command in {"image-expander-run", "image-expander-prompt", "custom-workflow-run", "pixel-character-reskin-run"} and parsed.thread_id and not parsed.project_id:
             self.error("--thread-id requires --project-id")
         if parsed.command in {"animate-run", "animate-submit"}:
             if parsed.intelligence == "standard" and parsed.output_frames not in {4, 6, 8, 10, 12, 16}:
@@ -8580,6 +8637,19 @@ def build_parser() -> argparse.ArgumentParser:
     custom_workflow_run.add_argument("--project-id", default="", help="Reuse a project; omitted creates a project and default chat")
     custom_workflow_run.add_argument("--thread-id", default="", help="Reuse a chat; omitted uses the project's active chat")
 
+    pixel_reskin_run = subparsers.add_parser(
+        "pixel-character-reskin-run", help="Reskin the character in a pixel animation template",
+    )
+    add_shared_path_args(pixel_reskin_run)
+    pixel_reskin_run.add_argument("--template-id", default="wuxia_01", help="Template ID from the workflow catalog")
+    pixel_reskin_run.add_argument("--reference-image", required=True, help="One static character appearance image")
+    pixel_reskin_run.add_argument("--prompt", default="", help="Optional appearance changes")
+    pixel_reskin_run.add_argument("--resolution", default="1K", choices=["1K", "2K"])
+    pixel_reskin_run.add_argument("--background-color", default="green", choices=["white", "green", "magenta"])
+    pixel_reskin_run.add_argument("--remove-bg-method", default="none", choices=["none", "standard"])
+    pixel_reskin_run.add_argument("--project-id", default="", help="Reuse an existing project")
+    pixel_reskin_run.add_argument("--thread-id", default="", help="Reuse a chat in the selected project")
+
     animate_submit_parser = subparsers.add_parser("animate-submit", help="Submit an animate job")
     add_shared_path_args(animate_submit_parser)
     animate_submit_parser.add_argument("--image-file", required=True)
@@ -8872,6 +8942,7 @@ def build_parser() -> argparse.ArgumentParser:
         "free-credits",
         "custom-workflow-list",
         "custom-workflow-run",
+        "pixel-character-reskin-run",
         "animate-run",
         "meowa-animation-run",
         "meowa-animation-edit-run",
@@ -9224,6 +9295,26 @@ def main() -> int:
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_public_json(_local_run_summary(submit_payload=submitted, final_payload=final, downloads=downloads)))
             return _command_exit_code(0 if str(final.get("status") or "").lower() == "success" else 1)
+
+        if args.command == "pixel-character-reskin-run":
+            submitted = submit_pixel_character_reskin(args=args, verify=verify)
+            final = wait_submitted_workflow_job(
+                api_base=args.api_base, api_key=args.api_key, submit_payload=submitted,
+                label="pixel-character-reskin", timeout=args.timeout, max_wait=args.max_wait,
+                poll_interval=args.poll_interval, verify=verify,
+            )
+            output_dir, downloads = _save_run_outputs(
+                output_root=str(effective_output_dir), slug_seed="pixel-character-reskin",
+                submit_payload=submitted, final_payload=final, timeout=args.timeout, verify=verify,
+                api_key=args.api_key, no_download=args.no_download, workflow_id="pixel_character_reskin",
+            )
+            print(f"[INFO] saved_dir={output_dir}")
+            result = final.get("result")
+            metadata = result.get("metadata") if isinstance(result, dict) else None
+            summary = _local_run_summary(submit_payload=submitted, final_payload=final, downloads=downloads)
+            summary["partial_success"] = isinstance(metadata, dict) and metadata.get("partial_success") is True
+            print(_format_public_json(summary))
+            return _command_exit_code(0 if str(final.get("status") or "").lower() in {"success", "completed"} else 1)
 
         if args.command == "custom-workflow-list":
             payload = list_custom_workflows(
