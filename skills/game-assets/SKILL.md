@@ -1,9 +1,11 @@
 ---
 name: game-assets
-description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image and frame edits, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
+description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image and frame edits, local game VFX, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
 ---
 
 # Meowa Game Assets
+
+For local game VFX, open the [VFX Workshop](vfx/README.md). It renders pixel effects and flying swords, adds blade trails, afterimages, layer effects and glow to sprite animations, and exports transparent sprite sheets with timing and anchors or runnable Godot 4 projects. Use this route directly for VFX on existing art.
 
 For playable TypeScript/Three.js games, use the developer-only beta [Game development workbench](references/game-development.md). It supports a separate owned game library, idea-based creation without automatic execution, development tasks, activity replay, cancellation, private previews, owned image imports, saved source export, and explicit publishing/unpublishing when enabled. Publish only when the user requests public access.
 
@@ -142,7 +144,9 @@ Do not run standalone pixelation after any Meowa pixel-generation command. Pixel
 
 ## Local tools
 
-Local tools live in `scripts/`; invoke them directly with `python3`, independently of `meowart_api.py` and account authentication. Keep the complete Skill folder when installing or updating it. Each tool exposes `--help`.
+Local tools run without account authentication. Keep the complete Skill folder when installing or updating it. Python tools in `scripts/` and the Node.js VFX CLI expose `--help`.
+
+- **VFX Workshop:** `node <skill-dir>/vfx/cli.cjs` uses Node.js 18+ to render effects and export PNG sprite sheets or Godot projects. See [VFX Workshop](vfx/README.md).
 
 - **Complex-pattern splitting:** `python3 <skill-dir>/scripts/split-components.py <sheet.png> --output-dir <new-directory>` separates disconnected shapes into transparent PNGs and writes their original placement in `final_outputs.json`. It uses only the Python standard library. Read [local tools](references/local-tools.md) for options and PNG limits.
 - **Map previews:** `scripts/build-map-preview.py` and `scripts/map-preview-server.py`; see [Maps, tiles, and textures](references/maps-tiles-and-textures.md).

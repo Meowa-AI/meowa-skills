@@ -17,6 +17,8 @@ Provider credentials, provider selection, model names, sampling controls, intern
 
 ## Install
 
+The local [VFX Workshop](skills/game-assets/vfx/README.md) requires Node.js 18 or later. Run `node skills/game-assets/vfx/cli.cjs --help` to verify the VFX entry point.
+
 Copy the skill into your Codex skills directory and install the runner dependency:
 
 ```bash
@@ -93,6 +95,11 @@ skills/game-assets/
 │   ├── pixel-and-hd-assets.md
 │   ├── running-and-outputs.md
 │   └── ui-and-image-editing.md
+├── vfx/
+│   ├── README.md
+│   ├── cli.cjs
+│   ├── godot-sources.zip
+│   └── THIRD-PARTY.md
 └── meowart_api.py
 ```
 
