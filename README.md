@@ -98,6 +98,7 @@ skills/game-assets/
 ├── vfx/
 │   ├── README.md
 │   ├── cli.cjs
+│   ├── decode_image.py
 │   ├── godot-sources.zip
 │   └── THIRD-PARTY.md
 └── meowart_api.py

@@ -29,6 +29,7 @@ Use seamless-image processing mainly for horizontally scrolling backgrounds, ver
 
 ### Sprite animation
 
+- To add deterministic VFX, blade trails, afterimages or glow to existing GIF/WebP frames, use the local [VFX Workshop](../vfx/README.md).
 - Apply the complete high-quality animation workflow above before generation.
 - Use `meowa-animation-run` for the web-default frame animation. The established `animate-run` and `keyframes-run` modes remain separate options; their general frame mode outputs at no more than 480p even with a larger source.
 - Re-edit a generated GIF or WebP with `animation-edit-run` to change character appearance or effects at lower cost. Frame editing can reskin the animation, but it generally cannot change the underlying motion.
