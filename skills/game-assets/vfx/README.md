@@ -9,7 +9,7 @@ node "<skill-dir>/vfx/cli.cjs" render ice/frost-nova --out ./frost --options '{"
 node "<skill-dir>/vfx/cli.cjs" render swords/sword-rain --out ./sword-rain --options '{"swordPreset":"frost","sword":{"blade":"#54d9ce"}}' --godot
 ```
 
-You can pass the `defaults` object from a standalone effect’s `inspect` output directly to `render --options`. Use the selected effect's `params` object for its specific controls. `frameCount`, `frameMs`, `scale`, `flip`, `angle`, `seed`, `light` and `palette` use the workshop fields. Flying swords take a `swordPreset` and optional `sword` overrides for blade, guard, runes, glow and other blade details. Check the preset list for valid IDs.
+You can pass the `defaults` object from a standalone effect’s `inspect` output directly to `render --options`. Use the selected effect's `params` object for its specific controls. `frameCount`, `frameMs`, `scale`, `flip`, `angle`, `seed`, `light` and `palette` use the workshop fields. Flying swords take a `swordPreset` and optional `sword` overrides for blade, guard, runes, glow and other blade details. Check the preset list for valid IDs. The local sheet limit is 24 million pixels. For a large standalone effect such as `explosions/nuke`, use `--options '{"frameMs":50}'` to sample the full effect with fewer frames.
 
 ## Apply effects to sprite frames
 
