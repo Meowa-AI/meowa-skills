@@ -149,9 +149,10 @@ Local tools run without account authentication. Keep the complete Skill folder w
 - **VFX Workshop:** `node <skill-dir>/vfx/cli.cjs` uses Node.js 18+ to render effects and export PNG sprite sheets or Godot projects. See [VFX Workshop](vfx/README.md).
 
 - **Complex-pattern splitting:** `python3 <skill-dir>/scripts/split-components.py <sheet.png> --output-dir <new-directory>` separates disconnected shapes into transparent PNGs and writes their original placement in `final_outputs.json`. It uses only the Python standard library. Read [local tools](references/local-tools.md) for options and PNG limits.
+- **Palette recolor:** `python3 <skill-dir>/scripts/palette-remap.py <sprite.png> --palette pico-8 --output <new.png>` maps pixel art onto a built-in game palette (`--list-palettes`) or `--colors`, free and offline, matching the web 调色盘 tool. See [local tools](references/local-tools.md#palette-recolor).
 - **Map previews:** `scripts/build-map-preview.py` and `scripts/map-preview-server.py`; see [Maps, tiles, and textures](references/maps-tiles-and-textures.md).
 
-For local splitting, use the local-tool instructions directly; API authentication, submission, and polling steps below do not apply.
+For local splitting and palette recolor, use the local-tool instructions directly; API authentication, submission, and polling steps below do not apply.
 
 ## Combine modules deliberately
 

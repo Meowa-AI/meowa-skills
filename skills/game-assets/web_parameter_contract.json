@@ -49,6 +49,88 @@
           "default": 0.02
         }
       }
+    },
+    "palette_remap": {
+      "script": "scripts/palette-remap.py",
+      "palettes": "assets/game_palettes.json",
+      "web_sources": [
+        "utils/paletteRemap.ts:remapImageToPalette",
+        "components/PaletteRemapControl.tsx",
+        "components/pixel-editor/PixelEditorApp.jsx:applyPaletteRemap"
+      ],
+      "parameters": {
+        "palette": {
+          "flag": "--palette"
+        },
+        "preset": {
+          "flag": "--preset",
+          "default": "balanced",
+          "choices": [
+            "balanced",
+            "keep_detail",
+            "clean",
+            "dither"
+          ]
+        },
+        "smoothness": {
+          "flag": "--smoothness",
+          "default": 1.0
+        },
+        "denoise": {
+          "flag": "--denoise",
+          "default": 0.5
+        },
+        "detail": {
+          "flag": "--detail",
+          "default": 0.5
+        },
+        "color_metric": {
+          "flag": "--color-metric",
+          "default": "ciede2000",
+          "choices": [
+            "ciede2000",
+            "oklab"
+          ]
+        },
+        "dither_strength": {
+          "flag": "--dither-strength",
+          "default": 0.28
+        }
+      },
+      "presets": {
+        "balanced": {
+          "mode": "smooth_error",
+          "smoothness": 1.0,
+          "denoise": 0.5,
+          "detail": 0.5,
+          "color_metric": "ciede2000",
+          "dither_strength": 0.28
+        },
+        "keep_detail": {
+          "mode": "smooth_error",
+          "smoothness": 0.7,
+          "denoise": 0.5,
+          "detail": 1.0,
+          "color_metric": "ciede2000",
+          "dither_strength": 0.28
+        },
+        "clean": {
+          "mode": "smooth_error",
+          "smoothness": 2.0,
+          "denoise": 1.0,
+          "detail": 0.0,
+          "color_metric": "ciede2000",
+          "dither_strength": 0.28
+        },
+        "dither": {
+          "mode": "ramp_dither",
+          "smoothness": 1.0,
+          "denoise": 0.5,
+          "detail": 0.5,
+          "color_metric": "ciede2000",
+          "dither_strength": 0.28
+        }
+      }
     }
   },
   "features": {
