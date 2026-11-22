@@ -55,8 +55,7 @@ Use a generated still asset as input to image editing, directional-view generati
 For pixel sprites, choose by production goal:
 
 - Use preset-driven `pixel-gen-run` when exact dimensions or the highest available pixel quality matter.
-- Use `custom-size-pixel-gen-run` only when the requested width and height do not match a suitable fixed preset. It targets the requested dimensions but is less reliable than 32px, 64px, and other preset-driven templates.
-- Use `custom-size-pixel-gen-run` for one object or to regenerate one source image at a specified pixel size. Do not use it to generate an asset pack.
+- Use `custom-size-pixel-gen-run` for one object at a requested pixel size or to redraw one source design whose proportions and style may be altered by a template. Check the resulting dimensions and use a template for fixed-size asset packs.
 - Use the general pixel canvas through `pixel-universal-gen-run` for asset packs, low-cost high-volume sprite batches, and fast prototypes. Its built-in 4:3 `xlarge` mode includes asset-pack optimizations and allows many assets with different sizes to share one freer canvas. Expect lower fidelity and weaker exact-size control than preset-driven generation.
 
 ## Preset-driven generation
@@ -207,7 +206,7 @@ python3 skills/game-assets/meowart_api.py custom-size-pixel-gen-run \
   --output-dir <output-dir>
 ```
 
-- Prefer a matching fixed-size preset whenever one exists. User-specified dimensions are supported when they fit the generation canvas, but generation is less reliable than a purpose-built 32px, 64px, or similar preset.
+- Prefer a matching fixed-size preset when its style and layout suit the asset and fixed dimensions matter most. For a source design that needs its own proportions and style, see the [HD image to pixel art tutorial](../tutorials/hd-to-pixel.md) for 3D-style references and canvas selection.
 - Generate one object at a time. This mode is also suitable for converting one specified-size source image into a new pixel-art result, but it is not suitable for an asset pack.
 - For an asset pack, use `pixel-universal-gen-run`. Its built-in 4:3 `xlarge` mode contains asset-pack optimizations and offers enough freedom to produce many differently sized assets in one image. Prefer a basic fixed template when one fits, because it remains more reliable than the freer large canvas.
 - Text-only generation is relatively stable. Reference-guided generation is less stable, especially for complex references, so expect to test and refine the prompt.
@@ -215,7 +214,7 @@ python3 skills/game-assets/meowart_api.py custom-size-pixel-gen-run \
 - Use Nano Banana by default. `--generation-model image-2` is available for comparison when the default result is unsuitable.
 - Background removal is intentionally disabled in this command. First approve the generated image, then call `remove-background-run`; this avoids paying for background removal on generations that will be discarded.
 - Fill-canvas is enabled by default. It asks the subject to occupy as much of the target frame as its shape allows, which can bring the result closer to the requested size. It cannot make incompatible geometry fit: a standing character may still leave horizontal space on a wide canvas. Pass `--no-fill-canvas` when preserving breathing room or proportions matters more.
-- `--strong-pixelation` requires at least one reference. Try it when the reference is low quality or already pixelated, because those sources can encourage copying instead of regeneration. Strong pixelation applies a more forceful redraw step, but it still cannot guarantee a successful result.
+- `--strong-pixelation` requires at least one reference and redraws it in HD 3D style before pixel generation. Try it when the reference is already pixelated and its original grid may carry over into the redraw.
 - Inspect the final dimensions, silhouette, readable pixel clusters, and reference fidelity. If the first result is too detailed or too close to the source, simplify the prompt before changing models.
 
 ## Pixel character template reskin
