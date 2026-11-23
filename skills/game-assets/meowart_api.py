@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.19.4"
+MEOWART_API_CLI_VERSION = "2026.11.23.1"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -4868,6 +4868,33 @@ IMAGE_EXPANDER_MAX_COORD = 16
 IMAGE_EXPANDER_DIRECTIONS = ["center", "top", "left", "right", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]
 
 
+def submit_image_analysis(*, args: argparse.Namespace, verify: bool) -> dict[str, Any]:
+    headers = _base_headers(args.api_key)
+    if args.idempotency_key:
+        headers["Idempotency-Key"] = args.idempotency_key
+    _, payload = _request_json(
+        method="POST",
+        url=f"{args.api_base.rstrip('/')}/api/workflows/image_analysis",
+        headers=headers,
+        timeout=args.timeout,
+        verify=verify,
+        data={"prompt": args.prompt, "quality": args.quality, "output_format": args.output_format},
+        files={"reference_image": _upload_part(args.reference_image, label="reference image")},
+    )
+    return payload
+
+
+def image_analysis_result(final: dict[str, Any]) -> dict[str, Any]:
+    result = final.get("result")
+    if not isinstance(result, dict):
+        raise ValueError("Image analysis result is missing")
+    mode = result.get("output_mode")
+    analysis = result.get("analysis")
+    if not ((mode == "json" and isinstance(analysis, dict)) or (mode == "text" and isinstance(analysis, str))):
+        raise ValueError("Invalid image analysis result")
+    return {"output_mode": mode, "analysis": analysis}
+
+
 def submit_image_expander(*, args: argparse.Namespace, verify: bool) -> dict[str, Any]:
     """Mirror the asset-backed web tile submission and prompt rewrite."""
     headers = {**_base_headers(args.api_key), "Content-Type": "application/json"}
@@ -7516,6 +7543,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_shared_path_args(general_image_poll)
     general_image_poll.add_argument("--api-job-id", "--job-id", dest="api_job_id", required=True)
 
+    analysis_run = subparsers.add_parser("image-analysis-run", help="Analyze one reference image and return text or JSON")
+    analysis_run.add_argument("--reference-image", required=True, help="Local JPEG, PNG, or WebP")
+    analysis_run.add_argument("--prompt", required=True, help="What to analyze")
+    analysis_run.add_argument("--output-format", default="", help="JSON field list or natural-language format")
+    analysis_run.add_argument("--quality", choices=["standard", "medium", "advanced"], default="medium")
+    analysis_run.add_argument("--idempotency-key", default="", help="Reuse a submission key when retrying")
+    analysis_poll = subparsers.add_parser("image-analysis-poll", help="Recover a completed image analysis")
+    analysis_poll.add_argument("--api-job-id", "--job-id", dest="api_job_id", required=True)
+
     for command in ("image-expander-run", "image-expander-prompt"):
         expansion = subparsers.add_parser(command, help="Expand a neighboring map tile" if command.endswith("run") else "Rewrite an editable map expansion prompt")
         add_shared_path_args(expansion)
@@ -8908,6 +8944,7 @@ def build_parser() -> argparse.ArgumentParser:
         "nano-banana-run",
         "image-2-run",
         "image-2.5-run",
+        "image-analysis-run",
         "image-expander-run",
         "image-expander-prompt",
         "image-expander-export",
@@ -9254,6 +9291,24 @@ def main() -> int:
             return _command_exit_code(
                 0 if str(job.get("status") or "").strip().lower() == "success" else 1
             )
+
+        if args.command in {"image-analysis-run", "image-analysis-poll"}:
+            if args.command == "image-analysis-run":
+                receipt = submit_image_analysis(args=args, verify=verify)
+                job_id = receipt.get("job_id")
+            else:
+                job_id = args.api_job_id
+            if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+                raise ValueError("Invalid image analysis job ID")
+            final = wait_submitted_workflow_job(
+                api_base=args.api_base, api_key=args.api_key, submit_payload={"job_id": job_id},
+                label="image-analysis", timeout=args.timeout, max_wait=args.max_wait,
+                poll_interval=args.poll_interval, verify=verify,
+            )
+            if final.get("status") not in {"success", "completed"}:
+                return 1
+            print(json.dumps(image_analysis_result(final), ensure_ascii=False, indent=2))
+            return 0
 
         if args.command == "image-expander-export":
             output = export_image_expander(args=args, verify=verify, output_root=str(effective_output_dir))

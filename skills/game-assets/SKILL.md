@@ -1,9 +1,11 @@
 ---
 name: game-assets
-description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image and frame edits, local game VFX, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
+description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image analysis, image and frame edits, local game VFX, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
 ---
 
 # Meowa Game Assets
+
+Use `image-analysis-run` to analyze one reference image against a prompt. See [image analysis](references/ui-and-image-editing.md#image-analysis) for text, JSON fields, and quality options.
 
 For local game VFX, open the [VFX Workshop](vfx/README.md). It renders pixel effects and flying swords, adds blade trails, afterimages, layer effects and glow to sprite animations, and exports transparent sprite sheets with timing and anchors or runnable Godot 4 projects. Use this route directly for VFX on existing art.
 

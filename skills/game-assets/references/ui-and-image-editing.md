@@ -299,3 +299,20 @@ python3 meowart_api.py smart-ui-split-poll --job-id "$JOB_ID"
 | `--call-count` | `4`, `6`, `8` | `6` |
 
 The command can use an existing project with `--project-id` and optionally `--thread-id`. Otherwise, it creates a project.
+
+## Image analysis
+
+Use one JPEG, PNG, or WebP file up to 10 MiB with a prompt identifying what to analyze.
+
+```bash
+python <skill-dir>/meowart_api.py image-analysis-run \
+  --reference-image character.png --prompt 'Describe the character’s visible appearance' \
+  --quality medium \
+  --output-format '[{"key":"appearance","description":"Visible appearance"},{"key":"pose","enum":["standing","sitting","unclear"]}]'
+```
+
+- `--quality` accepts `standard`, `medium` (default), or `advanced`. Read the current costs from `GET /api/workflows/image_analysis`.
+- For text, omit `--output-format` or give a natural-language format, such as `One line for the conclusion and one for visual evidence`.
+- For JSON, use a field list. Each field accepts `key`, an optional `description`, and an optional scalar example `value`. Use `enum` for allowed values, `fields` for nesting, `items` for array elements, and `nullable: true` to allow null.
+- Use `image-analysis-poll --job-id <id>` to recover the final result, and reuse `--idempotency-key` when retrying a submission with the same inputs.
+- The service can try a backup model within the same job. A successful backup uses the selected quality's credit price.
