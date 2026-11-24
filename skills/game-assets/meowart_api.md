@@ -158,13 +158,12 @@ Image2.5 通用生成支持 `--remove-bg-method none|standard`，默认 `none`�
 
 `meowa-animation-run --resolution 1080p` keeps the 1080P Fast route (30/35 generation credits for Standard/Detailed at 1–2 seconds (35/40 at 3–4 seconds)). `--resolution 1080p_full` selects the original 480P/720P model and prompt format at 1080P with 20/30 steps (40/45 generation credits at 1–2 seconds; 45/50 at 3–4 seconds). Both options default to no background removal; 480P/720P remain unchanged.
 
-The Animation Edit tab has a required MP4/animated GIF/WebP reference and an optional static appearance image.
+The Animation Edit tab accepts 0–1 reference video (MP4/animated GIF/WebP, ≤4.5s) and 0–3 reference images (at least one media input required).
 `meowa-animation-edit-prompts --video-file motion.webp --edit-intent 'Replace the character' [--image-file panda.png]`
-returns three reviewable strings. Pass the reviewed `--edit-intent`, `--video-description` and `--image-description`
-to `meowa-animation-edit-run` with the same media. Descriptions start empty; generation requires edit intent and video content, plus image content with an image reference. Polishing is manual and optional.
-References are limited to 4.5 seconds. Output duration is selected automatically: up to 2 seconds → 16 frames, up to 3 seconds → 24 frames, up to 4.5 seconds → 32 frames (4–4.5 seconds stay on the 4-second tier). Generation uses 56/73/90 frames at 24fps; final media uses 8fps. Detailed quality, Pixel/480p and standard removal are defaults. Generation costs 15 credits for 2 seconds or 20 for 3–4 seconds; removal adds 5 per batch, and HD 720p adds 10. Only final media is downloaded.
+returns two reviewable strings (`edit_intent`, `video_description`). Pass the reviewed fields to `meowa-animation-edit-run` with the same media. Polishing is manual and optional.
+References are limited to 4.5 seconds. When `--duration-seconds` is omitted with a reference video, duration tier is automatic (≤2s → 16 frames, ≤3s → 24, ≤4.5s → 32) and output frame delays are retimed to match Video 1's duration without dropping frames; pass `--duration-seconds 2|3|4` to override explicitly. Generation uses 56/73/90 frames at 24fps. Detailed quality, Pixel/480p, no background removal (`none`), and green screen (`#00b140`) are defaults. Base 480p generation costs 15 credits for 2 seconds or 20 for 3–4 seconds; 720p adds 15 credits (1080p is not supported); uploading a video adds 5 credits, each reference image adds 2 credits, and standard removal adds 5 per batch. Only final media is downloaded.
 
-Video-reference editing: both `meowa-animation-edit-prompts` and `meowa-animation-edit-run` accept `--background-color '#RRGGBB'` (default `#ffffff`). The same color fills transparent pixels in every reference-animation frame and the appearance image; opaque pixels are unchanged. Use the same color for polishing and generation. Background filling adds no credits.
+Video-reference editing: both `meowa-animation-edit-prompts` and `meowa-animation-edit-run` accept `--background-color '#RRGGBB'` (default `#00b140` green screen). The same color fills transparent pixels in every reference-animation frame and reference image; opaque pixels are unchanged. Use the same color for polishing and generation. Background filling adds no credits.
 
 Nano Banana exposes one product model. Generation uses Nano Banana 2.1. Generation costs 10/20/40 credits at 1K/2K/4K. Each reference image adds 2 credits.
 

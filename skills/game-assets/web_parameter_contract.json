@@ -2383,12 +2383,15 @@
       "parameters": {
         "video_file": {
           "flag": "--video-file",
-          "request_field": "reference_video"
+          "request_field": "reference_videos",
+          "default": [],
+          "max_count": 1
         },
         "image_file": {
           "flag": "--image-file",
-          "request_field": "reference_image",
-          "default": ""
+          "request_field": "reference_images",
+          "default": [],
+          "max_count": 3
         },
         "edit_intent": {
           "flag": "--edit-intent",
@@ -2397,19 +2400,23 @@
         "video_description": {
           "flag": "--video-description",
           "request_field": "video_description",
-          "default": "",
-          "required_when": "generation; nonblank"
+          "default": ""
         },
-        "image_description": {
-          "flag": "--image-description",
-          "request_field": "image_description",
-          "default": "",
-          "required_when": "generation with image_file; nonblank"
+        "duration_seconds": {
+          "flag": "--duration-seconds",
+          "default": 2,
+          "choices": [
+            2,
+            3,
+            4
+          ],
+          "request_field": "duration_seconds",
+          "notes": "Output duration in seconds (2, 3, or 4); omitted with reference video matches video 1 duration by retiming output frame delays without dropping frames."
         },
         "background_color": {
           "flag": "--background-color",
           "request_field": "background_color",
-          "default": "#ffffff"
+          "default": "#00b140"
         },
         "style_mode": {
           "flag": "--style-mode",
@@ -2428,7 +2435,7 @@
             "720p"
           ],
           "request_field": "resolution",
-          "notes": "Pixel mode requires 480p; HD supports 480p and 720p."
+          "notes": "Both Pixel and HD support 480p and 720p; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
         },
         "alpha_mode": {
           "flag": "--alpha-mode",
@@ -2445,7 +2452,7 @@
         },
         "remove_bg_method": {
           "flag": "--remove-bg-method",
-          "default": "standard",
+          "default": "none",
           "choices": [
             "none",
             "standard"
@@ -2468,16 +2475,6 @@
           "default": false,
           "request_field": "high_frame_rate"
         },
-        "primary_reference": {
-          "flag": "--primary-reference",
-          "default": "video",
-          "choices": [
-            "video",
-            "image"
-          ],
-          "request_field": "primary_reference",
-          "notes": "video: edit the video's character; image: the image character performs the video's action in place. image requires image_file."
-        },
         "auto_scale_to_input": {
           "flag": "--auto-scale-to-input",
           "default": false,
@@ -2487,6 +2484,34 @@
             ]
           },
           "request_field": "auto_scale_to_input"
+        },
+        "output_size_reference": {
+          "flag": "--output-size-reference",
+          "default": "auto",
+          "choices": [
+            "auto",
+            "custom",
+            "video:1",
+            "image:1",
+            "image:2",
+            "image:3"
+          ],
+          "request_field": "output_size_reference"
+        },
+        "output_width": {
+          "flag": "--output-width",
+          "default": null,
+          "request_field": "output_width"
+        },
+        "output_height": {
+          "flag": "--output-height",
+          "default": null,
+          "request_field": "output_height"
+        },
+        "source_padding": {
+          "flag": "--source-padding",
+          "default": "",
+          "request_field": "source_padding"
         }
       },
       "reference_timing": {
@@ -2515,12 +2540,15 @@
       "parameters": {
         "video_file": {
           "flag": "--video-file",
-          "request_field": "reference_video"
+          "request_field": "reference_videos",
+          "default": [],
+          "max_count": 1
         },
         "image_file": {
           "flag": "--image-file",
-          "request_field": "reference_image",
-          "default": ""
+          "request_field": "reference_images",
+          "default": [],
+          "max_count": 3
         },
         "edit_intent": {
           "flag": "--edit-intent",
@@ -2531,10 +2559,15 @@
           "request_field": "video_description",
           "default": ""
         },
-        "image_description": {
-          "flag": "--image-description",
-          "request_field": "image_description",
-          "default": ""
+        "duration_seconds": {
+          "flag": "--duration-seconds",
+          "default": 2,
+          "choices": [
+            2,
+            3,
+            4
+          ],
+          "request_field": "duration_seconds"
         },
         "output_language": {
           "flag": "--output-language",
@@ -2548,7 +2581,7 @@
         "background_color": {
           "flag": "--background-color",
           "request_field": "background_color",
-          "default": "#ffffff"
+          "default": "#00b140"
         },
         "style_mode": {
           "flag": "--style-mode",
@@ -2567,7 +2600,7 @@
             "720p"
           ],
           "request_field": "resolution",
-          "notes": "Pixel mode requires 480p; HD supports 480p and 720p."
+          "notes": "Both Pixel and HD support 480p and 720p; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
         },
         "alpha_mode": {
           "flag": "--alpha-mode",
@@ -2584,7 +2617,7 @@
         },
         "remove_bg_method": {
           "flag": "--remove-bg-method",
-          "default": "standard",
+          "default": "none",
           "choices": [
             "none",
             "standard"
@@ -2607,15 +2640,6 @@
           "default": false,
           "request_field": "high_frame_rate"
         },
-        "primary_reference": {
-          "flag": "--primary-reference",
-          "default": "video",
-          "choices": [
-            "video",
-            "image"
-          ],
-          "request_field": "primary_reference"
-        },
         "auto_scale_to_input": {
           "flag": "--auto-scale-to-input",
           "default": false,
@@ -2625,6 +2649,34 @@
             ]
           },
           "request_field": "auto_scale_to_input"
+        },
+        "output_size_reference": {
+          "flag": "--output-size-reference",
+          "default": "auto",
+          "choices": [
+            "auto",
+            "custom",
+            "video:1",
+            "image:1",
+            "image:2",
+            "image:3"
+          ],
+          "request_field": "output_size_reference"
+        },
+        "output_width": {
+          "flag": "--output-width",
+          "default": null,
+          "request_field": "output_width"
+        },
+        "output_height": {
+          "flag": "--output-height",
+          "default": null,
+          "request_field": "output_height"
+        },
+        "source_padding": {
+          "flag": "--source-padding",
+          "default": "",
+          "request_field": "source_padding"
         }
       },
       "reference_timing": {

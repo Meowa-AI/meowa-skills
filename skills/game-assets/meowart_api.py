@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.23.1"
+MEOWART_API_CLI_VERSION = "2026.11.24.4"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -8739,18 +8739,19 @@ def build_parser() -> argparse.ArgumentParser:
     add_shared_runtime_args(animate_run_parser)
 
     for edit_command in ("meowa-animation-edit-run", "meowa-animation-edit-prompts"):
-        edit_parser = subparsers.add_parser(edit_command, help="Edit a motion reference or prepare reviewable edit text")
+        edit_parser = subparsers.add_parser(edit_command, help="Generate an omni-reference animation (0-1 video + 0-3 images) or prepare reviewable prompt text")
         add_shared_path_args(edit_parser)
         add_shared_runtime_args(edit_parser)
-        edit_parser.add_argument("--video-file", required=True)
-        edit_parser.add_argument("--image-file", default="")
+        edit_parser.add_argument("--video-file", action="append", default=[], help="Reference video path (at most 1; optional when images are provided)")
+        edit_parser.add_argument("--image-file", action="append", default=[], help="Reference image path (repeatable, up to 3)")
         edit_parser.add_argument("--edit-intent", required=True)
         edit_parser.add_argument("--video-description", default="")
-        edit_parser.add_argument("--image-description", default="")
+        edit_parser.add_argument("--duration-seconds", type=int, choices=[2, 3, 4], default=2, action=_StoreExplicitArgument, help="Output duration in seconds (2, 3, or 4); defaults to first reference video tier when omitted")
+        edit_parser.set_defaults(duration_seconds_explicit=False)
         edit_parser.add_argument("--style-mode", choices=["pixel", "hd"], default="pixel")
-        edit_parser.add_argument("--resolution", choices=["480p", "720p"], default="480p", help="720p requires HD mode")
+        edit_parser.add_argument("--resolution", choices=["480p", "720p"], default="480p", help="Generation resolution (480p or 720p; in pixel mode only affects generation canvas clarity, not logical pixel output size)")
         edit_parser.add_argument("--alpha-mode", choices=["sharp", "soft"], default="sharp", action=AnimationEditAlphaAction, help="Default sharp for Pixel, soft for HD")
-        edit_parser.add_argument("--remove-bg-method", choices=["none", "standard"], default="standard", action=_StoreExplicitArgument)
+        edit_parser.add_argument("--remove-bg-method", choices=["none", "standard"], default="none", action=_StoreExplicitArgument)
         edit_parser.set_defaults(remove_bg_method_explicit=False)
         edit_parser.add_argument("--remove-bg-batch-size", choices=["2", "4", "8", "16"], default="16")
         edit_parser.add_argument(
@@ -8761,10 +8762,17 @@ def build_parser() -> argparse.ArgumentParser:
         )
         edit_parser.add_argument("--auto-scale-to-input", action="store_true", default=False,
             help="HD only: smoothly restore the input size; keep the original animation as a second output")
-        edit_parser.add_argument("--background-color", default="#ffffff", action=_StoreExplicitArgument, help="Fill transparent reference pixels with #RRGGBB; applies to both media inputs")
+        edit_parser.add_argument("--background-color", default="#00b140", action=_StoreExplicitArgument, help="Fill transparent reference pixels with #RRGGBB (default #00b140 green screen); applies to all media inputs")
         edit_parser.set_defaults(background_color_explicit=False)
-        edit_parser.add_argument("--primary-reference", choices=["video", "image"], default="video",
-            help="video: edit the reference video's character; image: the image character performs the video's action in place (requires --image-file)")
+        edit_parser.add_argument(
+            "--output-size-reference",
+            choices=["auto", "custom", "video:1", "image:1", "image:2", "image:3"],
+            default="auto",
+            help="Size reference slot (default auto: video:1 if present, else image:1) or custom",
+        )
+        edit_parser.add_argument("--output-width", type=int, default=None, help="Manual output width when --output-size-reference custom")
+        edit_parser.add_argument("--output-height", type=int, default=None, help="Manual output height when --output-size-reference custom")
+        edit_parser.add_argument("--source-padding", default="", help="Optional source padding JSON applied to the selected reference asset")
         if edit_command == "meowa-animation-edit-prompts":
             edit_parser.add_argument("--output-language", choices=["zh", "en"], default="zh")
 
@@ -12169,41 +12177,76 @@ def main() -> int:
             return 0
 
         if args.command in {"meowa-animation-edit-run", "meowa-animation-edit-prompts"}:
+            video_files = [item for item in (args.video_file or []) if str(item or "").strip()]
+            image_files = [item for item in (args.image_file or []) if str(item or "").strip()]
+            if not video_files and not image_files:
+                raise ValueError("Provide at least one --video-file or --image-file")
+            if len(video_files) > 1:
+                raise ValueError("At most 1 --video-file input is supported")
+            if len(image_files) > 3:
+                raise ValueError("At most 3 --image-file inputs are supported")
+            if not args.edit_intent.strip():
+                raise ValueError("--edit-intent must not be empty")
             remove_bg_method = args.remove_bg_method
             background_color = args.background_color
             if args.high_frame_rate and not args.remove_bg_method_explicit:
                 remove_bg_method = "none"
             if args.high_frame_rate and remove_bg_method == "none" and not args.background_color_explicit:
                 background_color = "#00b140"
-            data = {"edit_intent": args.edit_intent, "video_description": args.video_description,
-                    "image_description": args.image_description if args.image_file else "", "background_color": background_color,
-                    "high_frame_rate": "true" if args.high_frame_rate else "false",
-                    "auto_scale_to_input": "true" if args.auto_scale_to_input else "false"}
+            data = {
+                "edit_intent": args.edit_intent,
+                "video_description": args.video_description if video_files else "",
+                "background_color": background_color,
+                "high_frame_rate": "true" if args.high_frame_rate else "false",
+                "auto_scale_to_input": "true" if args.auto_scale_to_input else "false",
+                "output_size_reference": args.output_size_reference,
+            }
+            if args.duration_seconds_explicit or not video_files:
+                data["duration_seconds"] = str(args.duration_seconds)
+            if (args.output_width is None) != (args.output_height is None):
+                raise ValueError("--output-width and --output-height must be provided together")
+            if args.output_size_reference == "custom":
+                if args.output_width is None or args.output_height is None:
+                    raise ValueError("--output-width and --output-height are required when --output-size-reference custom")
+                data["output_width"] = str(args.output_width)
+                data["output_height"] = str(args.output_height)
+            elif args.output_width is not None and args.output_height is not None:
+                data["output_width"] = str(args.output_width)
+                data["output_height"] = str(args.output_height)
+            if str(args.source_padding or "").strip():
+                data["source_padding"] = str(args.source_padding).strip()
             if args.auto_scale_to_input and args.style_mode != "hd":
                 raise ValueError("--auto-scale-to-input requires HD mode")
-            if args.style_mode == "pixel" and args.resolution != "480p":
-                raise ValueError("Pixel mode requires 480p")
-            if args.primary_reference == "image" and not args.image_file:
-                raise ValueError("--primary-reference image requires --image-file")
-            data.update(style_mode=args.style_mode, resolution=args.resolution, alpha_mode=args.alpha_mode,
-                        remove_bg_method=remove_bg_method, remove_bg_batch_size=args.remove_bg_batch_size,
-                        primary_reference=args.primary_reference)
+            data.update(
+                style_mode=args.style_mode,
+                resolution=args.resolution,
+                alpha_mode=args.alpha_mode,
+                remove_bg_method=remove_bg_method,
+                remove_bg_batch_size=args.remove_bg_batch_size,
+            )
             polish = args.command == "meowa-animation-edit-prompts"
-            if not polish and (not args.edit_intent.strip() or not args.video_description.strip()
-                               or (args.image_file and not args.image_description.strip())):
-                raise ValueError("Fill edit intent and video content before generation; image content is also required with an image reference")
             if polish:
                 data["output_language"] = args.output_language
-            response, body = _request_json(method="POST",
+            files = [
+                ("reference_videos", _upload_part(Path(path).expanduser().resolve(), label="reference video"))
+                for path in video_files
+            ] + [
+                ("reference_images", _upload_part(Path(path).expanduser().resolve(), label="reference image"))
+                for path in image_files
+            ]
+            response, body = _request_json(
+                method="POST",
                 url=_normalize_base_url(args.api_base, "/api/workflows/meowa_animation/edit/" + ("prompts" if polish else "run")),
-                headers=_base_headers(args.api_key), data=data,
-                files={"reference_video": _upload_part(Path(args.video_file).expanduser().resolve(), label="reference video"),
-                    **({"reference_image": _upload_part(Path(args.image_file).expanduser().resolve(), label="appearance image")} if args.image_file else {})},
-                timeout=args.timeout, verify=verify)
+                headers=_base_headers(args.api_key),
+                data=data,
+                files=files,
+                timeout=args.timeout,
+                verify=verify,
+            )
             if response.status_code >= 400:
                 raise RuntimeError(json.dumps(body, ensure_ascii=False))
             if polish:
-                print(json.dumps({key: str(body[key]) for key in ("edit_intent", "video_description", "image_description")}, ensure_ascii=False, indent=2))
+                print(json.dumps({key: str(body.get(key, "")) for key in ("edit_intent", "video_description")}, ensure_ascii=False, indent=2))
                 return 0
             job_id = str(body.get("api_job_id") or body.get("job_id") or "")
             if not job_id:
