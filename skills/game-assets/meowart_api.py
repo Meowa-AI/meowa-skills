@@ -1475,6 +1475,261 @@ def _suffix_from_mime(mime_type: str) -> str:
     return guessed or ".bin"
 
 
+_DOWNLOAD_ERROR_BODY_LIMIT = 4096
+_DOWNLOAD_DIAG_SUMMARY_LIMIT = 240
+_MAX_SIGNED_URL_REFRESH_ATTEMPTS = 2
+_DOWNLOAD_REQUEST_ID_HEADERS = (
+    "x-oss-request-id",
+    "x-guploader-uploadid",
+    "x-request-id",
+)
+_XML_ERROR_CODE_PATTERN = re.compile(r"<Code>\s*([^<]{1,120})\s*</Code>", re.IGNORECASE)
+_XML_ERROR_MESSAGE_PATTERN = re.compile(r"<Message>\s*([^<]{1,500})\s*</Message>", re.IGNORECASE)
+_XML_REQUEST_ID_PATTERN = re.compile(r"<RequestId>\s*([^<]{1,128})\s*</RequestId>", re.IGNORECASE)
+_SENSITIVE_DIAG_PARAM_PATTERN = re.compile(
+    r"(?i)\b("
+    r"x-goog-signature|x-amz-signature|x-goog-credential|x-amz-credential|"
+    r"x-oss-security-token|x-amz-security-token|ossaccesskeyid|accesskeyid|"
+    r"security-token|signature|expires|api[_-]?key|dev[_-]?key|authorization|"
+    r"credential|secret|token"
+    r")(\s*[=:]\s*)([^\s&;,'\"<>]+)"
+)
+_SENSITIVE_DIAG_AUTH_PATTERN = re.compile(
+    r"(?i)\b(bearer\s+|x-dev-key\s*[:=]\s*)[A-Za-z0-9._\-+/=]+"
+)
+_SENSITIVE_DIAG_MEOWA_KEY_PATTERN = re.compile(r"\bma_live_[A-Za-z0-9_\-]+\b")
+
+
+def _redact_url_for_diagnostics(url: str) -> str:
+    raw = str(url or "").strip()
+    if not raw:
+        return "<redacted-url>"
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return "<redacted-url>"
+    scheme = (parsed.scheme or "").lower()
+    hostname = parsed.hostname or ""
+    if not scheme or not hostname:
+        return "<redacted-url>"
+    host = f"[{hostname}]" if ":" in hostname else hostname
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+    if port is not None and not ((scheme == "https" and port == 443) or (scheme == "http" and port == 80)):
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}{parsed.path}"
+
+
+def _sanitize_download_error_text(value: Any, *, limit: int = _DOWNLOAD_DIAG_SUMMARY_LIMIT) -> str:
+    raw = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not raw:
+        return ""
+    cleaned = _sanitize_diagnostic_text(raw, limit=max(1, int(limit)) * 2)
+    cleaned = _SENSITIVE_DIAG_PARAM_PATTERN.sub(r"\1\2***REDACTED***", cleaned)
+    cleaned = _SENSITIVE_DIAG_AUTH_PATTERN.sub(r"\1***REDACTED***", cleaned)
+    cleaned = _SENSITIVE_DIAG_MEOWA_KEY_PATTERN.sub("***REDACTED***", cleaned)
+    return cleaned[: max(1, int(limit))]
+
+
+def _read_bounded_error_body(response: Any, *, limit: int = _DOWNLOAD_ERROR_BODY_LIMIT) -> str:
+    if response is None:
+        return ""
+    try:
+        if isinstance(response, requests.Response):
+            if getattr(response, "_content_consumed", False):
+                raw_bytes = bytes(getattr(response, "_content", b"") or b"")[:limit]
+            else:
+                chunks = bytearray()
+                for chunk in response.iter_content(chunk_size=min(limit, 4096)):
+                    if not chunk:
+                        continue
+                    remaining = limit - len(chunks)
+                    if remaining <= 0:
+                        break
+                    chunks.extend(chunk[:remaining])
+                    if len(chunks) >= limit:
+                        break
+                raw_bytes = bytes(chunks)
+            return raw_bytes.decode("utf-8", errors="replace")
+
+        raw_content = getattr(response, "content", None)
+        if isinstance(raw_content, (bytes, bytearray)):
+            return bytes(raw_content[:limit]).decode("utf-8", errors="replace")
+        raw_text = getattr(response, "text", None)
+        if isinstance(raw_text, str):
+            return raw_text[:limit]
+        iter_content = getattr(response, "iter_content", None)
+        if callable(iter_content):
+            chunks = bytearray()
+            for chunk in iter_content(chunk_size=min(limit, 4096)):
+                if not chunk:
+                    continue
+                if isinstance(chunk, str):
+                    chunk = chunk.encode("utf-8", errors="replace")
+                remaining = limit - len(chunks)
+                if remaining <= 0:
+                    break
+                chunks.extend(chunk[:remaining])
+                if len(chunks) >= limit:
+                    break
+            return bytes(chunks).decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+    return ""
+
+
+def _extract_http_error_details(response: Any) -> tuple[str, str, dict[str, str]]:
+    if response is None:
+        return "", "", {}
+    raw_headers = getattr(response, "headers", None) or {}
+    lower_headers: dict[str, str] = {}
+    if hasattr(raw_headers, "items"):
+        for key, value in raw_headers.items():
+            lower_headers[str(key).strip().lower()] = str(value or "").strip()
+
+    request_ids: dict[str, str] = {}
+    for header_name in _DOWNLOAD_REQUEST_ID_HEADERS:
+        header_value = _sanitize_download_error_text(lower_headers.get(header_name), limit=128)
+        if header_value:
+            request_ids[header_name] = header_value
+
+    status = int(getattr(response, "status_code", 0) or 0)
+    if status < 400:
+        return "", "", request_ids
+
+    body_text = _read_bounded_error_body(response)
+    if not body_text.strip():
+        return "", "", request_ids
+
+    error_code = ""
+    error_summary = ""
+    code_match = _XML_ERROR_CODE_PATTERN.search(body_text)
+    msg_match = _XML_ERROR_MESSAGE_PATTERN.search(body_text)
+    if code_match or msg_match:
+        if code_match:
+            error_code = code_match.group(1)
+        if msg_match:
+            error_summary = msg_match.group(1)
+        if not request_ids:
+            req_id_match = _XML_REQUEST_ID_PATTERN.search(body_text)
+            if req_id_match:
+                sanitized_req_id = _sanitize_download_error_text(req_id_match.group(1), limit=128)
+                if sanitized_req_id:
+                    request_ids["x-request-id"] = sanitized_req_id
+    elif body_text.lstrip().startswith("{"):
+        try:
+            parsed = json.loads(body_text)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            nested_error = parsed.get("error")
+            if isinstance(nested_error, dict):
+                error_code = str(nested_error.get("status") or nested_error.get("code") or "")
+                error_summary = str(nested_error.get("message") or "")
+            else:
+                error_code = str(parsed.get("error_code") or parsed.get("code") or "")
+                error_summary = str(parsed.get("message") or parsed.get("detail") or (nested_error if isinstance(nested_error, str) else "") or "")
+    else:
+        lowered_body = body_text.lstrip().lower()
+        if not lowered_body.startswith(("<!doctype", "<html")):
+            error_summary = body_text
+
+    return (
+        _sanitize_download_error_text(error_code, limit=80),
+        _sanitize_download_error_text(error_summary, limit=200),
+        request_ids,
+    )
+
+
+def _attach_download_diagnostics(
+    exc: BaseException,
+    *,
+    url: str,
+    response: Any,
+    attempts: int,
+    started_monotonic: float,
+) -> dict[str, Any]:
+    elapsed_ms = max(0, int((time.monotonic() - started_monotonic) * 1000))
+    resp = response if response is not None else getattr(exc, "response", None)
+    status = int(getattr(resp, "status_code", 0) or 0)
+    error_code, error_summary, request_ids = _extract_http_error_details(resp)
+    diag: dict[str, Any] = {
+        "error_type": type(exc).__name__,
+        "status": status or None,
+        "error_code": error_code,
+        "error_summary": error_summary,
+        "request_ids": request_ids,
+        "attempts": max(1, int(attempts)),
+        "elapsed_ms": elapsed_ms,
+        "url": _redact_url_for_diagnostics(url),
+    }
+    try:
+        setattr(exc, "_meowa_download_diag", diag)
+    except Exception:
+        pass
+    return diag
+
+
+def _format_download_failure_diagnostics(
+    exc: BaseException,
+    *,
+    url: str = "",
+    attempts: int | None = None,
+    elapsed_ms: int | None = None,
+    refresh_attempts: int = 0,
+) -> str:
+    attached = getattr(exc, "_meowa_download_diag", None)
+    if isinstance(attached, dict):
+        diag = dict(attached)
+    else:
+        resp = getattr(exc, "response", None)
+        status = int(getattr(resp, "status_code", 0) or 0)
+        error_code, error_summary, request_ids = _extract_http_error_details(resp)
+        diag = {
+            "error_type": type(exc).__name__,
+            "status": status or None,
+            "error_code": error_code,
+            "error_summary": error_summary,
+            "request_ids": request_ids,
+            "attempts": max(1, int(attempts or 1)),
+            "elapsed_ms": max(0, int(elapsed_ms or 0)),
+            "url": _redact_url_for_diagnostics(url),
+        }
+
+    if attempts is not None:
+        diag["attempts"] = max(1, int(attempts))
+    if elapsed_ms is not None:
+        diag["elapsed_ms"] = max(0, int(elapsed_ms))
+    if url and diag.get("url") in {"", "<redacted-url>"}:
+        diag["url"] = _redact_url_for_diagnostics(url)
+
+    parts = [f"error_type={diag.get('error_type') or type(exc).__name__}"]
+    if diag.get("status"):
+        parts.append(f"status={diag['status']}")
+    if diag.get("error_code"):
+        parts.append(f"code={diag['error_code']}")
+    if diag.get("error_summary"):
+        parts.append(f"summary={json.dumps(diag['error_summary'], ensure_ascii=False)}")
+    request_ids = diag.get("request_ids")
+    if isinstance(request_ids, dict):
+        for header_name, header_value in request_ids.items():
+            if header_value:
+                parts.append(f"{header_name}={header_value}")
+    if not diag.get("status") and not isinstance(exc, requests.HTTPError):
+        safe_detail = _sanitize_download_error_text(str(exc), limit=160)
+        if safe_detail:
+            parts.append(f"detail={json.dumps(safe_detail, ensure_ascii=False)}")
+    parts.append(f"attempts={diag.get('attempts', 1)}")
+    parts.append(f"elapsed_ms={diag.get('elapsed_ms', 0)}")
+    if refresh_attempts > 0:
+        parts.append(f"refreshes={int(refresh_attempts)}")
+    if diag.get("url"):
+        parts.append(f"url={diag['url']}")
+    return " ".join(parts)
+
+
 def _download_file(
     url: str,
     target_path: Path,
@@ -1486,23 +1741,32 @@ def _download_file(
 ) -> str:
     if urlparse(url).scheme.lower() != "https":
         raise ValueError("refusing non-HTTPS download")
-    # Small final images have one budget across all attempts; active large media
-    # uses bounded socket reads instead of an arbitrary complete-file deadline.
+    # Small final images (explicit positive Content-Length <= 1 MiB) share one
+    # bounded deadline across attempts; large or chunked/unknown-length media
+    # relies on bounded per-read socket timeouts instead of a 45s whole-file kill.
     started = time.monotonic()
-    deadline = started + min(float(timeout), 45.0)
+    small_image_deadline = started + min(float(timeout), 45.0)
+    use_small_image_budget = True
     last_error = None
+    attempts_made = 0
     for attempt in range(3):
+        attempts_made = attempt + 1
         response = None
         timer = None
         partial = None
         try:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise requests.Timeout("media download deadline exceeded")
+            if use_small_image_budget:
+                remaining = small_image_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise requests.Timeout("media download deadline exceeded")
+                request_timeout = (min(5.0, remaining), min(10.0, remaining))
+            else:
+                bounded_timeout = max(0.001, float(timeout))
+                request_timeout = (min(5.0, bounded_timeout), min(10.0, bounded_timeout))
             response = _request_with_skill_version_compatibility(
                 url=url, headers=headers,
                 send=lambda request_headers: requests.get(
-                    url, timeout=(min(5.0, remaining), min(10.0, remaining)),
+                    url, timeout=request_timeout,
                     verify=verify, headers=request_headers or None, stream=True,
                 ),
             )
@@ -1516,8 +1780,16 @@ def _download_file(
             content_type = str(response.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
             if require_media and not content_type.startswith(("image/", "audio/", "video/")):
                 raise ValueError(f"refusing non-media download: content-type={content_type or 'missing'}")
-            length = int(response.headers.get("content-length") or 0)
-            small_image = content_type.startswith("image/") and length <= 1024 * 1024
+            raw_length = str(response.headers.get("content-length") or "").strip()
+            try:
+                length = int(raw_length) if raw_length else 0
+            except ValueError:
+                length = 0
+            if length < 0:
+                length = 0
+            small_image = content_type.startswith("image/") and 0 < length <= 1024 * 1024
+            if not small_image:
+                use_small_image_budget = False
             raw_socket = getattr(getattr(getattr(getattr(response, "raw", None), "_fp", None), "fp", None), "raw", None)
             raw_socket = getattr(raw_socket, "_sock", None)
             if raw_socket is not None:
@@ -1531,7 +1803,7 @@ def _download_file(
                             sock.shutdown(socket.SHUT_RDWR)
                         except OSError:
                             pass
-                timer = threading.Timer(max(0.001, deadline-time.monotonic()), abort_owned_socket)
+                timer = threading.Timer(max(0.001, small_image_deadline - time.monotonic()), abort_owned_socket)
                 timer.daemon = True
                 timer.start()
             target_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1540,25 +1812,44 @@ def _download_file(
             with partial.open("xb") as output:
                 chunks = response.iter_content(chunk_size=64 * 1024) if hasattr(response, "iter_content") else (response.content,)
                 for chunk in chunks:
-                    if small_image and time.monotonic() >= deadline:
+                    if small_image and time.monotonic() >= small_image_deadline:
                         raise requests.Timeout("media download deadline exceeded")
                     output.write(chunk)
                     written += len(chunk)
+            if small_image and time.monotonic() >= small_image_deadline:
+                raise requests.Timeout("media download deadline exceeded")
             if length and written != length:
                 raise requests.ConnectionError("incomplete media response")
-            if small_image and time.monotonic() >= deadline:
-                raise requests.Timeout("media download deadline exceeded")
             partial.replace(target_path)
             return content_type
+        except ValueError as exc:
+            _attach_download_diagnostics(
+                exc,
+                url=url,
+                response=response,
+                attempts=attempts_made,
+                started_monotonic=started,
+            )
+            raise
         except (requests.Timeout, requests.ConnectionError, requests.HTTPError,
                 requests.exceptions.ChunkedEncodingError) as exc:
             last_error = exc
-            status = int(getattr(response, "status_code", 0) or 0)
+            diag = _attach_download_diagnostics(
+                exc,
+                url=url,
+                response=response,
+                attempts=attempts_made,
+                started_monotonic=started,
+            )
+            status = int(diag.get("status") or 0)
             if isinstance(exc, requests.HTTPError) and status not in {429, 500, 502, 503, 504}:
                 raise
-            if attempt == 2 or time.monotonic() >= deadline:
+            if attempt == 2 or (use_small_image_budget and time.monotonic() >= small_image_deadline):
                 raise
-            time.sleep(min((0.25 * 2 ** attempt) + random.uniform(0, 0.1), max(0, deadline-time.monotonic())))
+            backoff = (0.25 * 2 ** attempt) + random.uniform(0, 0.1)
+            if use_small_image_budget:
+                backoff = min(backoff, max(0.0, small_image_deadline - time.monotonic()))
+            time.sleep(backoff)
         finally:
             if timer is not None:
                 timer.cancel()
@@ -1705,34 +1996,104 @@ def _download_named_urls(
     timeout: int,
     verify: bool,
     headers: dict[str, str] | None = None,
+    refresh_urls: Callable[[], list[tuple[str, str]]] | None = None,
+    max_refresh_attempts: int = _MAX_SIGNED_URL_REFRESH_ATTEMPTS,
 ) -> list[dict[str, Any]]:
     seen: set[str] = set()
     downloads: list[dict[str, Any]] = []
-    for key, url in urls:
-        if url in seen:
+    refreshed_by_key: dict[str, str] = {}
+    bounded_max_refreshes = max(0, int(max_refresh_attempts))
+    for key, initial_url in urls:
+        if initial_url in seen:
             continue
-        seen.add(url)
-        target = _unique_target_path(output_dir, _filename_from_url_or_key(url, key))
-        try:
-            request_headers = headers if headers and _should_send_auth_headers(url) else None
-            mime_type = _download_file(
-                url,
-                target,
-                timeout=timeout,
-                verify=verify,
-                headers=request_headers,
-                require_media=True,
-            )
-            if target.suffix == ".bin":
-                resolved_suffix = _suffix_from_mime(mime_type)
-                if resolved_suffix != ".bin":
-                    renamed_target = _unique_target_path(output_dir, f"{target.stem}{resolved_suffix}")
-                    target.rename(renamed_target)
-                    target = renamed_target
-            downloads.append({"type": "media", "key": key, "path": str(target), "mime_type": mime_type})
-            print(f"[INFO] downloaded={target}")
-        except (requests.RequestException, ValueError) as exc:
-            print(f"[WARN] final media download failed: {type(exc).__name__}", file=sys.stderr)
+        seen.add(initial_url)
+        current_url = refreshed_by_key.get(key, initial_url)
+        item_started = time.monotonic()
+        total_attempts = 0
+        refresh_count = 0
+        while True:
+            target = _unique_target_path(output_dir, _filename_from_url_or_key(current_url, key))
+            try:
+                request_headers = headers if headers and _should_send_auth_headers(current_url) else None
+                mime_type = _download_file(
+                    current_url,
+                    target,
+                    timeout=timeout,
+                    verify=verify,
+                    headers=request_headers,
+                    require_media=True,
+                )
+                if target.suffix == ".bin":
+                    resolved_suffix = _suffix_from_mime(mime_type)
+                    if resolved_suffix != ".bin":
+                        renamed_target = _unique_target_path(output_dir, f"{target.stem}{resolved_suffix}")
+                        target.rename(renamed_target)
+                        target = renamed_target
+                downloads.append({"type": "media", "key": key, "path": str(target), "mime_type": mime_type})
+                print(f"[INFO] downloaded={target}")
+                break
+            except (requests.RequestException, ValueError) as exc:
+                attached_diag = getattr(exc, "_meowa_download_diag", None)
+                attempt_delta = (
+                    int(attached_diag.get("attempts") or 1)
+                    if isinstance(attached_diag, dict)
+                    else 1
+                )
+                total_attempts += max(1, attempt_delta)
+                total_elapsed_ms = max(0, int((time.monotonic() - item_started) * 1000))
+                status = (
+                    int(attached_diag.get("status") or 0)
+                    if isinstance(attached_diag, dict)
+                    else int(getattr(getattr(exc, "response", None), "status_code", 0) or 0)
+                )
+                can_refresh_signed_url = (
+                    isinstance(exc, requests.HTTPError)
+                    and status == 403
+                    and not _should_send_auth_headers(current_url)
+                    and refresh_urls is not None
+                    and refresh_count < bounded_max_refreshes
+                )
+                if can_refresh_signed_url:
+                    refresh_count += 1
+                    print(
+                        "[WARN] signed media URL returned HTTP 403; refreshing same job URLs "
+                        f"({refresh_count}/{bounded_max_refreshes}): "
+                        f"{_format_download_failure_diagnostics(exc, url=current_url, attempts=total_attempts, elapsed_ms=total_elapsed_ms, refresh_attempts=refresh_count - 1)}",
+                        file=sys.stderr,
+                    )
+                    try:
+                        refreshed_pairs = refresh_urls()
+                    except Exception as refresh_exc:
+                        print(
+                            "[WARN] final media download failed: "
+                            f"{_format_download_failure_diagnostics(exc, url=current_url, attempts=total_attempts, elapsed_ms=max(0, int((time.monotonic() - item_started) * 1000)), refresh_attempts=refresh_count)} "
+                            f"refresh_error={type(refresh_exc).__name__}",
+                            file=sys.stderr,
+                        )
+                        break
+                    validated_map: dict[str, str] = {}
+                    for refreshed_key, refreshed_url in refreshed_pairs or []:
+                        normalized_url = str(refreshed_url or "").strip()
+                        if refreshed_key and urlparse(normalized_url).scheme.lower() == "https":
+                            validated_map[str(refreshed_key)] = normalized_url
+                    refreshed_by_key.update(validated_map)
+                    next_url = validated_map.get(key)
+                    if not next_url:
+                        print(
+                            "[WARN] final media download failed: "
+                            f"{_format_download_failure_diagnostics(exc, url=current_url, attempts=total_attempts, elapsed_ms=max(0, int((time.monotonic() - item_started) * 1000)), refresh_attempts=refresh_count)} "
+                            "refresh_result=no_allowed_url",
+                            file=sys.stderr,
+                        )
+                        break
+                    current_url = next_url
+                    continue
+                print(
+                    "[WARN] final media download failed: "
+                    f"{_format_download_failure_diagnostics(exc, url=current_url, attempts=total_attempts, elapsed_ms=total_elapsed_ms, refresh_attempts=refresh_count)}",
+                    file=sys.stderr,
+                )
+                break
     return downloads
 
 
@@ -2427,18 +2788,8 @@ def submit_pixel_character_reskin(*, args: argparse.Namespace, verify: bool) -> 
     return submitted
 
 
-def _save_custom_workflow_outputs(
-    *,
-    output_root: str,
-    workflow_id: str,
-    final_payload: dict[str, Any],
-    api_key: str,
-    timeout: int,
-    verify: bool,
-    no_download: bool,
-) -> tuple[Path, list[dict[str, Any]]]:
-    output_dir = _predict_saved_dir(output_root, workflow_id)
-    result = final_payload.get("result")
+def _extract_custom_workflow_output_urls(payload: dict[str, Any]) -> list[tuple[str, str]]:
+    result = payload.get("result")
     raw_outputs = result.get("final_outputs") if isinstance(result, dict) else None
     exact_urls: list[tuple[str, str]] = []
     seen_urls: set[str] = set()
@@ -2451,8 +2802,26 @@ def _save_custom_workflow_outputs(
             continue
         seen_urls.add(url)
         exact_urls.append((output_key, url))
+    return exact_urls
+
+
+def _save_custom_workflow_outputs(
+    *,
+    output_root: str,
+    workflow_id: str,
+    final_payload: dict[str, Any],
+    api_key: str,
+    timeout: int,
+    verify: bool,
+    no_download: bool,
+    api_base: str = DEFAULT_API_BASE,
+    refresh_payload: Callable[[], dict[str, Any]] | None = None,
+) -> tuple[Path, list[dict[str, Any]]]:
+    output_dir = _predict_saved_dir(output_root, workflow_id)
+    exact_urls = _extract_custom_workflow_output_urls(final_payload)
 
     downloads: list[dict[str, Any]] = []
+    job_id = str(final_payload.get("job_id") or final_payload.get("api_job_id") or "").strip()
     succeeded = str(final_payload.get("status") or "").strip().lower() in {
         "success",
         "completed",
@@ -2460,20 +2829,38 @@ def _save_custom_workflow_outputs(
     if succeeded and not no_download and not exact_urls:
         raise _compatibility_error(
             "successful custom workflow response contained no declared final outputs",
-            job_id=str(final_payload.get("job_id") or "").strip(),
+            job_id=job_id,
         )
     if not no_download:
+        poll_for_refresh = refresh_payload
+        if poll_for_refresh is None and str(api_key or "").strip() and job_id:
+            poll_for_refresh = lambda: poll_job(
+                api_base=api_base,
+                api_key=api_key,
+                api_job_id=job_id,
+                timeout=timeout,
+                verify=verify,
+            )
+        refresh_urls = None
+        if poll_for_refresh is not None:
+            def _refresh_custom_urls() -> list[tuple[str, str]]:
+                refreshed = poll_for_refresh()
+                if not isinstance(refreshed, dict):
+                    return []
+                return _extract_custom_workflow_output_urls(refreshed)
+            refresh_urls = _refresh_custom_urls
         downloads = _download_named_urls(
             urls=exact_urls,
             output_dir=output_dir,
             timeout=timeout,
             verify=verify,
             headers=_base_headers(api_key),
+            refresh_urls=refresh_urls,
         )
     manifest_path = output_dir / "final_outputs.json"
     manifest = {
         "status": str(final_payload.get("status") or "").strip(),
-        "job_id": str(final_payload.get("job_id") or "").strip(),
+        "job_id": job_id,
         "outputs": [
             {"type": item.get("type"), "path": item.get("path"), "mime_type": item.get("mime_type")}
             for item in downloads
@@ -6368,7 +6755,12 @@ def save_smart_ui_split_package(
                 if written != size or digest.hexdigest() != checksum or not zipfile.is_zipfile(partial):
                     raise ValueError("Smart UI Split package failed integrity validation")
                 partial.replace(target)
-    except requests.RequestException:
+    except requests.RequestException as exc:
+        print(
+            "[WARN] Smart UI Split package download failed: "
+            f"{_format_download_failure_diagnostics(exc)}",
+            file=sys.stderr,
+        )
         # The transport exception can contain a short-lived signed URL.
         raise RuntimeError("Smart UI Split package transfer failed. Retry with the same job ID.") from None
     return target
@@ -7048,6 +7440,92 @@ def wait_animate_job(
     )
 
 
+def _extract_downloadable_output_urls(
+    payload: dict[str, Any],
+    *,
+    workflow_id: str,
+    api_base: str = DEFAULT_API_BASE,
+) -> list[tuple[str, str]]:
+    return [
+        (key, url)
+        for key, url in _collect_http_urls(payload, api_base=api_base)
+        if _looks_like_downloadable_output_url(key, url, workflow_id=workflow_id)
+    ]
+
+
+def _build_job_refresh_poller(
+    *,
+    api_base: str,
+    api_key: str,
+    submit_payload: dict[str, Any],
+    final_payload: dict[str, Any],
+    workflow_id: str,
+    timeout: int,
+    verify: bool,
+) -> Callable[[], dict[str, Any]] | None:
+    if not str(api_key or "").strip():
+        return None
+    job_id = str(
+        final_payload.get("api_job_id")
+        or final_payload.get("job_id")
+        or submit_payload.get("api_job_id")
+        or submit_payload.get("job_id")
+        or ""
+    ).strip()
+    raw_jobs_url = str(submit_payload.get("jobs_url") or "").strip()
+    resolved_jobs_url = ""
+    if raw_jobs_url:
+        candidate = (
+            _normalize_base_url(api_base, raw_jobs_url)
+            if raw_jobs_url.startswith("/")
+            else raw_jobs_url
+        )
+        if _should_send_auth_headers(candidate):
+            resolved_jobs_url = candidate
+            if not job_id:
+                job_id = urlparse(candidate).path.rstrip("/").rsplit("/", 1)[-1]
+
+    if workflow_id in {"pixel_gen", PIXEL_GENERAL_WORKFLOW_ID} and job_id:
+        return lambda: poll_pixel_gen_job(
+            api_base=api_base,
+            api_key=api_key,
+            api_job_id=job_id,
+            timeout=timeout,
+            verify=verify,
+        )
+    if workflow_id == "hd_gen" and job_id:
+        return lambda: poll_hd_gen_job(
+            api_base=api_base,
+            api_key=api_key,
+            api_job_id=job_id,
+            timeout=timeout,
+            verify=verify,
+        )
+    if resolved_jobs_url:
+        def _poll_jobs_url_once() -> dict[str, Any]:
+            response, payload = _request_json(
+                method="GET",
+                url=resolved_jobs_url,
+                headers=_base_headers(api_key),
+                timeout=timeout,
+                verify=verify,
+            )
+            if response.status_code >= 400:
+                raise RuntimeError(_format_json_for_display(payload))
+            _validate_job_payload(payload, expected_job_id=job_id)
+            return payload
+        return _poll_jobs_url_once
+    if job_id:
+        return lambda: poll_job(
+            api_base=api_base,
+            api_key=api_key,
+            api_job_id=job_id,
+            timeout=timeout,
+            verify=verify,
+        )
+    return None
+
+
 def _save_run_outputs(
     *,
     output_root: str,
@@ -7059,15 +7537,24 @@ def _save_run_outputs(
     api_key: str = "",
     no_download: bool = False,
     workflow_id: str = "",
+    api_base: str = DEFAULT_API_BASE,
+    refresh_payload: Callable[[], dict[str, Any]] | None = None,
 ) -> tuple[Path, list[dict[str, Any]]]:
     output_dir = _predict_saved_dir(output_root, slug_seed)
     downloads: list[dict[str, Any]] = []
     normalized_workflow_id = str(workflow_id or _payload_workflow_id(final_payload)).strip()
-    urls = [
-        (key, url)
-        for key, url in _collect_http_urls(final_payload)
-        if _looks_like_downloadable_output_url(key, url, workflow_id=normalized_workflow_id)
-    ]
+    urls = _extract_downloadable_output_urls(
+        final_payload,
+        workflow_id=normalized_workflow_id,
+        api_base=api_base,
+    )
+    job_id = str(
+        final_payload.get("api_job_id")
+        or final_payload.get("job_id")
+        or submit_payload.get("api_job_id")
+        or submit_payload.get("job_id")
+        or ""
+    ).strip()
     succeeded = str(final_payload.get("status") or "").strip().lower() in {
         "success",
         "completed",
@@ -7075,19 +7562,51 @@ def _save_run_outputs(
     if succeeded and normalized_workflow_id and not no_download and not urls:
         raise _compatibility_error(
             "successful job response contained no downloadable declared final media",
-            job_id=str(
-                final_payload.get("api_job_id") or final_payload.get("job_id") or ""
-            ).strip(),
+            job_id=job_id,
         )
     if not no_download and urls:
         print(f"[INFO] downloading_outputs count={len(urls)} to={output_dir}")
         headers = _base_headers(api_key) if api_key else None
+        poll_for_refresh = refresh_payload
+        if poll_for_refresh is None:
+            poll_for_refresh = _build_job_refresh_poller(
+                api_base=api_base,
+                api_key=api_key,
+                submit_payload=submit_payload,
+                final_payload=final_payload,
+                workflow_id=normalized_workflow_id,
+                timeout=timeout,
+                verify=verify,
+            )
+        refresh_urls = None
+        if poll_for_refresh is not None:
+            def _refresh_final_urls() -> list[tuple[str, str]]:
+                refreshed = poll_for_refresh()
+                if not isinstance(refreshed, dict):
+                    return []
+                refreshed_workflow_id = _payload_workflow_id(refreshed)
+                if (
+                    refreshed_workflow_id
+                    and normalized_workflow_id
+                    and refreshed_workflow_id != normalized_workflow_id
+                ):
+                    raise _compatibility_error(
+                        "refreshed job workflow does not match expected workflow",
+                        job_id=job_id,
+                    )
+                return _extract_downloadable_output_urls(
+                    refreshed,
+                    workflow_id=normalized_workflow_id,
+                    api_base=api_base,
+                )
+            refresh_urls = _refresh_final_urls
         downloads.extend(_download_named_urls(
             urls=urls,
             output_dir=output_dir,
             timeout=timeout,
             verify=verify,
             headers=headers,
+            refresh_urls=refresh_urls,
         ))
     if succeeded and normalized_workflow_id and not no_download and not downloads:
         raise RuntimeError(
@@ -12798,6 +13317,11 @@ def main() -> int:
         TimeoutError,
         requests.RequestException,
     ) as exc:
+        error_message = (
+            _format_download_failure_diagnostics(exc)
+            if isinstance(getattr(exc, "_meowa_download_diag", None), dict)
+            else str(exc)
+        )
         _write_meta(
             run_dir=run_dir,
             started_at=started_at,
@@ -12807,9 +13331,9 @@ def main() -> int:
             response_payload=None,
             downloads=[],
             effective_output_dir=str(effective_output_dir),
-            error=str(exc),
+            error=error_message,
         )
-        print(f"[ERROR] {exc}", file=sys.stderr)
+        print(f"[ERROR] {error_message}", file=sys.stderr)
         return _command_exit_code(1)
 
 

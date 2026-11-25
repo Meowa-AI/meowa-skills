@@ -69,3 +69,609 @@ def test_media_body_disconnect_retries_without_publishing_partial_file(
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets(
+    skill_runner, tmp_path, monkeypatch, capsys,
+):
+    signed_url = (
+        "https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/hero.png"
+        "?OSSAccessKeyId=LTAI5tSECRETKEY99&Expires=1700000000&Signature=SUPER_SECRET_SIG_403"
+    )
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<Error>"
+        "<Code>AccessDenied</Code>"
+        "<Message>Request has expired. Signature=SUPER_SECRET_SIG_403 "
+        "url=https://bucket.oss-cn-shanghai.aliyuncs.com/internal?token=LEAK_ME</Message>"
+        "<RequestId>XML-REQ-FALLBACK</RequestId>"
+        "</Error>"
+    ).encode("utf-8")
+
+    class Fake403Response:
+        status_code = 403
+        headers = {
+            "Content-Type": "application/xml",
+            "X-OSS-Request-Id": "6744AABBCCDD1122",
+        }
+        content = xml_body
+
+        def raise_for_status(self):
+            raise skill_runner.requests.HTTPError(
+                f"403 Client Error: Forbidden for url: {signed_url}",
+                response=self,
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(skill_runner.requests, "get", lambda *_args, **_kwargs: Fake403Response())
+
+    downloads = skill_runner._download_named_urls(
+        urls=[("result.url", signed_url)],
+        output_dir=tmp_path,
+        timeout=30,
+        verify=True,
+        headers=skill_runner._base_headers("ma_live_TOP_SECRET_API_KEY"),
+    )
+
+    assert downloads == []
+    stderr = capsys.readouterr().err
+    assert "[WARN] final media download failed:" in stderr
+    assert "error_type=HTTPError" in stderr
+    assert "status=403" in stderr
+    assert "code=AccessDenied" in stderr
+    assert "Request has expired." in stderr
+    assert "x-oss-request-id=6744AABBCCDD1122" in stderr
+    assert "attempts=1" in stderr
+    assert "elapsed_ms=" in stderr
+    assert "url=https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/hero.png" in stderr
+    for forbidden in (
+        "SUPER_SECRET_SIG_403",
+        "LTAI5tSECRETKEY99",
+        "Expires=1700000000",
+        "LEAK_ME",
+        "ma_live_TOP_SECRET_API_KEY",
+        "?",
+    ):
+        assert forbidden not in stderr
+
+
+def test_b01_download_failure_503_and_timeout_log_attempts_headers_and_redacted_url(
+    skill_runner, tmp_path, monkeypatch, capsys,
+):
+    monkeypatch.setattr(skill_runner.time, "sleep", lambda _seconds: None)
+
+    gcs_url = (
+        "https://storage.googleapis.com/meowa-bucket/final/sprite.png"
+        "?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Signature=GCS_SECRET_HEX_999"
+    )
+    json_body = (
+        '{"error": {"code": 503, "status": "UNAVAILABLE", '
+        '"message": "Backend temporarily unavailable token=INNER_SECRET"}}'
+    ).encode("utf-8")
+
+    class Fake503Response:
+        status_code = 503
+        headers = {
+            "Content-Type": "application/json",
+            "x-guploader-uploadid": "ADPycd-upload-503",
+            "x-request-id": "req-gcs-503",
+        }
+        content = json_body
+
+        def raise_for_status(self):
+            raise skill_runner.requests.HTTPError(
+                f"503 Server Error for url: {gcs_url}",
+                response=self,
+            )
+
+        def close(self):
+            pass
+
+    get_calls = 0
+
+    def fake_get_503(*_args, **_kwargs):
+        nonlocal get_calls
+        get_calls += 1
+        return Fake503Response()
+
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get_503)
+    downloads = skill_runner._download_named_urls(
+        urls=[("result.url", gcs_url)],
+        output_dir=tmp_path,
+        timeout=30,
+        verify=True,
+    )
+    assert downloads == []
+    assert get_calls == 3
+    err_503 = capsys.readouterr().err
+    assert "error_type=HTTPError" in err_503
+    assert "status=503" in err_503
+    assert "code=UNAVAILABLE" in err_503
+    assert "Backend temporarily unavailable" in err_503
+    assert "x-guploader-uploadid=ADPycd-upload-503" in err_503
+    assert "x-request-id=req-gcs-503" in err_503
+    assert "attempts=3" in err_503
+    assert "elapsed_ms=" in err_503
+    assert "url=https://storage.googleapis.com/meowa-bucket/final/sprite.png" in err_503
+    for forbidden in ("GCS_SECRET_HEX_999", "X-Goog-Signature", "INNER_SECRET", "?"):
+        assert forbidden not in err_503
+
+    timeout_url = (
+        "https://media-cn.meowjito.com/public/final/slow.png"
+        "?Signature=TIMEOUT_SECRET_SIG"
+    )
+    timeout_calls = 0
+
+    def fake_get_timeout(*_args, **_kwargs):
+        nonlocal timeout_calls
+        timeout_calls += 1
+        raise skill_runner.requests.ReadTimeout(
+            f"Read timed out for {timeout_url} Bearer ma_live_LEAKED_TOKEN"
+        )
+
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get_timeout)
+    downloads = skill_runner._download_named_urls(
+        urls=[("result.url", timeout_url)],
+        output_dir=tmp_path,
+        timeout=30,
+        verify=True,
+    )
+    assert downloads == []
+    assert timeout_calls == 3
+    err_timeout = capsys.readouterr().err
+    assert "error_type=ReadTimeout" in err_timeout
+    assert "attempts=3" in err_timeout
+    assert "elapsed_ms=" in err_timeout
+    assert "url=https://media-cn.meowjito.com/public/final/slow.png" in err_timeout
+    for forbidden in ("TIMEOUT_SECRET_SIG", "ma_live_LEAKED_TOKEN", "Signature=", "?"):
+        assert forbidden not in err_timeout
+
+
+def test_b02_expired_signed_url_403_refreshes_same_job_once_and_succeeds(
+    skill_runner, tmp_path, monkeypatch, capsys,
+):
+    expired_url = (
+        "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
+        "?Expires=1700000001&Signature=EXPIRED_SIG_VALUE"
+    )
+    fresh_url = (
+        "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
+        "?Expires=1700009999&Signature=FRESH_SIG_VALUE"
+    )
+    poll_calls: list[dict[str, object]] = []
+    get_requests: list[tuple[str, object]] = []
+
+    def fail_resubmit(*_args, **_kwargs):
+        pytest.fail("must not resubmit generation when refreshing expired signed URL")
+
+    monkeypatch.setattr(skill_runner, "submit_general_image", fail_resubmit)
+    monkeypatch.setattr(skill_runner.requests, "post", fail_resubmit)
+
+    def fake_poll_job(**kwargs):
+        poll_calls.append(kwargs)
+        return {
+            "status": "success",
+            "job_id": "job-b02-1",
+            "workflow_id": "gemini_image",
+            "result": {
+                "images": [{"url": fresh_url}],
+                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/intermediate.png?Signature=NO",
+            },
+        }
+
+    class FakeResponse:
+        def __init__(self, status_code: int, content: bytes, content_type: str, extra_headers=None):
+            self.status_code = status_code
+            self.content = content
+            self.headers = {
+                "content-type": content_type,
+                "content-length": str(len(content)),
+                **(extra_headers or {}),
+            }
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise skill_runner.requests.HTTPError(
+                    f"{self.status_code} Client Error for url: {expired_url}",
+                    response=self,
+                )
+
+        def iter_content(self, chunk_size=65536):
+            yield self.content
+
+        def close(self):
+            pass
+
+    def fake_get(url, **kwargs):
+        get_requests.append((url, kwargs.get("headers")))
+        assert kwargs.get("headers") is None, "must never send API credentials to external storage"
+        if url == expired_url:
+            return FakeResponse(
+                403,
+                b"<Error><Code>AccessDenied</Code><Message>Request has expired.</Message></Error>",
+                "application/xml",
+                {"x-oss-request-id": "REQ-EXPIRED-1"},
+            )
+        assert url == fresh_url
+        return FakeResponse(200, b"\x89PNG\r\n\x1a\nfresh-image", "image/png")
+
+    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
+
+    output_dir, downloads = skill_runner._save_run_outputs(
+        output_root=str(tmp_path),
+        slug_seed="hero",
+        submit_payload={"job_id": "job-b02-1"},
+        final_payload={
+            "status": "success",
+            "job_id": "job-b02-1",
+            "result": {"images": [{"url": expired_url}]},
+        },
+        timeout=30,
+        verify=True,
+        api_key="ma_live_SECRET_KEY",
+        workflow_id="gemini_image",
+    )
+
+    assert len(poll_calls) == 1
+    assert poll_calls[0]["api_job_id"] == "job-b02-1"
+    assert [url for url, _hdrs in get_requests] == [expired_url, fresh_url]
+    media_items = [item for item in downloads if item.get("type") == "media"]
+    assert len(media_items) == 1
+    saved_path = Path(media_items[0]["path"])
+    assert saved_path.read_bytes() == b"\x89PNG\r\n\x1a\nfresh-image"
+    manifest_text = (output_dir / "final_outputs.json").read_text(encoding="utf-8")
+    assert "Signature=" not in manifest_text
+    assert "intermediate.png" not in manifest_text
+    stderr = capsys.readouterr().err
+    assert "HTTP 403" in stderr
+    assert "x-oss-request-id=REQ-EXPIRED-1" in stderr
+    for forbidden in ("EXPIRED_SIG_VALUE", "FRESH_SIG_VALUE", "ma_live_SECRET_KEY"):
+        assert forbidden not in stderr
+
+
+def test_b02_repeated_403_stops_at_max_refresh_limit(
+    skill_runner, tmp_path, monkeypatch, capsys,
+):
+    poll_count = 0
+    get_urls: list[str] = []
+
+    def fake_poll_job(**kwargs):
+        nonlocal poll_count
+        poll_count += 1
+        return {
+            "status": "success",
+            "job_id": kwargs["api_job_id"],
+            "result": {
+                "images": [
+                    {
+                        "url": (
+                            f"https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
+                            f"?Signature=STILL_EXPIRED_{poll_count}"
+                        )
+                    }
+                ]
+            },
+        }
+
+    class Always403Response:
+        status_code = 403
+        headers = {"Content-Type": "application/xml", "x-oss-request-id": "REQ-LOOP"}
+        content = b"<Error><Code>AccessDenied</Code><Message>Expired</Message></Error>"
+
+        def raise_for_status(self):
+            raise skill_runner.requests.HTTPError("403 Forbidden", response=self)
+
+        def close(self):
+            pass
+
+    def fake_get(url, **_kwargs):
+        get_urls.append(url)
+        return Always403Response()
+
+    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
+
+    with pytest.raises(RuntimeError, match="no final media could be downloaded"):
+        skill_runner._save_run_outputs(
+            output_root=str(tmp_path),
+            slug_seed="hero-fail",
+            submit_payload={"job_id": "job-b02-loop"},
+            final_payload={
+                "status": "success",
+                "job_id": "job-b02-loop",
+                "result": {
+                    "images": [
+                        {
+                            "url": (
+                                "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
+                                "?Signature=STILL_EXPIRED_0"
+                            )
+                        }
+                    ]
+                },
+            },
+            timeout=30,
+            verify=True,
+            api_key="ma_live_SECRET_KEY",
+            workflow_id="gemini_image",
+        )
+
+    assert poll_count == skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS
+    assert len(get_urls) == 1 + skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS
+    stderr = capsys.readouterr().err
+    assert f"attempts={1 + skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS}" in stderr
+    assert f"refreshes={skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS}" in stderr
+    assert "STILL_EXPIRED_" not in stderr
+
+
+def test_b02_refresh_rejects_non_allowlist_or_non_https_urls(
+    skill_runner, tmp_path, monkeypatch, capsys,
+):
+    expired_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile.png?Signature=OLD"
+    requested_urls: list[str] = []
+
+    class Fake403Response:
+        status_code = 403
+        headers = {"Content-Type": "application/xml"}
+        content = b"<Error><Code>AccessDenied</Code><Message>Expired</Message></Error>"
+
+        def raise_for_status(self):
+            raise skill_runner.requests.HTTPError("403 Forbidden", response=self)
+
+        def close(self):
+            pass
+
+    def fake_get(url, **_kwargs):
+        requested_urls.append(url)
+        return Fake403Response()
+
+    def fake_poll_job(**_kwargs):
+        return {
+            "status": "success",
+            "job_id": "job-b02-policy",
+            "workflow_id": "pixel_isometric_gen",
+            "result": {
+                # Non-HTTPS in allowlisted field -> must be rejected
+                "final_tile_paths": ["http://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile.png"],
+                # HTTPS in blocked intermediate / metadata fields -> must be rejected
+                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/grid.png?Signature=FRESH",
+                "metadata": {
+                    "final_tile_paths": ["https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/meta.png?Signature=FRESH"],
+                },
+            },
+        }
+
+    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
+
+    with pytest.raises(RuntimeError, match="no final media could be downloaded"):
+        skill_runner._save_run_outputs(
+            output_root=str(tmp_path),
+            slug_seed="iso-tile",
+            submit_payload={"job_id": "job-b02-policy"},
+            final_payload={
+                "status": "success",
+                "job_id": "job-b02-policy",
+                "workflow_id": "pixel_isometric_gen",
+                "result": {"final_tile_paths": [expired_url]},
+            },
+            timeout=30,
+            verify=True,
+            api_key="ma_live_SECRET_KEY",
+            workflow_id="pixel_isometric_gen",
+        )
+
+    assert requested_urls == [expired_url]
+    stderr = capsys.readouterr().err
+    assert "refresh_result=no_allowed_url" in stderr
+    assert not list((tmp_path / "iso-tile").glob("*.png"))
+
+
+def test_b02_refresh_reuses_refreshed_urls_for_multi_output_and_custom_workflow(
+    skill_runner, tmp_path, monkeypatch,
+):
+    expired_0 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_0.png?Signature=OLD0"
+    expired_1 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_1.png?Signature=OLD1"
+    fresh_0 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_0.png?Signature=NEW0"
+    fresh_1 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_1.png?Signature=NEW1"
+    poll_count = 0
+    requested_urls: list[str] = []
+
+    class FakeResponse:
+        def __init__(self, status_code: int, body: bytes, content_type: str):
+            self.status_code = status_code
+            self.content = body
+            self.headers = {"content-type": content_type, "content-length": str(len(body))}
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise skill_runner.requests.HTTPError(f"{self.status_code} error", response=self)
+
+        def iter_content(self, chunk_size=65536):
+            yield self.content
+
+        def close(self):
+            pass
+
+    def fake_poll_job(**kwargs):
+        nonlocal poll_count
+        poll_count += 1
+        return {
+            "status": "success",
+            "job_id": kwargs["api_job_id"],
+            "result": {
+                "final_outputs": [
+                    {"output_key": "output_paths:0", "url": fresh_0},
+                    {"output_key": "output_paths:1", "url": fresh_1},
+                ],
+                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/secret_grid.png",
+            },
+        }
+
+    def fake_get(url, **kwargs):
+        requested_urls.append(url)
+        assert kwargs.get("headers") is None
+        if url in {expired_0, expired_1}:
+            return FakeResponse(403, b"<Error><Code>AccessDenied</Code></Error>", "application/xml")
+        return FakeResponse(200, f"bytes:{url.split('?')[0]}".encode("utf-8"), "image/png")
+
+    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
+    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
+
+    _output_dir, downloads = skill_runner._save_custom_workflow_outputs(
+        output_root=str(tmp_path),
+        workflow_id="custom_pack",
+        final_payload={
+            "status": "success",
+            "job_id": "job-custom-b02",
+            "result": {
+                "final_outputs": [
+                    {"output_key": "output_paths:0", "url": expired_0},
+                    {"output_key": "output_paths:1", "url": expired_1},
+                ],
+            },
+        },
+        api_key="ma_live_SECRET_KEY",
+        timeout=30,
+        verify=True,
+        no_download=False,
+    )
+
+    assert poll_count == 1
+    assert requested_urls == [expired_0, fresh_0, fresh_1]
+    media_items = [item for item in downloads if item.get("type") == "media"]
+    assert len(media_items) == 2
+
+
+@pytest.mark.parametrize("mode", ["chunked", "no_length", "invalid_length"])
+def test_b03_missing_content_length_image_stream_not_killed_by_small_image_deadline(
+    skill_runner, tmp_path, monkeypatch, mode,
+):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    import time
+
+    chunks = [b"\x89PNG\r\n\x1a\n" + bytes([i]) * 64 for i in range(4)]
+    expected_bytes = b"".join(chunks)
+
+    class StreamHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1" if mode == "chunked" else "HTTP/1.0"
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            if mode == "chunked":
+                self.send_header("Transfer-Encoding", "chunked")
+            elif mode == "invalid_length":
+                self.send_header("Content-Length", "not-a-number")
+            self.end_headers()
+            for chunk in chunks:
+                time.sleep(0.11)
+                if mode == "chunked":
+                    self.wfile.write(f"{len(chunk):x}\r\n".encode("ascii") + chunk + b"\r\n")
+                else:
+                    self.wfile.write(chunk)
+                self.wfile.flush()
+            if mode == "chunked":
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), StreamHandler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    original_get = skill_runner.requests.get
+    monkeypatch.setattr(
+        skill_runner.requests,
+        "get",
+        lambda _url, **kwargs: original_get(
+            f"http://127.0.0.1:{server.server_port}/stream.png", **kwargs,
+        ),
+    )
+    target = tmp_path / f"stream_{mode}.png"
+    try:
+        # Total stream duration (~0.44s) intentionally exceeds small_image_deadline (0.25s),
+        # while per-chunk interval (0.11s) is well below the 15s socket read timeout.
+        mime_type = skill_runner._download_file(
+            "https://media-cn.meowjito.com/public/stream.png",
+            target,
+            timeout=0.25,
+            verify=True,
+            require_media=True,
+        )
+        assert mime_type == "image/png"
+        assert target.read_bytes() == expected_bytes
+        assert not list(tmp_path.glob("*.part"))
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_b03_explicit_small_image_retains_absolute_deadline_protection(
+    skill_runner, tmp_path, monkeypatch,
+):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    import time
+
+    chunks = [b"\x89PNG\r\n\x1a\n" + bytes([i]) * 64 for i in range(5)]
+    total_len = sum(len(chunk) for chunk in chunks)
+
+    class SlowSmallImageHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(total_len))
+            self.end_headers()
+            try:
+                for chunk in chunks:
+                    time.sleep(0.12)
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except OSError:
+                pass
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowSmallImageHandler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    original_get = skill_runner.requests.get
+    monkeypatch.setattr(
+        skill_runner.requests,
+        "get",
+        lambda _url, **kwargs: original_get(
+            f"http://127.0.0.1:{server.server_port}/small.png", **kwargs,
+        ),
+    )
+    target = tmp_path / "small.png"
+    try:
+        with pytest.raises((
+            skill_runner.requests.Timeout,
+            skill_runner.requests.ConnectionError,
+            skill_runner.requests.exceptions.ChunkedEncodingError,
+        )):
+            skill_runner._download_file(
+                "https://media-cn.meowjito.com/public/small.png",
+                target,
+                timeout=0.25,
+                verify=True,
+                require_media=True,
+            )
+        assert not target.exists()
+        assert not list(tmp_path.glob("*.part"))
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
