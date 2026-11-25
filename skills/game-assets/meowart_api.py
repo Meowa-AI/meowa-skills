@@ -24,7 +24,7 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
@@ -1478,6 +1478,8 @@ def _suffix_from_mime(mime_type: str) -> str:
 _DOWNLOAD_ERROR_BODY_LIMIT = 4096
 _DOWNLOAD_DIAG_SUMMARY_LIMIT = 240
 _MAX_SIGNED_URL_REFRESH_ATTEMPTS = 2
+_MAX_DOWNLOAD_REDIRECTS = 3
+_DOWNLOAD_REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
 _DOWNLOAD_REQUEST_ID_HEADERS = (
     "x-oss-request-id",
     "x-guploader-uploadid",
@@ -1754,22 +1756,59 @@ def _download_file(
         response = None
         timer = None
         partial = None
+        current_url = url
         try:
-            if use_small_image_budget:
-                remaining = small_image_deadline - time.monotonic()
-                if remaining <= 0:
-                    raise requests.Timeout("media download deadline exceeded")
-                request_timeout = (min(5.0, remaining), min(10.0, remaining))
-            else:
-                bounded_timeout = max(0.001, float(timeout))
-                request_timeout = (min(5.0, bounded_timeout), min(10.0, bounded_timeout))
-            response = _request_with_skill_version_compatibility(
-                url=url, headers=headers,
-                send=lambda request_headers: requests.get(
-                    url, timeout=request_timeout,
-                    verify=verify, headers=request_headers or None, stream=True,
-                ),
-            )
+            redirects = 0
+            active_headers = headers if headers and _should_send_auth_headers(current_url) else None
+            while True:
+                if use_small_image_budget:
+                    remaining = small_image_deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise requests.Timeout("media download deadline exceeded")
+                    request_timeout = (min(5.0, remaining), min(10.0, remaining))
+                else:
+                    bounded_timeout = max(0.001, float(timeout))
+                    request_timeout = (min(5.0, bounded_timeout), min(10.0, bounded_timeout))
+                if active_headers and not _should_send_auth_headers(current_url):
+                    active_headers = None
+                response = _request_with_skill_version_compatibility(
+                    url=current_url,
+                    headers=active_headers,
+                    send=lambda request_headers, target_url=current_url, req_timeout=request_timeout: requests.get(
+                        target_url,
+                        timeout=req_timeout,
+                        verify=verify,
+                        headers=request_headers or None,
+                        stream=True,
+                        allow_redirects=False,
+                    ),
+                )
+                status_code = int(getattr(response, "status_code", 200) or 200)
+                if status_code not in _DOWNLOAD_REDIRECT_STATUS_CODES:
+                    break
+                raw_headers = getattr(response, "headers", None) or {}
+                location = ""
+                if hasattr(raw_headers, "items"):
+                    for header_name, header_value in raw_headers.items():
+                        if str(header_name).strip().lower() == "location":
+                            location = str(header_value or "").strip()
+                            break
+                if not location:
+                    raise ValueError("redirect response missing Location header")
+                if redirects >= _MAX_DOWNLOAD_REDIRECTS:
+                    raise requests.TooManyRedirects(
+                        f"exceeded {_MAX_DOWNLOAD_REDIRECTS} redirects",
+                        response=response,
+                    )
+                next_url = urljoin(current_url, location)
+                parsed_next = urlparse(next_url)
+                if parsed_next.scheme.lower() != "https" or not parsed_next.hostname:
+                    raise ValueError("refusing non-HTTPS redirect")
+                if hasattr(response, "close"):
+                    response.close()
+                response = None
+                current_url = next_url
+                redirects += 1
             if int(getattr(response, "status_code", 200) or 200) == 426:
                 try:
                     payload = response.json()
@@ -1822,10 +1861,10 @@ def _download_file(
                 raise requests.ConnectionError("incomplete media response")
             partial.replace(target_path)
             return content_type
-        except ValueError as exc:
+        except (ValueError, requests.TooManyRedirects) as exc:
             _attach_download_diagnostics(
                 exc,
-                url=url,
+                url=current_url,
                 response=response,
                 attempts=attempts_made,
                 started_monotonic=started,
@@ -1836,7 +1875,7 @@ def _download_file(
             last_error = exc
             diag = _attach_download_diagnostics(
                 exc,
-                url=url,
+                url=current_url,
                 response=response,
                 attempts=attempts_made,
                 started_monotonic=started,
@@ -2001,13 +2040,18 @@ def _download_named_urls(
 ) -> list[dict[str, Any]]:
     seen: set[str] = set()
     downloads: list[dict[str, Any]] = []
-    refreshed_by_key: dict[str, str] = {}
+    key_counts: dict[str, int] = {}
+    refreshed_by_slot: dict[tuple[str, int], str] = {}
     bounded_max_refreshes = max(0, int(max_refresh_attempts))
     for key, initial_url in urls:
+        key_str = str(key)
+        occurrence_index = key_counts.get(key_str, 0)
+        key_counts[key_str] = occurrence_index + 1
         if initial_url in seen:
             continue
         seen.add(initial_url)
-        current_url = refreshed_by_key.get(key, initial_url)
+        slot = (key_str, occurrence_index)
+        current_url = refreshed_by_slot.get(slot, initial_url)
         item_started = time.monotonic()
         total_attempts = 0
         refresh_count = 0
@@ -2071,13 +2115,19 @@ def _download_named_urls(
                             file=sys.stderr,
                         )
                         break
-                    validated_map: dict[str, str] = {}
+                    validated_map: dict[tuple[str, int], str] = {}
+                    refreshed_key_counts: dict[str, int] = {}
                     for refreshed_key, refreshed_url in refreshed_pairs or []:
+                        normalized_key = str(refreshed_key or "")
+                        if not normalized_key:
+                            continue
+                        refreshed_index = refreshed_key_counts.get(normalized_key, 0)
+                        refreshed_key_counts[normalized_key] = refreshed_index + 1
                         normalized_url = str(refreshed_url or "").strip()
-                        if refreshed_key and urlparse(normalized_url).scheme.lower() == "https":
-                            validated_map[str(refreshed_key)] = normalized_url
-                    refreshed_by_key.update(validated_map)
-                    next_url = validated_map.get(key)
+                        if urlparse(normalized_url).scheme.lower() == "https":
+                            validated_map[(normalized_key, refreshed_index)] = normalized_url
+                    refreshed_by_slot.update(validated_map)
+                    next_url = validated_map.get(slot)
                     if not next_url:
                         print(
                             "[WARN] final media download failed: "
@@ -2315,7 +2365,7 @@ _LOCAL_RESPONSE_INLINE_DATA_KEYS = {
 }
 _LOCAL_RESPONSE_FILE_EXTENSIONS = _DOWNLOADABLE_MEDIA_EXTENSIONS | {".json"}
 _EMBEDDED_HTTP_URL_PATTERN = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
-_EMBEDDED_INTERNAL_PATH_PATTERN = re.compile(r"/(?:app|tmp|home|var)/[^\s\"'<>]+")
+_EMBEDDED_INTERNAL_PATH_PATTERN = re.compile(r"/(?:app|tmp|home|var|task|Users|opt|srv)/[^\s\"'<>]+")
 
 
 def _sanitize_diagnostic_text(value: Any, *, limit: int = 2000) -> str:
@@ -9909,6 +9959,7 @@ def main() -> int:
                 if args.command == "custom-workflow-poll":
                     output_dir, downloads = _save_custom_workflow_outputs(
                         **common, workflow_id=args.workflow_id, final_payload=final,
+                        api_base=args.api_base,
                     )
                 elif args.command == "spine-poll":
                     output_dir, downloads = save_spine_final_package(
@@ -9922,6 +9973,7 @@ def main() -> int:
                     output_dir, downloads = _save_run_outputs(
                         **common, slug_seed=args.api_job_id, submit_payload=submitted,
                         final_payload=final, workflow_id=args.workflow_id,
+                        api_base=args.api_base,
                     )
                 print(f"[INFO] saved_dir={output_dir}")
             print(_format_public_json(_local_run_summary(
@@ -9942,6 +9994,7 @@ def main() -> int:
                 output_root=str(effective_output_dir), slug_seed="image-expander", submit_payload=submitted,
                 final_payload=final, timeout=args.timeout, verify=verify, api_key=args.api_key,
                 no_download=args.no_download, workflow_id="image_expander",
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_public_json(_local_run_summary(submit_payload=submitted, final_payload=final, downloads=downloads)))
@@ -9958,6 +10011,7 @@ def main() -> int:
                 output_root=str(effective_output_dir), slug_seed="pixel-character-reskin",
                 submit_payload=submitted, final_payload=final, timeout=args.timeout, verify=verify,
                 api_key=args.api_key, no_download=args.no_download, workflow_id="pixel_character_reskin",
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             result = final.get("result")
@@ -10009,6 +10063,7 @@ def main() -> int:
                 timeout=args.timeout,
                 verify=verify,
                 no_download=args.no_download,
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display({
@@ -10261,6 +10316,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="gemini_image",
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display(final_payload))
@@ -10291,6 +10347,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="gemini_image",
+                    api_base=args.api_base,
                 )
             if downloads:
                 print(f"[INFO] saved_dir={effective_poll_output_dir}")
@@ -10643,6 +10700,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id=workflow_id,
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display(final_payload, workflow_id=workflow_id))
@@ -10732,6 +10790,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id=PIXEL_GENERAL_WORKFLOW_ID,
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display(final_payload))
@@ -10842,6 +10901,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="pixel_gen",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -10880,6 +10940,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="pixel_gen",
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
@@ -11096,6 +11157,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="hd_gen",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11134,6 +11196,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="hd_gen",
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
@@ -11278,6 +11341,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="remove_background",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11344,6 +11408,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="pixelate",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11409,6 +11474,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="normal_map",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11496,6 +11562,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="pixel_gen_self_loop",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11596,6 +11663,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="elevenlabs_generator",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11654,6 +11722,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id=poll_workflow_id,
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
@@ -11765,6 +11834,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="character_multi_view_generator",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11841,6 +11911,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="texture_gen",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -11933,6 +12004,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="tileset_gen",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -12043,6 +12115,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="general_ui_gen",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -12154,6 +12227,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id=workflow_id,
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -12242,6 +12316,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="music_generator",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -12281,6 +12356,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="music_generator",
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
@@ -12405,6 +12481,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="meowa_tts",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -12444,6 +12521,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="meowa_tts",
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
@@ -12893,7 +12971,7 @@ def main() -> int:
                 timeout=args.timeout, max_wait=args.max_wait, poll_interval=args.poll_interval, verify=verify)
             output_dir, _ = _save_run_outputs(output_root=str(effective_output_dir), slug_seed=args.edit_intent,
                 submit_payload=body, final_payload=final, timeout=args.timeout, verify=verify,
-                api_key=args.api_key, no_download=args.no_download, workflow_id="meowa_animation")
+                api_key=args.api_key, no_download=args.no_download, workflow_id="meowa_animation", api_base=args.api_base)
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display(final))
             return 0
@@ -13031,6 +13109,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="meowa_animation",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -13173,6 +13252,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="animate",
+                api_base=args.api_base,
             )
             _write_meta(
                 run_dir=run_dir,
@@ -13259,6 +13339,7 @@ def main() -> int:
                 api_key=args.api_key,
                 no_download=args.no_download,
                 workflow_id="animate",
+                api_base=args.api_base,
             )
             print(f"[INFO] saved_dir={output_dir}")
             print(_format_json_for_display(final_payload))
@@ -13287,6 +13368,7 @@ def main() -> int:
                     api_key=args.api_key,
                     no_download=args.no_download,
                     workflow_id="animate",
+                    api_base=args.api_base,
                 )
             _write_meta(
                 run_dir=run_dir,
