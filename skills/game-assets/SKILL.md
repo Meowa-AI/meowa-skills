@@ -1,11 +1,13 @@
 ---
 name: game-assets
-description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image analysis, image and frame edits, local game VFX, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
+description: Develop TypeScript/Three.js games in isolated workspaces, plan games and create, edit, upgrade, animate, and prepare production-ready game assets with Meowa. Use for Game Designer research and design documents, pixel or HD sprites, consistent variants, multi-view or Spine characters, UI sheets, image analysis, image and frame edits, sprite normal maps, local game VFX, Pindou bead art, textures, terrain tilesets, maps, video, sound effects, music, spoken dialogue (TTS or voice clone), bundled Meowa CLI execution, or final game-project deliverable validation.
 ---
 
 # Meowa Game Assets
 
 Use `image-analysis-run` to analyze one reference image against a prompt. See [image analysis](references/ui-and-image-editing.md#image-analysis) for text, JSON fields, and quality options.
+
+For sprite normal maps, run the free local `scripts/normal-map.py` (also for frame animation) or `normal-map-run` for an AI result on one static image (5 credits). See [normal maps](references/normal-map.md).
 
 For local game VFX, open the [VFX Workshop](vfx/README.md). It renders pixel effects and flying swords, adds blade trails, afterimages, layer effects and glow to sprite animations, and exports transparent sprite sheets with timing and anchors or runnable Godot 4 projects. Use this route directly for VFX on existing art.
 
@@ -154,6 +156,7 @@ Local tools run without account authentication. Keep the complete Skill folder w
 
 - **Complex-pattern splitting:** `python3 <skill-dir>/scripts/split-components.py <sheet.png> --output-dir <new-directory>` separates disconnected shapes into transparent PNGs and writes their original placement in `final_outputs.json`. It uses only the Python standard library. Read [local tools](references/local-tools.md) for options and PNG limits.
 - **Palette recolor:** `python3 <skill-dir>/scripts/palette-remap.py <sprite.png> --palette pico-8 --output <new.png>` maps pixel art onto a built-in game palette (`--list-palettes`) or `--colors`, free and offline, matching the web 调色盘 tool. See [local tools](references/local-tools.md#palette-recolor).
+- **Normal maps:** `python3 <skill-dir>/scripts/normal-map.py <sprite.png|frames-dir> --output <new-path>` makes OpenGL normal maps; needs numpy, scipy and Pillow. See [normal maps](references/normal-map.md).
 - **Map previews:** `scripts/build-map-preview.py` and `scripts/map-preview-server.py`; see [Maps, tiles, and textures](references/maps-tiles-and-textures.md).
 
 For local splitting and palette recolor, use the local-tool instructions directly; API authentication, submission, and polling steps below do not apply.

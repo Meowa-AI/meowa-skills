@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.24.4"
+MEOWART_API_CLI_VERSION = "2026.11.24.5"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -1770,6 +1770,7 @@ _WORKFLOW_FINAL_OUTPUT_FIELDS: dict[str, frozenset[str]] = {
     "music_generator": frozenset({"audio_path", "audio_paths", "url"}),
     "meowa_tts": frozenset({"audio_path", "audio_paths", "url"}),
     "meowa_animation": frozenset({"video_path", "background_video_path", "audio_path", "url"}),
+    "normal_map": frozenset({"output_path"}),
     "one_click_pixelate": frozenset({"output_path"}),
     "one_click_upgrade": frozenset({"output_paths"}),
     "pixel_character_reskin": frozenset({"output_paths"}),
@@ -4395,6 +4396,49 @@ def run_pixelate(
         verify=verify,
     )
     return submit_payload, final_payload
+
+
+def submit_normal_map(
+    *,
+    api_base: str,
+    api_key: str,
+    image_file: str,
+    style_mode: str = "pixel",
+    project_id: str = "",
+    client_operation_id: str = "",
+    timeout: int = DEFAULT_TIMEOUT,
+    verify: bool = True,
+) -> dict[str, Any]:
+    path = Path(image_file).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"image file not found: {path}")
+    if Image is not None:
+        with Image.open(path) as image:
+            if getattr(image, "n_frames", 1) > 1:
+                raise ValueError(
+                    "normal-map-run accepts static images only; use the local "
+                    "scripts/normal-map.py for frame animation"
+                )
+    if style_mode not in {"pixel", "hd"}:
+        raise ValueError("style_mode must be one of: pixel, hd")
+    data = {"style_mode": style_mode}
+    if project_id:
+        data["project_id"] = project_id
+    if client_operation_id:
+        data["client_operation_id"] = client_operation_id
+    files = {"file": (path.name, path.read_bytes(), _mime_for_path(path))}
+    response, payload = _request_json(
+        method="POST",
+        url=_normalize_base_url(api_base, "/api/workflows/normal_map/run"),
+        headers=_base_headers(api_key),
+        data=data,
+        files=files,
+        timeout=timeout,
+        verify=verify,
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(_format_json_for_display(payload))
+    return payload
 
 
 def submit_pixel_gen_self_loop(
@@ -8138,6 +8182,14 @@ def build_parser() -> argparse.ArgumentParser:
     pixelate_run.set_defaults(pixel_size="")
     add_shared_runtime_args(pixelate_run)
 
+    normal_map_run = subparsers.add_parser("normal-map-run", help="Create an AI normal map for one static image (5 credits)")
+    add_shared_path_args(normal_map_run)
+    normal_map_run.add_argument("--image-file", required=True, help="Static image; use scripts/normal-map.py for frames")
+    normal_map_run.add_argument("--style-mode", default="pixel", choices=["pixel", "hd"])
+    normal_map_run.add_argument("--project-id", default="")
+    normal_map_run.add_argument("--client-operation-id", default="")
+    add_shared_runtime_args(normal_map_run)
+
     self_loop_submit = subparsers.add_parser("self-loop-submit", help="Submit a pixel_gen_self_loop job")
     add_shared_path_args(self_loop_submit)
     self_loop_submit.add_argument("--image-file", required=True)
@@ -8980,6 +9032,7 @@ def build_parser() -> argparse.ArgumentParser:
         "character-multi-view-run",
         "remove-background-run",
         "pixelate-run",
+        "normal-map-run",
         "self-loop-run",
         "sound-run",
         "texture-gen-run",
@@ -10779,6 +10832,71 @@ def main() -> int:
                 finished_at=datetime.now().isoformat(timespec="seconds"),
                 args=args,
                 request_payload={"image_file": args.image_file},
+                response_payload={"submit": submit_payload, "final": final_payload},
+                downloads=downloads,
+                effective_output_dir=str(output_dir),
+            )
+            print(f"[INFO] saved_dir={output_dir}")
+            print(_format_json_for_display(final_payload))
+            return 0
+
+        if args.command == "normal-map-run":
+            print(f"[INFO] planned_output_dir={_predict_saved_dir(effective_output_dir, Path(args.image_file).stem)}")
+            submit_payload = submit_normal_map(
+                api_base=args.api_base,
+                api_key=args.api_key,
+                image_file=args.image_file,
+                style_mode=args.style_mode,
+                project_id=args.project_id,
+                client_operation_id=args.client_operation_id,
+                timeout=args.timeout,
+                verify=verify,
+            )
+            final_payload = wait_submitted_workflow_job(
+                api_base=args.api_base, submit_payload=submit_payload, label="normal-map",
+                api_key=args.api_key,
+                timeout=args.timeout,
+                max_wait=args.max_wait,
+                poll_interval=args.poll_interval,
+                verify=verify,
+            )
+            request_payload = {"image_file": args.image_file, "style_mode": args.style_mode}
+            if str(final_payload.get("status") or "").strip().lower() != "success":
+                _write_meta(
+                    run_dir=run_dir,
+                    started_at=started_at,
+                    finished_at=datetime.now().isoformat(timespec="seconds"),
+                    args=args,
+                    request_payload=request_payload,
+                    response_payload={"submit": submit_payload, "final": final_payload},
+                    downloads=[],
+                    effective_output_dir=str(effective_output_dir),
+                )
+                print(_format_json_for_display(final_payload))
+                print(
+                    "[HINT] AI normal map failed (alignment check or generation); credits are refunded "
+                    "automatically. Use the free local mode: python3 <skill-dir>/scripts/normal-map.py "
+                    "<image.png> --output <normal.png>",
+                    file=sys.stderr,
+                )
+                return _command_exit_code(1)
+            output_dir, downloads = _save_run_outputs(
+                output_root=str(effective_output_dir),
+                slug_seed=Path(args.image_file).stem,
+                submit_payload=submit_payload,
+                final_payload=final_payload,
+                timeout=args.timeout,
+                verify=verify,
+                api_key=args.api_key,
+                no_download=args.no_download,
+                workflow_id="normal_map",
+            )
+            _write_meta(
+                run_dir=run_dir,
+                started_at=started_at,
+                finished_at=datetime.now().isoformat(timespec="seconds"),
+                args=args,
+                request_payload=request_payload,
                 response_payload={"submit": submit_payload, "final": final_payload},
                 downloads=downloads,
                 effective_output_dir=str(output_dir),

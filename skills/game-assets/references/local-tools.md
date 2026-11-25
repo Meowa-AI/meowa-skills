@@ -52,3 +52,11 @@ Choose a palette with `--palette <id>` (90 built-in palettes in `assets/game_pal
 Optional overrides, all starting from the preset: `--smoothness` (0–4, default 1), `--denoise` (0–1, default 0.5), `--detail` (0–1.5, default 0.5), `--color-metric ciede2000|oklab` (hue first or lightness first), and `--dither-strength` (0–1, default 0.28, dither preset only). Change one at a time and compare.
 
 Input must be a static PNG of at most 512×512 pixels with the same format limits as complex-pattern splitting. The output path must not exist. The tool prints JSON with the palette, preset, resolved options, and the number of palette colors used. A 128×128 sprite takes about a second; inspect the result at native size or an integer nearest-neighbor zoom.
+
+## Normal maps
+
+```bash
+python3 <skill-dir>/scripts/normal-map.py sprite.png --output sprite_normal.png
+```
+
+Makes an OpenGL normal map for one PNG or every PNG in a frame directory, free and offline. Unlike the tools above it needs `numpy`, `scipy`, and `Pillow`. See [normal maps](normal-map.md) for modes, limits, and the AI alternative.

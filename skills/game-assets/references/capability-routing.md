@@ -15,6 +15,7 @@ Use this module to select one primary public command. Prefer a specialized capab
 | Reskin the character in a pixel animation template | `pixel-character-reskin-run` | [Pixel character template reskin](pixel-and-hd-assets.md#pixel-character-template-reskin) |
 | Remove a background | `remove-background-run` | `pixel-and-hd-assets.md` |
 | Convert existing art into crisp pixel art | `pixelate-run` | `pixel-and-hd-assets.md` |
+| Make a normal map for a sprite or animation frames | `scripts/normal-map.py` (local, free); `normal-map-run` (AI, static image only) | `normal-map.md` |
 | Generate a UI sheet, HUD, menu, buttons, icons, or extract UI components | `ui-gen-run` | `ui-and-image-editing.md` |
 | Turn a generated UI image the user is happy with into editable layers | `smart-ui-split-quote`, then `smart-ui-split-run` after the user approves the estimated reservation | [Smart UI Split](ui-and-image-editing.md#smart-ui-split) |
 | Split separated complex patterns in an existing PNG into individual transparent assets locally | `scripts/split-components.py` | `local-tools.md` |

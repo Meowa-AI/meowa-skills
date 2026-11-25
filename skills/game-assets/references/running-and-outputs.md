@@ -88,6 +88,7 @@ Normal `*-run` commands submit, print the accepted job ID before polling, then d
 | New frame animation / reference-video editing | `meowa_animation` |
 | Video generation | `seedance_generator` |
 | Background removal / pixelation / seamless loop | `remove_background` / `pixelate` / `pixel_gen_self_loop` |
+| AI normal map | `normal_map` |
 | Expansion / Pindou | `image_expander` / `pixel_gen_freesize` |
 | Isometric texture / isometric tileset | `isometric_texture_gen` / `isometric_tileset_gen` |
 | Pixel / HD side-scrolling maps | `side_scrolling_map_gen` / `hd_side_scrolling_map_gen` |
