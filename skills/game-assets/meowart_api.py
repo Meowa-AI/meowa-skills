@@ -33,7 +33,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.24.5"
+MEOWART_API_CLI_VERSION = "2026.11.27.1"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -8308,40 +8308,6 @@ def build_parser() -> argparse.ArgumentParser:
     one_click_run.add_argument("--resolution", default="1K", choices=["1K", "2K"], action=ImageEditOptionAction)
     one_click_run.add_argument("--remove-bg-method", default="none", choices=["none", "standard", "advanced"])
 
-    video_prompt_list = subparsers.add_parser(
-        "video-prompt-list",
-        help="List recommended short-video action prompts",
-    )
-    add_shared_path_args(video_prompt_list)
-    video_prompt_list.add_argument(
-        "--motion-mode",
-        default="controlled",
-        choices=list(VIDEO_MOTION_MODE_TO_MODEL),
-        help="Use controlled for first/last-frame control or complex for general motion",
-    )
-
-    video_run = subparsers.add_parser("video-run", help="Animate a still image into a short game clip")
-    add_shared_path_args(video_run)
-    video_run.add_argument("--first-frame", "--start-keyframe", dest="first_frame", required=True)
-    video_run.add_argument("--last-frame", "--end-keyframe", dest="last_frame", default="")
-    video_run.add_argument("--prompt", default="")
-    video_run.add_argument("--action", default="")
-    video_run.add_argument("--direction", default="")
-    video_run.add_argument("--pixel", action="store_true", help="Preserve pixel-art motion")
-    video_run.add_argument("--resolution", default="480p", choices=["480p", "720p"])
-    video_run.add_argument("--frame-count", type=int, default=32, choices=[32, 40, 48])
-    video_run.add_argument(
-        "--motion-mode",
-        default="controlled",
-        choices=list(VIDEO_MOTION_MODE_TO_MODEL),
-        help="Use controlled for first/last-frame control or complex for general motion",
-    )
-    video_run.add_argument(
-        "--animation-type",
-        default="other",
-        choices=["idle", "walk", "run", "jump", "attack", "hit", "defeated", "other"],
-    )
-
     isometric_texture_run = subparsers.add_parser("isometric-texture-run", help="Create a seamless isometric texture")
     add_shared_path_args(isometric_texture_run)
     isometric_texture_run.add_argument("--prompt", default="")
@@ -9583,8 +9549,6 @@ def build_parser() -> argparse.ArgumentParser:
         "animation-edit-run",
         "one-click-upgrade-prompts",
         "one-click-upgrade-run",
-        "video-prompt-list",
-        "video-run",
         "isometric-texture-run",
         "isometric-tileset-run",
         "side-scrolling-map-run",
@@ -10083,21 +10047,6 @@ def main() -> int:
                 0 if str(final_payload.get("status") or "").lower() == "success" else 1
             )
 
-        if args.command == "video-prompt-list":
-            payload = submit_curated_workflow(
-                api_base=args.api_base,
-                api_key=args.api_key,
-                endpoint="/api/workflows/seedance_generator/run",
-                data={
-                    "get_prompt": "true",
-                    "model_name": _video_model_name(args.motion_mode),
-                },
-                timeout=args.timeout,
-                verify=verify,
-            )
-            print(_format_public_json(payload))
-            return 0
-
         if args.command == "one-click-upgrade-prompts":
             payload = design_one_click_upgrade_prompts(
                 api_base=args.api_base,
@@ -10380,7 +10329,6 @@ def main() -> int:
             "animation-edit-run",
             "custom-size-pixel-gen-run",
             "one-click-upgrade-run",
-            "video-run",
             "isometric-texture-run",
             "isometric-tileset-run",
             "side-scrolling-map-run",
@@ -10554,27 +10502,6 @@ def main() -> int:
                     "resolution": resolution,
                 }
                 files.append(("reference_image", _upload_part(args.reference_image, label="reference image")))
-
-            elif args.command == "video-run":
-                if not args.prompt.strip() and not (args.action.strip() and args.direction.strip()):
-                    raise ValueError("video generation requires --prompt or both --action and --direction")
-                endpoint = "/api/workflows/seedance_generator/run"
-                workflow_id = "seedance_generator"
-                slug_seed = args.prompt or f"{args.action}-{args.direction}"
-                data = {
-                    "prompt": args.prompt,
-                    "action": args.action,
-                    "direction": args.direction,
-                    "pixel": "true" if args.pixel else "false",
-                    "resolution": args.resolution,
-                    "reference_mode": "first_last" if args.last_frame else "reference_image",
-                    "frame_count": str(args.frame_count),
-                    "animation_type": args.animation_type,
-                    "model_name": _video_model_name(args.motion_mode),
-                }
-                files.append(("file", _upload_part(args.first_frame, label="first frame")))
-                if args.last_frame:
-                    files.append(("last_file", _upload_part(args.last_frame, label="last frame")))
 
             elif args.command == "isometric-texture-run":
                 references = list(args.reference_image or [])

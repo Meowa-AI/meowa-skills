@@ -2,11 +2,11 @@
 
 ## Choose the animation route
 
-Use this order rather than routing directly to video:
+Use this order:
 
 1. Choose V1 or V2 using the [routing comparison](capability-routing.md#choose-v1-or-v2-animation). Default to V2 (`meowa-animation-run`), matching the web main panel (16 frames, Pixel, 480P), except where V1 Pixel better suits the motion. See [Frame animation (new)](#frame-animation-new). Choose HD explicitly for HD art.
 2. Recommend V1 Pixel (`animate-run`) only for simple idle, walk, or run, following the comparison above; use `keyframes-run` for two or more controlled poses. These are separate web capabilities, with different frame limits and output formats.
-3. Use `video-run` only when ordinary animation and keyframe control remain insufficient, or when the deliverable genuinely needs higher-resolution video.
+3. Use `meowa-animation-edit-prompts` and `meowa-animation-edit-run` for omni-reference animation editing.
 
 ## How to create a high-quality animation
 
@@ -34,13 +34,9 @@ Use seamless-image processing mainly for horizontally scrolling backgrounds, ver
 - Use `meowa-animation-run` for the web-default frame animation. The established `animate-run` and `keyframes-run` modes remain separate options; their general frame mode outputs at no more than 480p even with a larger source.
 - Re-edit a generated GIF or WebP with `animation-edit-run` to change character appearance or effects at lower cost. Frame editing can reskin the animation, but it generally cannot change the underlying motion.
 
-### Short video
-
-Use `video-run` only after ordinary animation and keyframe control are unsuitable, or for highly detailed material that needs more resolution than frame animation can provide.
-
 ## Purpose
 
-Use this module only after the source still asset is visually stable. Choose seamless processing for a repeating background, sprite animation for frame-oriented game motion, or short video for a rendered clip.
+Use this module only after the source still asset is visually stable. Choose seamless processing for a repeating background or sprite animation for frame-oriented game motion.
 
 | Capability | Command | Final role | Main limitation |
 |---|---|---|---|
@@ -48,8 +44,6 @@ Use this module only after the source still asset is visually stable. Choose sea
 | Create frame animation with the web default | `meowa-animation-run` | Produce lossless WebP and optional standalone WAV | Pixel inputs at most 320px per side; select Pixel/HD explicitly |
 | Use the established sprite-animation engine | `animate-run` | Produce WebP, GIF, or a sprite sheet | Frame choices depend on intelligence; source size selects the initial Pixel/HD type |
 | Control frame animation with key poses | `keyframes-run` | Produce frame animation constrained by two or more poses | Every keyframe must share dimensions, anchor, and padding |
-| Inspect recommended video prompts | `video-prompt-list` | Review built-in action and direction prompts before generation | Select the same motion mode intended for generation |
-| Create a short video clip | `video-run` | Animate a first frame or references into a higher-resolution clip | Returns raw video, not ready-to-use game frames |
 
 Use `animation-edit-run` from the UI and image-editing module when the source is already an animated GIF or WebP and the user wants to preserve its timing rather than design a new motion.
 
@@ -170,52 +164,6 @@ python3 skills/game-assets/meowart_api.py keyframes-run \
 Frame indices begin at `0` and must be smaller than `--total-frames`. Supply at least two unique keyframes, including frame `0`. Use an even total frame count. Keep the prompt simple and describe the transition shared by the supplied poses.
 
 Repeat `--keyframe-strength INDEX=STRENGTH` for any keyframe that needs a non-default strength from 0 to 1. Keyframe runs expose the same animation model and prompt-optimization controls as ordinary animation.
-
-## Short video
-
-Review the built-in action prompts before writing a custom prompt:
-
-```bash
-python3 skills/game-assets/meowart_api.py video-prompt-list \
-  --motion-mode controlled
-```
-
-Use `controlled` when the final keyframe must be followed closely. Use `complex` when the motion is more complex and general video quality matters more than strict first-to-last-keyframe control.
-
-Keep video prompts short, clear, and literal. Video models follow long or complicated instructions less reliably than language or image-generation models. Describe the subject, one principal action, its direction, and at most one important effect. Use a built-in `--action` and `--direction` prompt when it already matches the request.
-
-Create from a first frame:
-
-```bash
-python3 skills/game-assets/meowart_api.py video-run \
-  --start-keyframe <start.png> \
-  --prompt "The knight raises the shield, braces, and returns to the starting stance; locked camera" \
-  --resolution 480p \
-  --frame-count 32 \
-  --motion-mode complex \
-  --animation-type idle \
-  --output-dir <output-dir>
-```
-
-Create a transition controlled by explicit start and end keyframes:
-
-```bash
-python3 skills/game-assets/meowart_api.py video-run \
-  --start-keyframe <start.png> \
-  --end-keyframe <end.png> \
-  --prompt "A clean attack transition from the first pose to the final pose; locked camera" \
-  --resolution 720p \
-  --frame-count 48 \
-  --motion-mode controlled \
-  --animation-type attack \
-  --output-dir <output-dir>
-```
-
-`--first-frame` and `--last-frame` remain aliases for `--start-keyframe` and `--end-keyframe`. Supplying only a start keyframe uses it as the visual reference. Supplying both selects first-to-last keyframe control. The service chooses the output canvas automatically from the prepared references; do not pass or invent an aspect ratio. Supported frame counts are 32, 40, and 48. Use `--pixel` for pixel-art motion. Public `video-run` generations do not generate audio.
-
-Instead of a free-form prompt, action templates may be selected with both `--action` and `--direction`. Never pass only one of the pair.
-
-`video-run` returns the raw generated video. It does not automatically extract frames or remove their backgrounds. Those steps require manual timing, frame selection, and cleanup that AI does not yet handle reliably. Import or drag the video into [Meowa](https://meowa.ai/) for manual editing when game-ready animation frames are required.
 
 ## Validate
 

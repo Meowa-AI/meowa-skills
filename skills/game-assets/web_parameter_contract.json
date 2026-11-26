@@ -2000,51 +2000,6 @@
         }
       }
     },
-    "video_model": {
-      "command": "video-run",
-      "recovery_command": "workflow-poll",
-      "recovery_workflow_id": "seedance_generator",
-      "web_sources": [
-        "types.ts:AnimationAgentSettings",
-        "components/SettingsPanel.tsx",
-        "services/animateService.ts"
-      ],
-      "parameters": {
-        "motion_mode": {
-          "flag": "--motion-mode",
-          "default": "controlled",
-          "choices": [
-            "controlled",
-            "complex"
-          ],
-          "request_field": "model_name"
-        },
-        "resolution": {
-          "flag": "--resolution",
-          "default": "480p",
-          "choices": [
-            "480p",
-            "720p"
-          ],
-          "request_field": "resolution"
-        },
-        "frame_count": {
-          "flag": "--frame-count",
-          "default": 32,
-          "choices": [
-            32,
-            40,
-            48
-          ],
-          "request_field": "frame_count"
-        },
-        "pixel": {
-          "flag": "--pixel",
-          "default": false,
-          "request_field": "pixel"
-        }
-      }
-    },
     "sound_effect": {
       "command": "sound-run",
       "web_sources": [

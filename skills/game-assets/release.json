@@ -1,6 +1,6 @@
 {
-  "version": "2026.11.24.5",
+  "version": "2026.11.27.1",
   "artifact_policy_version": 1,
   "runner": "meowart_api.py",
-  "sha256": "048b86b0aad30fc689ab99de683636eb1fb4e15116bd3b3e2ff20501b3d479a4"
+  "sha256": "8835c2d16462f87aebc93e60ab31a1e935230cef47657ce8506b1da088751d28"
 }

@@ -86,7 +86,7 @@ Normal `*-run` commands submit, print the accepted job ID before polling, then d
 | Still-image editing / cloning / animated-frame editing | `image_edit` / `asset_clone` / `frames_edit` |
 | One-click upgrades / custom-size pixel generation | `one_click_upgrade` / `one_click_pixelate` |
 | New frame animation / reference-video editing | `meowa_animation` |
-| Video generation | `seedance_generator` |
+| Historical video generation (recovery only) | `seedance_generator` |
 | Background removal / pixelation / seamless loop | `remove_background` / `pixelate` / `pixel_gen_self_loop` |
 | AI normal map | `normal_map` |
 | Expansion / Pindou | `image_expander` / `pixel_gen_freesize` |
