@@ -130,6 +130,13 @@ Add `--last-image-file <last-frame.png>` for first-to-last-frame control. The tw
 
 Use `--style-mode hd` for smooth high-definition output. HD supports `none` and `standard` background removal; `advanced` is temporarily unavailable. Source padding stays independent from style and is applied before generation. The final downloaded WebP always loops; `--animation-mode` controls the motion design rather than the playback metadata.
 
+### Local Animation (`--local-region`)
+
+Pass `--local-region '{"x":64,"y":48,"width":96,"height":96}'` on `meowa-animation-run` to animate only a localized region of a static still image and receive both `video_path` (raw full-frame patch WebP) and `baked_patch_path` (default feathered patch WebP with the first two frames dropped when >2 frames):
+
+- **Box & transition margins:** The box must be at least `16×16` with aspect ratio `≤ 4:1`. Default transition padding around the box is `32px` on each side for HD and `8px` for Pixel, clamped to the remaining pixels inside the image border. Pixel mode requires the padded crop long edge `≤ 320px`.
+- **Defaults:** Omitted `--output-frames` defaults to `24` (3 seconds), `--animation-mode` defaults to `loop` (feeding the same cropped frame as both first and last frames for a seamless loop; pass `--animation-mode non_loop` for single-frame motion), high frame rate defaults to enabled (pass `--no-high-frame-rate` to disable), background removal is fixed to `none`, and transparent fill is fixed to `#00b140`. Audio and `--auto-scale-to-input` are disabled in local mode. Pricing reuses the `remove_bg_method=none` rows of `meowa_animation_pricing.csv`.
+
 ### V2 review and frame cleanup
 
 Review V2 output frame by frame and in playback before handoff. Looping playback metadata alone does not guarantee a seamless motion cycle.

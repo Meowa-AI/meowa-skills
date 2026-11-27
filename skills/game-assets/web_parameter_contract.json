@@ -1997,6 +1997,23 @@
           "flag": "--audio-description",
           "default": "",
           "request_field": "audio_description"
+        },
+        "local_region": {
+          "flag": "--local-region",
+          "default": "",
+          "request_field": "local_region",
+          "local_defaults": {
+            "duration_seconds": 3,
+            "animation_mode": "loop",
+            "high_frame_rate": true,
+            "remove_bg_method": "none",
+            "background_color": "#00b140",
+            "margin_hd_px": 32,
+            "margin_pixel_px": 8,
+            "min_box_px": 16,
+            "max_aspect_ratio": 4,
+            "pixel_max_long_edge_px": 320
+          }
         }
       }
     },

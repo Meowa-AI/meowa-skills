@@ -31,11 +31,12 @@ from urllib.parse import quote, urljoin, urlparse
 import requests
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
+    ImageOps = None
 
-MEOWART_API_CLI_VERSION = "2026.11.29.1"
+MEOWART_API_CLI_VERSION = "2026.11.29.2"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -2376,7 +2377,7 @@ _WORKFLOW_FINAL_OUTPUT_FIELDS: dict[str, frozenset[str]] = {
     "isometric_tileset_gen": frozenset({"final_isometric_tileset_path", "final_tileset_path", "tileset_path", "url"}),
     "music_generator": frozenset({"audio_path", "audio_paths", "url"}),
     "meowa_tts": frozenset({"audio_path", "audio_paths", "url"}),
-    "meowa_animation": frozenset({"video_path", "background_video_path", "audio_path", "url"}),
+    "meowa_animation": frozenset({"video_path", "background_video_path", "baked_patch_path", "audio_path", "url"}),
     "normal_map": frozenset({"output_path"}),
     "one_click_pixelate": frozenset({"output_path"}),
     "one_click_upgrade": frozenset({"output_paths"}),
@@ -4677,31 +4678,35 @@ def prepare_meowa_animation_prompt(
     background_color: str,
     source_padding: dict[str, Any],
     audio_description: str = "",
+    local_region: dict[str, Any] | None = None,
     timeout: int = DEFAULT_TIMEOUT,
     verify: bool = True,
 ) -> dict[str, Any]:
     image_path = Path(image_file).expanduser().resolve()
     last_image_path = Path(last_image_file).expanduser().resolve() if last_image_file else None
+    form_data: dict[str, Any] = {
+        "prompt": str(prompt or "").strip(),
+        "audio_enabled": "false" if local_region is not None else "true",
+        "audio_description": "" if local_region is not None else audio_description.strip(),
+        "style_mode": style_mode,
+        "resolution": resolution,
+        "alpha_mode": alpha_mode,
+        "duration_seconds": str(duration_seconds),
+        "quality_mode": quality_mode,
+        "animation_mode": animation_mode,
+        "remove_bg_method": remove_bg_method,
+        "remove_bg_batch_size": remove_bg_batch_size,
+        "background_color": background_color,
+        "output_language": "en",
+        "source_padding": json.dumps(source_padding),
+    }
+    if local_region is not None:
+        form_data["local_region"] = json.dumps(local_region)
     response, body = _request_json(
         method="POST",
         url=_normalize_base_url(api_base, "/api/workflows/meowa_animation/prompts"),
         headers=_base_headers(api_key),
-        data={
-            "prompt": str(prompt or "").strip(),
-            "audio_enabled": "true",
-            "audio_description": audio_description.strip(),
-            "style_mode": style_mode,
-            "resolution": resolution,
-            "alpha_mode": alpha_mode,
-            "duration_seconds": str(duration_seconds),
-            "quality_mode": quality_mode,
-            "animation_mode": animation_mode,
-            "remove_bg_method": remove_bg_method,
-            "remove_bg_batch_size": remove_bg_batch_size,
-            "background_color": background_color,
-            "output_language": "en",
-            "source_padding": json.dumps(source_padding),
-        },
+        data=form_data,
         files={
             "source_image": _upload_part(image_path, label="animation source"),
             **({"last_frame": _upload_part(last_image_path, label="animation last frame")} if last_image_path else {}),
@@ -4734,32 +4739,36 @@ def submit_meowa_animation(
     auto_scale_to_input: bool = False,
     source_padding: dict[str, Any],
     audio_description: str = "",
+    local_region: dict[str, Any] | None = None,
     timeout: int = DEFAULT_TIMEOUT,
     verify: bool = True,
 ) -> dict[str, Any]:
     image_path = Path(image_file).expanduser().resolve()
     last_image_path = Path(last_image_file).expanduser().resolve() if last_image_file else None
+    form_data: dict[str, Any] = {
+        "action_timeline": str(action_timeline or "").strip(),
+        "audio_enabled": "false" if local_region is not None else ("true" if audio_description.strip() else "false"),
+        "audio_description": "" if local_region is not None else audio_description.strip(),
+        "style_mode": style_mode,
+        "resolution": resolution,
+        "alpha_mode": alpha_mode,
+        "duration_seconds": str(duration_seconds),
+        "quality_mode": quality_mode,
+        "animation_mode": animation_mode,
+        "remove_bg_method": remove_bg_method,
+        "remove_bg_batch_size": remove_bg_batch_size,
+        "background_color": background_color,
+        "high_frame_rate": "true" if high_frame_rate else "false",
+        "auto_scale_to_input": "false" if local_region is not None else ("true" if auto_scale_to_input else "false"),
+        "source_padding": json.dumps(source_padding),
+    }
+    if local_region is not None:
+        form_data["local_region"] = json.dumps(local_region)
     response, body = _request_json(
         method="POST",
         url=_normalize_base_url(api_base, "/api/workflows/meowa_animation/run"),
         headers=_base_headers(api_key),
-        data={
-            "action_timeline": str(action_timeline or "").strip(),
-            "audio_enabled": "true" if audio_description.strip() else "false",
-            "audio_description": audio_description.strip(),
-            "style_mode": style_mode,
-            "resolution": resolution,
-            "alpha_mode": alpha_mode,
-            "duration_seconds": str(duration_seconds),
-            "quality_mode": quality_mode,
-            "animation_mode": animation_mode,
-            "remove_bg_method": remove_bg_method,
-            "remove_bg_batch_size": remove_bg_batch_size,
-            "background_color": background_color,
-            "high_frame_rate": "true" if high_frame_rate else "false",
-            "auto_scale_to_input": "true" if auto_scale_to_input else "false",
-            "source_padding": json.dumps(source_padding),
-        },
+        data=form_data,
         files={
             "source_image": _upload_part(image_path, label="animation source"),
             **({"last_frame": _upload_part(last_image_path, label="animation last frame")} if last_image_path else {}),
@@ -9664,6 +9673,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="Keep every generated frame; preserve the source duration in WebP outputs. Defaults removal off and fill to #00b140.",
     )
+    meowa_animation_run_parser.add_argument(
+        "--no-high-frame-rate",
+        action="store_true",
+        default=False,
+        help="Disable high frame rate explicitly (useful with --local-region where high frame rate defaults to on).",
+    )
+    meowa_animation_run_parser.add_argument(
+        "--local-region",
+        default="",
+        help=(
+            "Optional local animation region JSON: "
+            '{"x":int,"y":int,"width":int,"height":int,"pad_top"?:int,"pad_right"?:int,"pad_bottom"?:int,"pad_left"?:int}. '
+            "Box must be >=16x16 with aspect <=4:1; default transition margins are 32px (HD) / 8px (Pixel) clamped to image bounds. "
+            "Defaults to 3s (24 frames), loop, high frame rate on, remove_bg_method=none, background_color=#00b140."
+        ),
+    )
     meowa_animation_run_parser.add_argument("--audio-description", default="",
         help="Optional sound description; optimization generates it when empty; without optimization, empty disables audio")
     meowa_animation_run_parser.add_argument("--auto-scale-to-input", action="store_true", default=False,
@@ -13156,6 +13181,18 @@ def main() -> int:
             return 0
 
         if args.command == "meowa-animation-run":
+            local_region_payload: dict[str, Any] | None = None
+            raw_local_region = str(getattr(args, "local_region", "") or "").strip()
+            if raw_local_region:
+                try:
+                    parsed_region = json.loads(raw_local_region)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"--local-region must be valid JSON: {exc}") from exc
+                if not isinstance(parsed_region, dict):
+                    raise ValueError("--local-region must be a JSON object")
+                local_region_payload = parsed_region
+                if args.last_image_file:
+                    raise ValueError("--local-region cannot be combined with --last-image-file")
             if args.auto_scale_to_input and args.style_mode != "hd":
                 raise ValueError("--auto-scale-to-input requires HD mode")
             image_path = Path(args.image_file).expanduser().resolve()
@@ -13173,46 +13210,116 @@ def main() -> int:
                 alpha_mode=args.alpha_mode,
                 explicitly_selected=args.alpha_mode_explicit,
             )
-            remove_bg_method = _resolve_meowa_animation_remove_bg_method(
-                style_mode=args.style_mode,
-                remove_bg_method=args.remove_bg_method,
-                explicitly_selected=args.remove_bg_method_explicit,
-                resolution=args.resolution,
-                high_frame_rate=args.high_frame_rate,
-            )
-            if remove_bg_method == "none" and not args.background_color_explicit:
+            if local_region_payload is not None:
+                high_frame_rate = not bool(getattr(args, "no_high_frame_rate", False))
+                remove_bg_method = "none"
                 args.background_color = "#00b140"
+                auto_scale_to_input = False
+            else:
+                high_frame_rate = bool(args.high_frame_rate) and not bool(getattr(args, "no_high_frame_rate", False))
+                remove_bg_method = _resolve_meowa_animation_remove_bg_method(
+                    style_mode=args.style_mode,
+                    remove_bg_method=args.remove_bg_method,
+                    explicitly_selected=args.remove_bg_method_explicit,
+                    resolution=args.resolution,
+                    high_frame_rate=high_frame_rate,
+                )
+                if remove_bg_method == "none" and not args.background_color_explicit:
+                    args.background_color = "#00b140"
+                auto_scale_to_input = bool(args.auto_scale_to_input)
             if args.padding < 0:
                 raise ValueError("padding must be non-negative")
             if Image is None:
                 raise RuntimeError("Pillow is required for animation validation; run: python3 -m pip install Pillow")
             with Image.open(image_path) as source:
-                source_width, source_height = source.size
+                oriented = ImageOps.exif_transpose(source) if ImageOps is not None else source
+                source_width, source_height = oriented.size
+                if oriented is not source:
+                    oriented.close()
             last_image_path = None
             if args.last_image_file:
                 last_image_path = Path(args.last_image_file).expanduser().resolve()
                 if not last_image_path.is_file():
                     raise FileNotFoundError(f"animation last frame not found: {last_image_path}")
                 with Image.open(last_image_path) as last_source:
-                    if last_source.size != (source_width, source_height):
+                    oriented_last = ImageOps.exif_transpose(last_source) if ImageOps is not None else last_source
+                    last_size = oriented_last.size
+                    if oriented_last is not last_source:
+                        oriented_last.close()
+                    if last_size != (source_width, source_height):
                         raise ValueError("animation first and last frames must have identical dimensions")
-            if args.style_mode == "pixel" and max(source_width, source_height) > 320:
+            if local_region_payload is not None:
+                def _strict_local_region_int(key: str, *, required: bool = True, default: int | None = None) -> int:
+                    if key not in local_region_payload or local_region_payload[key] is None:
+                        if required:
+                            raise ValueError(f"--local-region.{key} is required")
+                        assert default is not None
+                        return default
+                    raw_val = local_region_payload[key]
+                    if isinstance(raw_val, bool) or not isinstance(raw_val, int):
+                        raise ValueError(f"--local-region.{key} must be an integer")
+                    return raw_val
+
+                bx = _strict_local_region_int("x")
+                by = _strict_local_region_int("y")
+                bw = _strict_local_region_int("width")
+                bh = _strict_local_region_int("height")
+                if bw < 16 or bh < 16:
+                    raise ValueError("--local-region box dimensions must be at least 16x16")
+                if bx < 0 or by < 0 or bx + bw > source_width or by + bh > source_height:
+                    raise ValueError("--local-region box must lie within source image bounds")
+                if max(bw, bh) > min(bw, bh) * 4:
+                    raise ValueError("--local-region aspect ratio must not exceed 4:1")
+                default_margin = 8 if args.style_mode == "pixel" else 32
+                raw_pad_left = _strict_local_region_int("pad_left", required=False, default=default_margin)
+                raw_pad_top = _strict_local_region_int("pad_top", required=False, default=default_margin)
+                raw_pad_right = _strict_local_region_int("pad_right", required=False, default=default_margin)
+                raw_pad_bottom = _strict_local_region_int("pad_bottom", required=False, default=default_margin)
+                for side_name, side_val in (
+                    ("pad_left", raw_pad_left),
+                    ("pad_top", raw_pad_top),
+                    ("pad_right", raw_pad_right),
+                    ("pad_bottom", raw_pad_bottom),
+                ):
+                    if side_val < 0:
+                        raise ValueError(f"--local-region.{side_name} must be non-negative")
+                pad_left = min(raw_pad_left, bx)
+                pad_top = min(raw_pad_top, by)
+                pad_right = min(raw_pad_right, source_width - (bx + bw))
+                pad_bottom = min(raw_pad_bottom, source_height - (by + bh))
+                pw = bw + pad_left + pad_right
+                ph = bh + pad_top + pad_bottom
+                if max(pw, ph) > min(pw, ph) * 4:
+                    raise ValueError("--local-region patch aspect ratio must not exceed 4:1")
+                if args.style_mode == "pixel" and max(pw, ph) > 320:
+                    raise ValueError("pixel local animation crop cannot exceed 320 pixels on its longest side")
+                local_region_payload = {
+                    "x": bx,
+                    "y": by,
+                    "width": bw,
+                    "height": bh,
+                    "pad_top": pad_top,
+                    "pad_right": pad_right,
+                    "pad_bottom": pad_bottom,
+                    "pad_left": pad_left,
+                }
+            elif args.style_mode == "pixel" and max(source_width, source_height) > 320:
                 raise ValueError("pixel animation source cannot exceed 320 pixels on its longest side")
 
             output_frames = _resolve_meowa_animation_output_frames(
                 output_frames=args.output_frames,
                 explicitly_selected=args.output_frames_explicit,
-                has_last_frame=last_image_path is not None,
+                has_last_frame=(last_image_path is not None or local_region_payload is not None),
             )
             duration_seconds = output_frames // 8
             animation_mode = "non_loop" if last_image_path else args.animation_mode
             source_padding = {
                 "enabled": True,
-                "pixels": args.padding,
+                "pixels": 0 if local_region_payload is not None else args.padding,
                 "alignment": args.padding_alignment,
             }
             action_timeline = str(args.prompt or "").strip()
-            audio_description = args.audio_description
+            audio_description = "" if local_region_payload is not None else args.audio_description
             if len(audio_description) > 2000:
                 raise ValueError("audio_description must not exceed 2000 characters")
             if args.optimize_prompt:
@@ -13233,11 +13340,12 @@ def main() -> int:
                     background_color=args.background_color,
                     source_padding=source_padding,
                     audio_description=audio_description,
+                    local_region=local_region_payload,
                     timeout=args.timeout,
                     verify=verify,
                 )
                 action_timeline = str(prepared.get("action_timeline") or "").strip()
-                audio_description = str(prepared.get("audio_description") or audio_description)
+                audio_description = "" if local_region_payload is not None else str(prepared.get("audio_description") or audio_description)
                 if not action_timeline:
                     raise RuntimeError("prompt optimization returned no action timeline")
 
@@ -13256,10 +13364,11 @@ def main() -> int:
                 remove_bg_method=remove_bg_method,
                 remove_bg_batch_size=args.remove_bg_batch_size,
                 background_color=args.background_color,
-                high_frame_rate=args.high_frame_rate,
-                auto_scale_to_input=args.auto_scale_to_input,
+                high_frame_rate=high_frame_rate,
+                auto_scale_to_input=auto_scale_to_input,
                 audio_description=audio_description,
                 source_padding=source_padding,
+                local_region=local_region_payload,
                 timeout=args.timeout,
                 verify=verify,
             )
