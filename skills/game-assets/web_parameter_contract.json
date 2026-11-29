@@ -1904,13 +1904,7 @@
         },
         "remove_bg_method": {
           "flag": "--remove-bg-method",
-          "default": "standard",
-          "conditional_default": {
-            "480p": "standard",
-            "720p": "standard",
-            "1080p": "none",
-            "1080p_full": "none"
-          },
+          "default": "none",
           "choices": [
             "none",
             "standard",
@@ -1949,7 +1943,7 @@
         },
         "background_color": {
           "flag": "--background-color",
-          "default": "#c6c6c6",
+          "default": "#00b140",
           "conditional_default": {
             "none": "#00b140",
             "standard": "#c6c6c6"

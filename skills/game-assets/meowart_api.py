@@ -36,7 +36,7 @@ except ImportError:  # Pillow is required for local image validation and animati
     Image = None
     ImageOps = None
 
-MEOWART_API_CLI_VERSION = "2026.11.29.2"
+MEOWART_API_CLI_VERSION = "2026.11.30.1"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -9579,7 +9579,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--high-frame-rate",
             action="store_true",
             default=False,
-            help="Keep every generated frame; preserve the source duration in WebP outputs. Defaults removal off and fill to #00b140.",
+            help="Keep every generated frame; preserve the source duration in WebP outputs.",
         )
         edit_parser.add_argument("--auto-scale-to-input", action="store_true", default=False,
             help="HD only: smoothly restore the input size; keep the original animation as a second output")
@@ -9652,26 +9652,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     meowa_animation_run_parser.add_argument(
         "--remove-bg-method",
-        default="standard",
+        default="none",
         choices=["none", "standard", "advanced"],
-        action=_StoreExplicitArgument,
-        help="Background removal: none or standard (advanced is temporarily unavailable); "
-        "defaults to none at 1080p, standard otherwise",
+        help="Background removal (default: none). Standard is optional; advanced is temporarily unavailable.",
     )
-    meowa_animation_run_parser.set_defaults(remove_bg_method_explicit=False)
     meowa_animation_run_parser.add_argument(
         "--remove-bg-batch-size", choices=["2", "4", "8", "16"], default="16",
         help="Frames per removal (highest to lowest quality); each batch costs 5 credits",
     )
     meowa_animation_run_parser.add_argument(
-        "--background-color", default="#c6c6c6", action=_StoreExplicitArgument,
-        help="Source background color; defaults to #00b140 when removal is none",
+        "--background-color", default="#00b140", action=_StoreExplicitArgument,
+        help="Source background color (default: #00b140 with no removal, #c6c6c6 with standard removal)",
     )
     meowa_animation_run_parser.add_argument(
         "--high-frame-rate",
         action="store_true",
         default=False,
-        help="Keep every generated frame; preserve the source duration in WebP outputs. Defaults removal off and fill to #00b140.",
+        help="Keep every generated frame; preserve the source duration in WebP outputs.",
     )
     meowa_animation_run_parser.add_argument(
         "--no-high-frame-rate",
@@ -9876,24 +9873,6 @@ def _parse_json_arg(raw: str, *, name: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError(f"{name} must be a JSON object")
     return payload
-
-
-def _resolve_meowa_animation_remove_bg_method(
-    *,
-    style_mode: str,
-    remove_bg_method: str,
-    explicitly_selected: bool,
-    resolution: str = "480p",
-    high_frame_rate: bool = False,
-) -> str:
-    if remove_bg_method == "advanced":
-        if explicitly_selected:
-            raise ValueError("Advanced background removal is temporarily unavailable")
-        return "standard"
-    # Web default: 1080p and high frame rate open with a green-screen source and no paid removal.
-    if not explicitly_selected and (high_frame_rate or resolution in {"1080p", "1080p_full"}):
-        return "none"
-    return remove_bg_method
 
 
 def _resolve_meowa_animation_quality_mode(
@@ -13217,15 +13196,11 @@ def main() -> int:
                 auto_scale_to_input = False
             else:
                 high_frame_rate = bool(args.high_frame_rate) and not bool(getattr(args, "no_high_frame_rate", False))
-                remove_bg_method = _resolve_meowa_animation_remove_bg_method(
-                    style_mode=args.style_mode,
-                    remove_bg_method=args.remove_bg_method,
-                    explicitly_selected=args.remove_bg_method_explicit,
-                    resolution=args.resolution,
-                    high_frame_rate=high_frame_rate,
-                )
-                if remove_bg_method == "none" and not args.background_color_explicit:
-                    args.background_color = "#00b140"
+                remove_bg_method = args.remove_bg_method
+                if remove_bg_method == "advanced":
+                    raise ValueError("Advanced background removal is temporarily unavailable")
+                if remove_bg_method == "standard" and not args.background_color_explicit:
+                    args.background_color = "#c6c6c6"
                 auto_scale_to_input = bool(args.auto_scale_to_input)
             if args.padding < 0:
                 raise ValueError("padding must be non-negative")
