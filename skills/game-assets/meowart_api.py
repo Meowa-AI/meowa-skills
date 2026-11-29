@@ -13,7 +13,9 @@ import math
 import mimetypes
 import os
 import re
+import shutil
 import stat
+import subprocess
 import random
 import socket
 import threading
@@ -33,7 +35,7 @@ try:
 except ImportError:  # Pillow is required for local image validation and animation routing.
     Image = None
 
-MEOWART_API_CLI_VERSION = "2026.11.27.1"
+MEOWART_API_CLI_VERSION = "2026.11.29.1"
 ARTIFACT_POLICY_VERSION = 1
 DEFAULT_API_BASE = "https://api.meowa.ai"
 GAME_ASSETS_SKILL_NAME = "game-assets"
@@ -1404,6 +1406,200 @@ def download_map_presets(
         )
         print(f"[INFO] downloaded={target_path}")
     return public_search_payload, downloads
+
+
+SFX_SYNTH_DIR = Path(__file__).resolve().parent / "sfx"
+_SFX_MODEL_FORMATS = frozenset({"ogg", "mp3", "wav"})
+
+
+def _sfx_library_endpoint(api_base: str) -> str:
+    return _normalize_base_url(api_base, "/api/agent-skills/game-assets/sfx-library")
+
+
+def load_sfx_synth_catalog() -> list[dict[str, Any]]:
+    """Bundled code-synthesized sounds: searched and rendered locally, free, no account."""
+    payload = json.loads((SFX_SYNTH_DIR / "catalog.json").read_text(encoding="utf-8"))
+    return [item for item in payload["items"] if isinstance(item, dict)]
+
+
+def _public_sfx_item(item: dict[str, Any], kind: str) -> dict[str, Any]:
+    return {
+        "id": str(item.get("id") or ""),
+        "name": str(item.get("name") or ""),
+        "tags": [str(tag) for tag in item.get("tags") or []],
+        "category": str(item.get("category") or ""),
+        "format": str(item.get("format") or ""),
+        "kind": kind,
+    }
+
+
+def search_sfx_library(
+    *,
+    api_base: str,
+    query: str = "",
+    category: str = "",
+    kind: str = "all",
+    limit: int = 20,
+    offset: int = 0,
+    timeout: int = DEFAULT_TIMEOUT,
+    verify: bool = True,
+) -> dict[str, Any]:
+    limit = max(int(limit), 1)
+    offset = max(int(offset), 0)
+    query = str(query or "").strip()
+    category = str(category or "").strip()
+    terms = query.lower().split()
+    synth: list[dict[str, Any]] = []
+    if kind in {"all", "synth"}:
+        for item in load_sfx_synth_catalog():
+            text = " ".join([str(item.get("id")), str(item.get("name")), *map(str, item.get("tags") or [])]).lower()
+            if (not category or item.get("category") == category) and all(term in text for term in terms):
+                synth.append(item)
+    items = [_public_sfx_item(item, "synth") for item in synth[offset:offset + limit]]
+    payload: dict[str, Any] = {"total": len(synth), "synth_total": len(synth), "model_total": None, "items": items}
+    if kind in {"all", "model"}:
+        remaining = limit - len(items)
+        model_offset = max(offset - len(synth), 0)
+        model_items = []
+        try:
+            while True:
+                # The first request also supplies the total when synth fills the page.
+                page_limit = min(max(remaining, 1), 200)
+                response, model = _request_json(
+                    method="GET",
+                    url=_sfx_library_endpoint(api_base),
+                    headers={"Accept": "application/json"},
+                    params={"q": query, "category": category, "limit": page_limit, "offset": model_offset},
+                    timeout=timeout,
+                    verify=verify,
+                )
+                if response.status_code >= 400 or not isinstance(model.get("items"), list):
+                    raise RuntimeError(f"sound library request failed: HTTP {response.status_code}")
+                model_total = int(model.get("total") or 0)
+                page = model["items"][:remaining]
+                model_items.extend(_public_sfx_item(item, "model") for item in page if isinstance(item, dict))
+                remaining -= len(page)
+                model_offset += len(page)
+                if remaining == 0 or len(page) < page_limit or model_offset >= model_total:
+                    break
+        except SkillUpgradeRequiredError:
+            raise
+        except (RuntimeError, ValueError, requests.RequestException):
+            # Bundled synthesized sounds stay searchable offline.
+            payload["model_error"] = "model-generated library is unreachable; showing bundled synthesized sounds only"
+        else:
+            payload["model_total"] = model_total
+            payload["total"] += model_total
+            items.extend(model_items)
+    return payload
+
+
+def _render_sfx_synth(item: dict[str, Any], target_dir: Path) -> dict[str, Any]:
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("Node.js 18 or later is required to render synthesized sound effects")
+    sfx_id = str(item["id"])
+    target_path = target_dir / f"{_safe_slug(sfx_id)}.wav"
+    completed = subprocess.run(
+        [node, str(SFX_SYNTH_DIR / "cli.mjs"), "render", sfx_id, "--out", str(target_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
+    )
+    if completed.returncode != 0 or not target_path.is_file():
+        raise RuntimeError(f"failed to render sound effect {sfx_id}: {completed.stderr.strip()[:500]}")
+    return {**_public_sfx_item(item, "synth"), "path": str(target_path), "charged": 0}
+
+
+def download_sfx_library(
+    *,
+    api_base: str,
+    sfx_ids: list[str],
+    allow_charge: bool = False,
+    operation_id: str = "",
+    output_dir: str,
+    timeout: int = DEFAULT_TIMEOUT,
+    verify: bool = True,
+) -> dict[str, Any]:
+    wanted = list(dict.fromkeys(str(sfx_id).strip() for sfx_id in sfx_ids if str(sfx_id).strip()))
+    if not wanted:
+        raise ValueError("at least one --id is required")
+    synth = {str(item.get("id")): item for item in load_sfx_synth_catalog()}
+    target_dir = Path(output_dir).expanduser()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    # Retrying with the same operation id never counts or charges a sound twice.
+    operation = str(operation_id or "").strip() or uuid.uuid4().hex
+    headers: dict[str, str] = {}
+    results: list[dict[str, Any]] = []
+    for sfx_id in wanted:
+        if sfx_id in synth:
+            results.append(_render_sfx_synth(synth[sfx_id], target_dir))
+            print(f"[INFO] rendered={results[-1]['path']}")
+            continue
+        if not re.fullmatch(r"[a-z0-9_]+/[a-z0-9_]+", sfx_id):
+            raise ValueError(f"unknown sound effect id: {sfx_id}")
+        if not headers:
+            headers = {**_base_headers(_resolve_auth_token()), "Accept": "application/json"}
+            # Printed before any request so a failed run can be retried without a second count or charge.
+            print(f"[INFO] operation_id={operation}")
+        response, payload = _request_json(
+            method="POST",
+            url=f"{_sfx_library_endpoint(api_base)}/{quote(sfx_id, safe='/')}/download",
+            headers=headers,
+            json_body={
+                "operation_id": hashlib.sha256(f"{operation}\n{sfx_id}".encode("utf-8")).hexdigest()[:40],
+                "allow_charge": bool(allow_charge),
+            },
+            timeout=timeout,
+            verify=verify,
+        )
+        if response.status_code == 409 and payload.get("code") == "benefit_quota_exhausted":
+            raise RuntimeError(
+                f"Today's free library downloads are used up; {sfx_id} costs "
+                f"{int(payload.get('overage_credits') or 0)} credit(s). Ask the user, then rerun with "
+                f"--allow-charge --operation-id {operation}"
+            )
+        if response.status_code == 402:
+            raise RuntimeError("Credits are insufficient. Recharge to continue?")
+        if response.status_code >= 400:
+            raise RuntimeError(_format_json_for_display(payload))
+        audio_format = str(payload.get("format") or "").strip().lower()
+        if audio_format not in _SFX_MODEL_FORMATS:
+            raise ValueError(f"unsupported sound effect format: {audio_format or 'missing'}")
+        target_path = target_dir / f"{_safe_slug(sfx_id)}.{audio_format}"
+        last_error: Exception | None = None
+        downloaded = False
+        for source_url in (payload.get("url"), payload.get("url_cn")):
+            if downloaded or not str(source_url or "").startswith("https://"):
+                continue
+            try:
+                _download_file(
+                    str(source_url),
+                    target_path,
+                    timeout=timeout,
+                    verify=verify,
+                    require_media=True,
+                )
+                downloaded = True
+            except (requests.RequestException, ValueError) as exc:
+                last_error = exc
+        if not downloaded:
+            raise last_error or ValueError(f"sound effect has no secure download URL: {sfx_id}")
+        results.append({
+            "id": sfx_id,
+            "name": str(payload.get("name") or ""),
+            "format": audio_format,
+            "kind": "model",
+            "path": str(target_path),
+            "charged": int(payload.get("charged") or 0),
+            "used_today": payload.get("used_today"),
+            "free_remaining": payload.get("free_remaining"),
+            "owned": bool(payload.get("owned")),
+        })
+        print(f"[INFO] downloaded={target_path}")
+    return {"operation_id": operation, "count": len(results), "items": results}
 
 
 def _timestamp_slug() -> str:
@@ -8020,6 +8216,35 @@ def build_parser() -> argparse.ArgumentParser:
     add_map_preset_filter_args(map_preset_download)
     map_preset_download.add_argument("--preset-id", action="append", default=[], help="Preset id to download; can be repeated")
 
+    sfx_library_search = subparsers.add_parser(
+        "sfx-library-search",
+        help="Search ready-made sound effects: bundled synthesized sounds and the model-generated library",
+    )
+    sfx_library_search.add_argument("--query", default="", help="Search names, ids, and tags; all words must match")
+    sfx_library_search.add_argument("--category", default="", help="Exact category from a previous result")
+    sfx_library_search.add_argument("--kind", choices=["all", "synth", "model"], default="all")
+    sfx_library_search.add_argument("--limit", type=int, default=20)
+    sfx_library_search.add_argument("--offset", type=int, default=0)
+
+    sfx_library_download = subparsers.add_parser(
+        "sfx-library-download",
+        help="Render synthesized sounds locally or download model-generated library sounds",
+    )
+    sfx_library_download.add_argument(
+        "--output-dir",
+        "--output_dir",
+        dest="output_dir",
+        default=argparse.SUPPRESS,
+        help="Directory that will receive the sound files",
+    )
+    sfx_library_download.add_argument("--id", action="append", required=True, help="Sound id from sfx-library-search; can be repeated")
+    sfx_library_download.add_argument(
+        "--allow-charge",
+        action="store_true",
+        help="Allow spending credits on model-generated sounds after today's free downloads are used up",
+    )
+    sfx_library_download.add_argument("--operation-id", default="", help="Reuse the id printed by an earlier attempt so a retry is not counted again")
+
     texture_reference_search = subparsers.add_parser(
         "texture-reference-search",
         help="Search the public library of standard 64x64 texture references",
@@ -9758,6 +9983,8 @@ def main() -> int:
             "map-preset-download",
             "texture-reference-search",
             "texture-reference-download",
+            "sfx-library-search",
+            "sfx-library-download",
         }
         needs_api_key = args.command not in no_auth_commands
         args.api_key = _resolve_auth_token() if needs_api_key else ""
@@ -10232,6 +10459,31 @@ def main() -> int:
                 effective_output_dir=str(effective_output_dir),
             )
             print(_format_public_json(public_search_payload))
+            return 0
+
+        if args.command == "sfx-library-search":
+            print(_format_public_json(search_sfx_library(
+                api_base=args.api_base,
+                query=args.query,
+                category=args.category,
+                kind=args.kind,
+                limit=args.limit,
+                offset=args.offset,
+                timeout=args.timeout,
+                verify=verify,
+            )))
+            return 0
+
+        if args.command == "sfx-library-download":
+            print(_format_public_json(download_sfx_library(
+                api_base=args.api_base,
+                sfx_ids=list(args.id or []),
+                allow_charge=args.allow_charge,
+                operation_id=args.operation_id,
+                output_dir=str(effective_output_dir),
+                timeout=args.timeout,
+                verify=verify,
+            )))
             return 0
 
         if args.command in {"general-image-run", "nano-banana-run", "image-2-run", "image-2.5-run"}:

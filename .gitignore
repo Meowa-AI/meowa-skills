@@ -21,6 +21,7 @@ __pycache__/
 node_modules/
 package-lock.json
 package.json
+!skills/game-assets/sfx/package.json
 
 # Build artifacts
 build/

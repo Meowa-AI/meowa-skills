@@ -153,6 +153,7 @@ Do not run standalone pixelation after any Meowa pixel-generation command. Pixel
 Local tools run without account authentication. Keep the complete Skill folder when installing or updating it. Python tools in `scripts/` and the Node.js VFX CLI expose `--help`.
 
 - **VFX Workshop:** `node <skill-dir>/vfx/cli.cjs` uses Node.js 18+ to render effects and export PNG sprite sheets or Godot projects. See [VFX Workshop](vfx/README.md).
+- **SFX Workshop:** `sfx-library-search` and `sfx-library-download` find and render 405 bundled synthesized sound effects to WAV with Node.js 18+, free and offline. See [SFX Workshop](sfx/README.md).
 
 - **Complex-pattern splitting:** `python3 <skill-dir>/scripts/split-components.py <sheet.png> --output-dir <new-directory>` separates disconnected shapes into transparent PNGs and writes their original placement in `final_outputs.json`. It uses only the Python standard library. Read [local tools](references/local-tools.md) for options and PNG limits.
 - **Palette recolor:** `python3 <skill-dir>/scripts/palette-remap.py <sprite.png> --palette pico-8 --output <new.png>` maps pixel art onto a built-in game palette (`--list-palettes`) or `--colors`, free and offline, matching the web 调色盘 tool. See [local tools](references/local-tools.md#palette-recolor).

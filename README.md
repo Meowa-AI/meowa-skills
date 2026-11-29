@@ -17,7 +17,7 @@ Provider credentials, provider selection, model names, sampling controls, intern
 
 ## Install
 
-The local [VFX Workshop](skills/game-assets/vfx/README.md) requires Node.js 18 or later. Run `node skills/game-assets/vfx/cli.cjs --help` to verify the VFX entry point.
+The local [VFX Workshop](skills/game-assets/vfx/README.md) requires Node.js 18 or later. Run `node skills/game-assets/vfx/cli.cjs --help` to verify the VFX entry point. The local [SFX Workshop](skills/game-assets/sfx/README.md) has the same requirement.
 
 Copy the skill into your Codex skills directory and install the runner dependency:
 
