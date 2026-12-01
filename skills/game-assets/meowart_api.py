@@ -9693,7 +9693,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Optional local animation region JSON: "
             '{"x":int,"y":int,"width":int,"height":int,"pad_top"?:int,"pad_right"?:int,"pad_bottom"?:int,"pad_left"?:int}. '
             "Box must be >=16x16 with aspect <=4:1; default transition margins are 32px (HD) / 8px (Pixel) clamped to image bounds. "
-            "Defaults to 3s (24 frames), loop, high frame rate on, remove_bg_method=none, background_color=#00b140."
+            "Defaults to 3s (24 frames), loop, high frame rate on, remove_bg_method=none, background_color=#00b140 (override with --background-color)."
         ),
     )
     meowa_animation_run_parser.add_argument("--audio-description", default="",
@@ -13202,7 +13202,8 @@ def main() -> int:
             if local_region_payload is not None:
                 high_frame_rate = not bool(getattr(args, "no_high_frame_rate", False))
                 remove_bg_method = "none"
-                args.background_color = "#00b140"
+                if not args.background_color_explicit:
+                    args.background_color = "#00b140"
                 auto_scale_to_input = False
             else:
                 high_frame_rate = bool(args.high_frame_rate) and not bool(getattr(args, "no_high_frame_rate", False))
