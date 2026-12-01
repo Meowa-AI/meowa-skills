@@ -40,7 +40,7 @@ Use this module to create the base still asset for a character, prop, item, icon
 |---|---|---|---|
 | Discover pixel or HD presets | `pixel-gen-template-info`, `hd-gen-template-info` | Choose a supported size, count, and asset family | Discovery does not generate an asset |
 | Generate pixel or HD assets | `pixel-gen-run`, `hd-gen-run` | Produce the base still asset or pack | Preset size and count are fixed contracts |
-| General generation in HD or pixel style | `general-image-run --generation-model image-2.6|image-2.5|image-2|nano-banana` | Produce freely styled characters, props, UI, backgrounds, or asset sheets | Prompt and references control the result; no preset sprite contract or pixel-grid guarantee |
+| General generation in HD or pixel style | `general-image-run --generation-model image-2.6|image-2.5|nano-banana` | Produce freely styled characters, props, UI, backgrounds, or asset sheets | Prompt and references control the result; no preset sprite contract or pixel-grid guarantee |
 | Discover large-pixel presets | `large-pixel-template-info` | Choose a supported large canvas shape | Lists only the large-pixel family |
 | Generate a large pixel asset | `large-pixel-gen-run` | Produce a scene, illustration, portrait, building, or other large pixel composition | Requires a preset from large-pixel discovery |
 | Generate a general-purpose 4:3 pixel image or asset pack | `pixel-universal-gen-run` | Produce a normal-view or top-down pixel composition without choosing a preset | Uses the fixed large 4:3 `xlarge` canvas contract |
@@ -90,11 +90,11 @@ python3 skills/game-assets/meowart_api.py hd-gen-run \
   --output-dir <output-dir>
 ```
 
-HD GEN (2×2 characters and 4×4 packs) defaults to Image2.5, `--generation-model image-2.5`, `--quality standard`, and `--resolution 1K`. `image-2` and `nano-banana` remain available. Image2.5 Standard/Detailed/Ultimate costs 1/5/10 credits at 1K or 2/10/20 at 2K, plus 2 per reference image: one template grid is always included, and each uploaded reference adds 2. Default generation therefore costs 3 credits.
+HD GEN (2×2 characters and 4×4 packs) defaults to Image2.5, `--generation-model image-2.5`, `--quality standard`, and `--resolution 1K`. `image-2.6` and `nano-banana` remain available. Image2.5 Standard/Detailed/Ultimate costs 1/5/10 credits at 1K or 2/10/20 at 2K, plus 2 per reference image: one template grid is always included, and each uploaded reference adds 2. Default generation therefore costs 3 credits.
 
 `--hd-mode` defaults to `v2` (New), matching the web panel: the preset's reference images fill the whole 2×2 or 4×4 sheet, every cell is regenerated in their style, and the job returns 4 or 16 assets plus the whole generated sheet as its preview, at the same price. `--hd-mode v1` (Classic) keeps the original grid-fill flow and the preset's default count.
 
-Image2.5 background removal is free: `--remove-bg-method none|standard` (default `standard`). Standard requests native transparency; if unavailable, retain the background without a removal charge or another provider call. Advanced removal remains available for the other models.
+Image2.5 and Image2.6 background removal is free: `--remove-bg-method none|standard` (default `standard`). Standard requests native transparency; if unavailable, retain the background without a removal charge or another provider call. Advanced removal remains available for Nano Banana.
 
 Use `--reference-file` for one reference and repeat `--reference-files` for additional references. Do not pass raw preset configuration JSON; choose a supported preset and product-level options. Preset discovery reports only product fields such as output size and default count. Treat those as fixed: if they do not match the request, choose another preset or report that the exact contract is unavailable.
 
@@ -110,7 +110,7 @@ Quality labels are:
 
 This is the most flexible, direct image API path: no asset template is imposed, and the prompt and optional references define the result. Use it for almost any image task, such as nine props in one sheet, a character, a complete UI, or a game background. HD and pixel style are both prompt choices; pixel style alone does not ensure exact sprite dimensions or a clean pixel grid.
 
-Supported models are Image2.5 (default), Image2, and Nano Banana. Start with Image2.5:
+Supported models are Image2.5 (default), Image2.6, and Nano Banana. Start with Image2.5:
 
 ```bash
 python3 skills/game-assets/meowart_api.py general-image-run \
@@ -123,7 +123,7 @@ python3 skills/game-assets/meowart_api.py general-image-run \
 
 Repeat `--reference-image` for visual constraints. Use `general-image-poll --job-id <original-job-id> --output-dir <output-dir>` to recover an interrupted task without resubmitting it.
 
-The old `image-2.5-run`, `image-2-run`, and `nano-banana-run` commands remain compatible; see the [command mapping](../SKILL.md#choose-general-generation-or-a-template). `--quality` is available for Image2 and Image2.5; `--remove-bg-method` only for Image2.5. Nano Banana uses automatic internal routing and one credit rate; temperature is not configurable. Image2 and Image2.5 support 1K/2K and 1:1, 3:4, 4:3, 9:16, 16:9; Nano Banana supports 1K/2K/4K and 13 aspect ratios, excluding 21:9 and 9:21.
+The old `image-2.5-run`, `image-2-run` (routes to Image2.5), and `nano-banana-run` commands remain compatible; see the [command mapping](../SKILL.md#choose-general-generation-or-a-template). `--quality` and `--remove-bg-method` are available for Image2.5 and Image2.6. Nano Banana uses automatic internal routing and one credit rate (first 3 reference images free, +1 credit per additional reference); temperature is not configurable. Image2.5 and Image2.6 support 1K/2K/4K and 1:1, 3:4, 4:3, 9:16, 16:9; Nano Banana supports 1K/2K/4K and 13 aspect ratios, excluding 21:9 and 9:21.
 
 Use Nano Banana for flexible composition, broad aspect-ratio support, and reference-guided generation:
 
@@ -144,11 +144,11 @@ python3 skills/game-assets/meowart_api.py general-image-poll \
   --output-dir <output-dir>
 ```
 
-Use Image-2 when its quality tiers and direct HD asset generation fit the task:
+Use Image 2.6 when higher-fidelity rendering or animated GIF output fits the task:
 
 ```bash
 python3 skills/game-assets/meowart_api.py general-image-run \
-  --generation-model image-2 \
+  --generation-model image-2.6 \
   --prompt "A clean HD game asset sheet with eight clearly separated sci-fi props" \
   --resolution 1K \
   --aspect-ratio 1:1 \
@@ -156,13 +156,12 @@ python3 skills/game-assets/meowart_api.py general-image-run \
   --output-dir <output-dir>
 ```
 
-Use `general-image-poll --job-id <original-job-id> --output-dir <output-dir>` to recover an interrupted
-Image-2 task without submitting it again.
+Use `general-image-poll --job-id <original-job-id> --output-dir <output-dir>` to recover an interrupted task without submitting it again.
 
 - All three models default to a shared 1K, 1:1 square working canvas; inspect the saved file for its actual delivered dimensions.
-- Start Image-2 prompt iteration with `standard` (`Standard`), which is inexpensive. After the wording and composition are approved, rerun the same prompt with `detailed` (`Detailed`) for the production candidate. Use `ultimate` only when the final asset genuinely benefits from the additional quality and cost.
+- Start Image2.5/Image2.6 prompt iteration with `standard` (`Standard`), which is inexpensive. After the wording and composition are approved, rerun the same prompt with `detailed` (`Detailed`) for the production candidate. Use `ultimate` only when the final asset genuinely benefits from the additional quality and cost.
 - Repeat `--reference-image` for up to eight visual references.
-- Nano Banana supports 1K, 2K, and 4K plus its listed aspect ratios. Image-2 supports 1K and 2K with 1:1, 3:4, 4:3, 9:16, or 16:9.
+- Nano Banana supports 1K, 2K, and 4K plus its listed aspect ratios. Image2.5 and Image2.6 support 1K, 2K, and 4K with 1:1, 3:4, 4:3, 9:16, or 16:9.
 - For batch generation, describe the asset count, shared style, spacing, background, and sheet arrangement. Review that every asset is complete and non-overlapping.
 - Inspect for unintended labels or decorative lettering even when the prompt says `no text`; asset sheets can still introduce short item labels and may need regeneration or editing.
 - Use `ui-gen-run` instead when the generated sheet also needs automatic background removal and component segmentation. That module is prompt-driven and can generate ordinary art assets or sprite sheets in addition to interface graphics.

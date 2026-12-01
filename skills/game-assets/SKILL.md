@@ -52,17 +52,17 @@ Treat preset-defined dimensions and output counts as fixed contracts. Do not imp
 
 ## Choose general generation or a template
 
-**General generation (通用生成)** is the most flexible, direct image API path. Use `general-image-run --generation-model image-2.5|image-2|nano-banana` (default Image2.5). No asset template is imposed: the prompt and optional reference images define the subject, style, count, and composition. It can handle almost any image task, including nine props in one sheet, a character, a complete UI, or a game background, in HD or pixel style.
+**General generation (通用生成)** is the most flexible, direct image API path. Use `general-image-run --generation-model image-2.5|image-2.6|nano-banana` (default Image2.5). No asset template is imposed: the prompt and optional reference images define the subject, style, count, and composition. It can handle almost any image task, including nine props in one sheet, a character, a complete UI, or a game background, in HD or pixel style.
 
-`general-image-run` replaces the three model-specific commands. Existing users can continue using them with unchanged parameters and defaults:
+`general-image-run` replaces the model-specific commands. Existing users can continue using them as compatibility aliases (legacy `image-2-run` routes to Image2.5):
 
 | Legacy command | Unified command |
 |---|---|
 | `image-2.5-run` | `general-image-run --generation-model image-2.5` |
-| `image-2-run` | `general-image-run --generation-model image-2` |
+| `image-2-run` (legacy alias) | `general-image-run --generation-model image-2.5` |
 | `nano-banana-run` | `general-image-run --generation-model nano-banana` |
 
-Use `general-image-poll --job-id <id>` to recover any of these jobs; `image-2.5-poll`, `image-2-poll`, and `nano-banana-poll` remain compatible. The backend route `/api/gemini/jobs` is a legacy name shared by all three models; the public capability is General generation, not Gemini generation.
+Use `general-image-poll --job-id <id>` to recover any of these jobs; `image-2.5-poll`, `image-2-poll`, and `nano-banana-poll` remain compatible. The backend route `/api/gemini/jobs` is a legacy name shared by all models; the public capability is General generation, not Gemini generation.
 
 For a local edit marked by a user-supplied mask, send the original and mask as ordered references through Nano Banana general generation. Read [mask-guided editing](references/ui-and-image-editing.md#edit-a-user-marked-region-with-nano-banana) for the input order and prompt.
 
@@ -126,10 +126,10 @@ Do not run standalone pixelation after any Meowa pixel-generation command. Pixel
 ### HD workflow
 
 1. **Characters and props:** HD GEN character (2×2) and asset-pack (4×4) presets default to Image2.5 / Standard / 1K. Generation includes one template reference; default total is 3 credits, plus 2 per uploaded reference. Native background removal is free (none or standard only). Use an HD preset when the deliverable needs a controlled asset family, count, or composition, and use references for style or identity consistency.
-2. **General or batch generation:** use `general-image-run` (default Image2.5; select Image2 or Nano Banana with `--generation-model`) for scenes, illustrations, portraits, sprite sheets, UI, and batches of art assets. These paths prioritize prompt and reference freedom over a preset asset contract. See [Pixel and HD assets](references/pixel-and-hd-assets.md) for model options and examples.
+2. **General or batch generation:** use `general-image-run` (default Image2.5; select Image2.6 or Nano Banana with `--generation-model`) for scenes, illustrations, portraits, sprite sheets, UI, and batches of art assets. These paths prioritize prompt and reference freedom over a preset asset contract. See [Pixel and HD assets](references/pixel-and-hd-assets.md) for model options and examples.
 3. **Automatic background removal and component segmentation:** use `ui-gen-run` when an HD asset sheet should be generated with background removal and automatic component detection. It can generate UI, ordinary art assets, or a sprite sheet; the result depends primarily on the prompt, not on the name of the module. The public final media remains one aggregate sheet accompanied by component segmentation data.
 
-`ui-gen-run` defaults to Image 2.5 at Standard quality; choose Image 2 explicitly for its Detailed default.
+`ui-gen-run` defaults to Image 2.5 at Standard quality (or select Image 2.6 / Nano Banana explicitly).
 4. Offer **Smart UI Split** with `smart-ui-split-run` when the user is happy with a generated UI image and wants editable layers. This is a separately billed, higher-cost step. Run `smart-ui-split-quote` with the chosen settings, tell the user the estimated maximum credit reservation and settlement terms, and wait for explicit approval before submitting. See [Smart UI Split](references/ui-and-image-editing.md#smart-ui-split).
 5. **Animation:** default to V2 (`meowa-animation-run`), matching the web main panel (16 frames, Pixel, 480P, green screen, no background removal). Choose `--style-mode hd` for HD art. Consult the [animation routing comparison](references/capability-routing.md#choose-v1-or-v2-animation) for V1 use cases; use `keyframes-run` for multiple controlled poses. For reference-video editing, prepare editable text with `meowa-animation-edit-prompts`, then generate with `meowa-animation-edit-run`; polishing is manual. Read [Animation and video](references/animation-and-video.md) for conditional defaults, quality, removal, padding, recovery, and V2 frame review and cleanup.
 
@@ -221,23 +221,23 @@ Pixel background removal supports `--preserve-translucency` (default off) for bo
 `general-image-run --prompt "..."` 使用 Image 2.5 Sunburst；默认 `--quality standard`。
 Nano Banana 不提供 temperature 设置。
 质量仅支持 `standard/detailed/ultimate`，对应网页 普通/精细/极致 与 canonical `low/medium/high`。
-`--resolution 1K|2K` 默认 1K；`--aspect-ratio` 默认 1:1，支持 1:1、3:4、4:3、9:16、16:9。
+`--resolution 1K|2K|4K` 默认 1K；`--aspect-ratio` 默认 1:1，支持 1:1、3:4、4:3、9:16、16:9。
 可重复 `--reference-image` 传参考图；失败或中断用 `general-image-poll --job-id ...` 恢复，勿重复提交。
-1K 基础积分为 1/5/10，2K 为 2/10/20；每张参考图另加 2 积分，由服务端结算。
+Image2.5 普通／精细／极致基础积分为 1K: 1/5/10、2K: 2/10/20、4K: 4/20/40；Image2.6 为 1K: 5/8/10、2K: 10/16/20、4K: 20/32/40；每张参考图另加 2 积分，由服务端结算。
 
-通用生成统一使用 `general-image-run`，`--generation-model image-2.5|image-2|nano-banana` 默认 `image-2.5`。万能编辑高清模式默认使用 Image2.5、2K；像素模式默认不变。万能编辑支持 `image-edit-run --generation-model image-2.5`，参数与 `image-2` 相同。普通／精细／极致基础积分：1K 为 1/5/10，2K 为 2/10/20；每张参考图 +2。Image2.5 去背景免费，只提供普通抠图；失败则不去背景、不扣附加费。分区像素化沿用现有附加费。
+通用生成统一使用 `general-image-run`，`--generation-model image-2.5|image-2.6|nano-banana` 默认 `image-2.5`（旧别名 `image-2` 自动映射至 `image-2.5`）。万能编辑高清模式默认使用 Image2.5、2K；像素模式默认不变。万能编辑支持 `image-edit-run --generation-model image-2.5|image-2.6|nano-banana`。普通／精细／极致基础积分：Image2.5 1K 为 1/5/10、2K 为 2/10/20，Image2.6 1K 为 5/8/10、2K 为 10/16/20；每张参考图 +2。Image2.5 / 2.6 去背景免费，只提供普通抠图；失败则不去背景、不扣附加费。分区像素化沿用现有附加费。
 万能编辑 `--multi-pixelation` 返回三张像素化结果，不额外收费。`--regional-pixelation` 默认启用多重像素化，可用 `--no-multi-pixelation` 单独关闭；不分区时也可单独开启。
 
-HD hex 公开 `--mode standard`（默认）和 `tetraploid`。七倍体与 Image2 暂时关闭。
+HD hex 公开 `--mode standard`（默认）和 `tetraploid`（使用 Nano Banana）。七倍体暂时关闭。
 
-Image2.5 通用生成支持 `--remove-bg-method none|standard`，默认 `none`，与网页去背景开关一致。开启后尝试原生透明 PNG，免费；失败则保留原背景、不后处理、不扣附加费。万能编辑选择 Image2.5 时同样免费，高级抠图不可用。重新打开项目或轮询原任务不会再次提交生成。
+Image2.5 / 2.6 通用生成支持 `--remove-bg-method none|standard`，默认 `none`，与网页去背景开关一致。开启后尝试原生透明 PNG，免费；失败则保留原背景、不后处理、不扣附加费。万能编辑选择 Image2.5 / 2.6 时同样免费，高级抠图不可用。重新打开项目或轮询原任务不会再次提交生成。
 
 Video-reference animation accepts MP4 or animated GIF/WebP up to 4.5 seconds. Both edit commands select output duration from the source: ≤2s → 16 frames, ≤3s → 24, ≤4.5s → 32 at 8fps. Sources between 4s and 4.5s stay on the 4-second / 32-frame tier so Meowa 32-frame outputs can be reused. Reference and generation are aligned to 56/73/90 frames at 24fps. See [Animation and video](references/animation-and-video.md) for shared pricing.
 
 修仙定制模板：先用 `custom-workflow-list` 确认账户授权，再用 `custom-workflow-run --workflow-id fixed_pixel_gen --template-id size_32x32|size_64x64|size_128x128 --params-json ...`。
-JSON 的 `generation_provider` 可选 `nanobanana`（默认）、`image2`、`image2_5`，与网页模型选择一致；省略时按服务端 schema 默认值提交。
-仅模型可切换：内部生成固定 1K、1:1，Nano Banana 固定普通模式，GPT Image2 固定精细，GPT Image2.5 固定极致；不接受质量、分辨率或路由参数。
-原有类型、风格、Padding 和额外要求按所选模板提供。GPT Image2.5 使用原生透明，20 积分；其他模型含高级抠图，30 积分。透明失败则任务失败，不追加抠图。
+JSON 的 `generation_provider` 可选 `nanobanana`（默认）、`image2_5`、`image2_6`，与网页模型选择一致；省略时按服务端 schema 默认值提交（旧 `image2` 自动映射至 `image2_5`）。
+仅模型可切换：内部生成固定 1K、1:1，Nano Banana 固定普通模式，GPT Image2.5 / 2.6 固定极致；不接受质量、分辨率或路由参数。
+原有类型、风格、Padding 和额外要求按所选模板提供。GPT Image2.5 / 2.6 使用原生透明，20 积分；Nano Banana 含高级抠图，30 积分。透明失败则任务失败，不追加抠图。
 
 Asset cloning (`asset-clone-run`) skips prompt optimization by default. Omit `--prompt` to use the built-in layout-and-style sentence with the quantity from `--clone-count` (default 1). For custom requirements or a different actual object count, pass the complete `--prompt`; it is used verbatim, without adding the template or replacing quantities. `asset-clone-prompt` is optional explicit polishing and uses `--clone-count` in its base sentence. Generation defaults to Image2.5, 1K, and Detailed quality in both pixel and HD modes. Nano Banana uses fixed Standard quality and defaults to no background removal; Image2.5 defaults to standard background removal.
 
@@ -249,7 +249,7 @@ For asset cloning, explain the built-in prompt and help the user add only the ne
 - **形体控制**：Nano Banana 对轮廓、像素边缘和体积尺度的一致性控制更强，适合形体及尺寸约束严格的像素资产；GPT Image2.5 像素质感相对较弱，资产尺寸更容易变化。
 - **去背景**：GPT Image2.5 去背景不收附加积分；Nano Banana开启去背景需额外积分，以当前报价为准。
 
-Nano Banana exposes one product model. Generation uses Nano Banana 2.1. Generation costs 10/20/40 credits at 1K/2K/4K. Each reference image adds 2 credits.
+Nano Banana exposes one product model. Generation uses Nano Banana 2.1. Generation costs 10/20/40 credits at 1K/2K/4K, with the first 3 reference images free and +1 credit per additional reference image.
 
 
 Final downloads use the server-selected URL, including the domestic media domain. Re-query an existing successful job to obtain its current route; never guess a replacement hostname. Small image downloads share a 45-second budget across at most three attempts, and files are saved only after a complete media response. Large media uses bounded inactive reads. `general-image-run` mirrors the web model selector (default Image2.5, Standard, 1K, 1:1, no background removal); `general-image-poll` resumes the original job. Model-specific legacy commands retain the same requests. The runner is statically distributed; there is no remote bootstrap execution.

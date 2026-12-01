@@ -165,7 +165,7 @@ References are limited to 4.5 seconds. When `--duration-seconds` is omitted with
 
 Video-reference editing: both `meowa-animation-edit-prompts` and `meowa-animation-edit-run` accept `--background-color '#RRGGBB'` (default `#00b140` green screen). The same color fills transparent pixels in every reference-animation frame and reference image; opaque pixels are unchanged. Use the same color for polishing and generation. Background filling adds no credits.
 
-Nano Banana exposes one product model. Generation uses Nano Banana 2.1. Generation costs 10/20/40 credits at 1K/2K/4K. Each reference image adds 2 credits.
+Nano Banana exposes one product model. Generation uses Nano Banana 2.1. Generation costs 10/20/40 credits at 1K/2K/4K, with the first 3 reference images free and +1 credit per additional reference image.
 
 HD frame animation: `meowa-animation-run` and `meowa-animation-edit-run` accept `--auto-scale-to-input` (default off). It restores the final WebP to the input dimensions using smooth scaling, preserves the original as a second WebP, and adds no credits. With background removal, only the final transparent animation is scaled.
 
@@ -175,7 +175,7 @@ Final downloads use the server-selected URL, including the domestic media domain
 Domestic ready final files may use `media-cn.meowjito.com`; legacy `media.meowjito.com` links remain valid. Follow the exact server-returned final URL and re-query the job to refresh its route. No storage or provider option is required.
 # Image expansion
 
-`image-expander-run --target-coord ROW COL --neighbor-left left.png --custom-prompt "Continue the road"` mirrors the canvas grid. Project/chat context is created automatically; reuse the printed IDs with `--project-id` / `--thread-id` for later tiles of the same map. Supply one to four neighbor images (`--neighbor-top/left/right/bottom`), or `--source-image` for an initial cardinal target. Defaults: HD, 1K, auto aspect ratio, top-down-60 view, Nano Banana, normal speed, Detailed Image2 quality (`medium`), 20% overlap, 10% feather. `--basic-prompt` follows the selected view; `--custom-prompt` defaults to empty. `--image2-quality low/medium/high` means Standard/Detailed/Ultimate and applies to GPT Image2.
+`image-expander-run --target-coord ROW COL --neighbor-left left.png --custom-prompt "Continue the road"` mirrors the canvas grid. Project/chat context is created automatically; reuse the printed IDs with `--project-id` / `--thread-id` for later tiles of the same map. Supply one to four neighbor images (`--neighbor-top/left/right/bottom`), or `--source-image` for an initial cardinal target. Defaults: HD, 1K, auto aspect ratio, top-down-60 view, Nano Banana, normal speed, Detailed Image2.5 quality (`medium`), 20% overlap, 10% feather. `--basic-prompt` follows the selected view; `--custom-prompt` defaults to empty. `--generation-provider` accepts `nanobanana` or `image2_5` (legacy `image2` maps to `image2_5`). `--image2-quality low/medium/high` means Standard/Detailed/Ultimate and applies to GPT Image2.5.
 
 `image-expander-prompt --project-id PROJECT --source-image map.png --prompt "Continue the road" --direction top-right` supports all cardinal and diagonal directions. Generation saves declared final target tiles only. See `references/maps-tiles-and-textures.md` and `--help` for the full parameter contract.
 
@@ -187,7 +187,7 @@ Domestic ready final files may use `media-cn.meowjito.com`; legacy `media.meowji
 
 Use `media-storage-get` to read the account preference. Use `media-storage-set --media-storage-site auto|domestic|overseas` to change it; omitting the option sets `auto`. This is the shared storage and download preference for web and API clients. Automatic uses the same mainland-IP rollout cohort for reads and new writes. Domestic writes new assets to domestic storage and prefers domestic downloads, falling back to the same authorized GCS original if the domestic copy is unavailable. Authorized legacy private assets may create a verified domestic copy before reading; originals stay in place. Missing public copies retain the original URL. Downloads fail only when no available authorized copy exists; OSS-only assets have no inferred GCS copy.
 
-Two-head Spine uses GPT Image 2 (`image-2`, default) or GPT Image 2.5 (`image-2.5`). `--quality standard/detailed/ultimate` selects a 25/35/55-credit package permitting at most 6/8/12 logical image calls, including appearance reference and repairs. Every image is generated at Standard quality; unused calls do not change the fixed package price. Export size does not add credits. The four-head template and existing part-edit/full-reskin commands retain their original model and pricing contracts.
+Two-head Spine uses GPT Image 2.5 (`image-2.5`, default) or GPT Image 2.6 (`image-2.6`); legacy `image-2` maps to `image-2.5`. `--quality standard/detailed/ultimate` selects a 25/35/55-credit package permitting at most 6/8/12 logical image calls, including appearance reference and repairs. Every image is generated at Standard quality; unused calls do not change the fixed package price. Export size does not add credits. The four-head template and existing part-edit/full-reskin commands also default to GPT Image 2.5 (`image2_5`).
 
 `spine-editor-open --project-id ID --node-id ID`: opens the equivalent full web Spine editor; the browser handles canonical keyframe and rebind requests. No API key is required to build the URL; the website enforces project access.
 
@@ -202,6 +202,6 @@ Image2.5 的 `standard` 去背景附加费为零，但生成和参考图仍计�
 
 ### Still-edit canvas ratio (2026.10.30.1)
 
-`image-edit-run --aspect-ratio auto|1:1|3:4|4:3|9:16|16:9` sets the request field `aspect_ratio` for `nano-banana`, `image-2`, and `image-2.5`, in pixel or HD mode. Omission sends `auto`, preserving existing source-based selection. This selects the generation canvas; inspect final dimensions after background removal or pixel processing.
+`image-edit-run --aspect-ratio auto|1:1|3:4|4:3|9:16|16:9` sets the request field `aspect_ratio` for `nano-banana`, `image-2.5`, and `image-2.6`, in pixel or HD mode. Omission sends `auto`, preserving existing source-based selection. This selects the generation canvas; inspect final dimensions after background removal or pixel processing.
 
 Upgrade the complete `skills/game-assets` directory from the official repository, including the runner, references, contract, and `release.json`; verify `--version` and `image-edit-run --help`. NAS patch `nas-image-edit-aspect-ratio/1` based on 2026.10.29.2 is superseded by 2026.10.30.1. Preserve local credentials and outputs, replace the patched Skill with the complete official version, and retire overrides or cached copies that select the patched runner. An existing paid job must be recovered by its original job ID rather than submitted again.

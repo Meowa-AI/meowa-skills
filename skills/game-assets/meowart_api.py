@@ -87,9 +87,9 @@ MEOWART_ENDPOINT_HINT = (
 GENERAL_IMAGE_ENDPOINT = "/api/gemini/jobs"
 NANO_BANANA_MODEL = "gemini-nano-banana-2.1"
 IMAGE_2_MODEL = "gpt-image-2"
-GENERATION_MODEL_CHOICES = ("nano-banana", "image-2")
+GENERATION_MODEL_CHOICES = ("nano-banana", "image-2.5")
 NATIVE_IMAGE2_MODELS = {"image-2.5": "gpt-image-2.5-sunburst", "image-2.6": "gpt-image-2.6-sunburst"}
-UI_GENERATION_MODEL_CHOICES = (*GENERATION_MODEL_CHOICES, *NATIVE_IMAGE2_MODELS)
+UI_GENERATION_MODEL_CHOICES = ("nano-banana", "image-2.5", "image-2.6")
 IMAGE2_QUALITY_CHOICES = ("standard", "detailed", "ultimate")
 SPINE_AGENT_DEFAULT_TEMPLATE_NAME = (
     "character_template_2head_celestial_librarian"
@@ -288,7 +288,6 @@ def format_meowa_voice_clone_emotion_intensity(value: float) -> str:
 SMART_UI_SPLIT_ENDPOINT = "/api/workflows/ui_package_gen/jobs"
 SMART_UI_SPLIT_MODELS = {
     "default": None,
-    "image-2": "image2",
     "image-2.5": "image2_5",
     "image-2.6": "image2_6",
     "nano-banana": "nanobanana",
@@ -4379,7 +4378,7 @@ def submit_hd_gen(
         "aspect_ratio": aspect_ratio,
         "quality_mode": quality_mode,
         "remove_bg_method": remove_bg_method,
-        "generation_provider": "nanobanana" if generation_model == "nano-banana" else generation_model.replace("image-2.", "image2_") if generation_model in NATIVE_IMAGE2_MODELS else "image2",
+        "generation_provider": "nanobanana" if generation_model == "nano-banana" else generation_model.replace("image-2.", "image2_") if generation_model in NATIVE_IMAGE2_MODELS else "image2_5",
         "generation_speed": "normal",
         "hd_mode": hd_mode,
     }
@@ -5264,8 +5263,10 @@ def submit_general_image(
     verify: bool = True,
 ) -> dict[str, Any]:
     normalized_capability = str(capability or "").strip().lower()
-    if normalized_capability not in {"nano-banana", "image-2", "image-2.5", "image-2.6"}:
-        raise ValueError("capability must be nano-banana, image-2 or image-2.5")
+    if normalized_capability == "image-2":
+        normalized_capability = "image-2.5"
+    if normalized_capability not in {"nano-banana", "image-2.5", "image-2.6"}:
+        raise ValueError("capability must be nano-banana, image-2.5 or image-2.6")
 
     if remove_bg_method not in ("none", "standard"):
         raise ValueError("remove_bg_method must be none or standard")
@@ -5295,9 +5296,9 @@ def submit_general_image(
     is_nano_banana = normalized_capability == "nano-banana"
     normalized_model = NANO_BANANA_MODEL
     if not is_nano_banana:
-        normalized_model = NATIVE_IMAGE2_MODELS.get(normalized_capability, IMAGE_2_MODEL)
+        normalized_model = NATIVE_IMAGE2_MODELS.get(normalized_capability, NATIVE_IMAGE2_MODELS["image-2.5"])
     payload = {
-        "generationProvider": "nanobanana" if is_nano_banana else normalized_capability.replace("image-2.", "image2_") if normalized_capability in NATIVE_IMAGE2_MODELS else "image2",
+        "generationProvider": "nanobanana" if is_nano_banana else normalized_capability.replace("image-2.", "image2_"),
         "model": normalized_model,
         "image2Quality": "medium" if is_nano_banana else quality_map[normalized_quality],
         "generationSpeed": "normal",
@@ -5729,10 +5730,12 @@ def submit_spine_agent(
     timeout: int = DEFAULT_TIMEOUT,
     verify: bool = True,
 ) -> dict[str, Any]:
-    if template_name != "character_template_slim" and generation_model not in {"image-2", "image-2.5", "image-2.6"}:
-        raise ValueError("Two-head Spine supports image-2 or image-2.5")
-    if template_name == "character_template_slim" and generation_model in NATIVE_IMAGE2_MODELS:
-        raise ValueError("Image 2.5 is available for two-head Spine templates")
+    if generation_model == "image-2":
+        generation_model = "image-2.5"
+    if template_name != "character_template_slim" and generation_model not in {"image-2.5", "image-2.6"}:
+        raise ValueError("Two-head Spine supports image-2.5 or image-2.6")
+    if template_name == "character_template_slim" and generation_model not in {"image-2.5", "nano-banana"}:
+        raise ValueError("Four-head Spine supports image-2.5 or nano-banana")
     input_assets: list[dict[str, Any]] = []
     if character_reference:
         asset_id = upload_project_input_asset(
@@ -5753,7 +5756,7 @@ def submit_spine_agent(
     payload = {
         "requirement": prompt,
         "template_name": template_name,
-        "generation_provider": {"nano-banana": "nanobanana", "image-2": "image2", "image-2.5": "image2_5", "image-2.6": "image2_6"}[generation_model],
+        "generation_provider": {"nano-banana": "nanobanana", "image-2": "image2_5", "image-2.5": "image2_5", "image-2.6": "image2_6"}[generation_model],
         "resolution": "2K",
         "export_resolution": export_resolution,
         "image2_quality": {
@@ -6042,7 +6045,7 @@ def submit_spine_part_edit(
     client_operation_id: str = "",
     display_name: str = "Spine",
     reference_image: str = "",
-    generation_model: str = "image-2",
+    generation_model: str = "image-2.5",
     resolution: str = "1K",
     quality: str = "standard",
     timeout: int = DEFAULT_TIMEOUT,
@@ -6088,7 +6091,7 @@ def submit_spine_part_edit(
         "prompt": prompt,
         "selected_parts": selected_parts,
         "input_assets": input_assets,
-        "generation_provider": "nanobanana" if generation_model == "nano-banana" else "image2",
+        "generation_provider": "nanobanana" if generation_model == "nano-banana" else "image2_5",
         "resolution": resolution,
         "image2_quality": {
             "standard": "low",
@@ -6298,7 +6301,7 @@ def submit_spine_full_reskin(
         "skin_name": str(skin_name or "").strip() or None,
         "prompt": prompt,
         "input_assets": input_assets,
-        "generation_provider": "nanobanana" if generation_model == "nano-banana" else "image2",
+        "generation_provider": "nanobanana" if generation_model == "nano-banana" else "image2_5",
         "resolution": resolution,
         "image2_quality": {
             "standard": "low",
@@ -7048,8 +7051,10 @@ def submit_ui_generator(
     normalized_remove_bg_method = str(remove_bg_method or "standard").strip().lower()
     if normalized_remove_bg_method not in {"none", "standard", "advanced"}:
         raise ValueError("remove_bg_method must be one of: none, standard, advanced")
+    if generation_model == "image-2":
+        generation_model = "image-2.5"
     if generation_model not in UI_GENERATION_MODEL_CHOICES:
-        raise ValueError("generation_model must be one of: nano-banana, image-2, image-2.5")
+        raise ValueError("generation_model must be one of: nano-banana, image-2.5, image-2.6")
     if generation_model in NATIVE_IMAGE2_MODELS and normalized_remove_bg_method == "advanced":
         raise ValueError("Image 2.5 background removal supports only none or standard")
     effective_remove_bg_method = normalized_remove_bg_method if remove_background else "none"
@@ -7063,7 +7068,7 @@ def submit_ui_generator(
             if generation_model == "nano-banana"
             else generation_model.replace("image-2.", "image2_")
             if generation_model in NATIVE_IMAGE2_MODELS
-            else "image2"
+            else "image2_5"
         ),
         "generation_speed": "normal",
         "background_color": background_color,
@@ -7936,6 +7941,10 @@ class AnimationEditAlphaAction(argparse.Action):
         setattr(namespace, "_edit_alpha_explicit", True)
 
 
+def _normalize_generation_model(value: str) -> str:
+    return "image-2.5" if value == "image-2" else value
+
+
 class ImageEditOptionAction(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         setattr(namespace, self.dest, values)
@@ -7953,13 +7962,14 @@ class GameAssetsArgumentParser(argparse.ArgumentParser):
                     model = arguments[index + 1]
                 elif argument.startswith("--generation-model="):
                     model = argument.split("=", 1)[1]
+            model = _normalize_generation_model(model)
             commands = next(action.choices for action in self._actions if isinstance(action, argparse._SubParsersAction))
             for action in commands["general-image-run"]._actions:
                 help_actions.append((action, action.choices, action.help))
                 if model != "image-2.6" and action.dest in {"output_format", "gif_size", "frame_count"}:
                     action.help = argparse.SUPPRESS
                 elif model != "nano-banana" and action.dest == "resolution":
-                    action.choices = ["1K", "2K"]
+                    action.choices = ["1K", "2K", "4K"]
                 elif model != "nano-banana" and action.dest == "aspect_ratio":
                     action.choices = ["1:1", "3:4", "4:3", "9:16", "16:9"]
                 elif (model == "nano-banana" and action.dest == "quality") or (model not in NATIVE_IMAGE2_MODELS and action.dest == "remove_bg_method"):
@@ -7994,7 +8004,7 @@ class GameAssetsArgumentParser(argparse.ArgumentParser):
         resolution_explicit = vars(parsed).pop("_image_edit_resolution_explicit", False)
         if parsed.command in {"image-edit-run", "one-click-upgrade-run"} and parsed.mode == "hd":
             if not model_explicit:
-                parsed.generation_model = "image-2.5" if parsed.command == "image-edit-run" else "image-2"
+                parsed.generation_model = "image-2.5"
             if not resolution_explicit:
                 parsed.resolution = "2K"
         remove_bg_explicit = vars(parsed).pop("_image_edit_remove_bg_method_explicit", False)
@@ -8013,10 +8023,8 @@ class GameAssetsArgumentParser(argparse.ArgumentParser):
             if parsed.output_format == "gif" and parsed.generation_model != "image-2.6":
                 self.error("GIF output requires --generation-model image-2.6")
             if parsed.generation_model != "nano-banana":
-                if parsed.resolution not in {"1K", "2K"} or parsed.aspect_ratio not in {"1:1", "3:4", "4:3", "9:16", "16:9"}:
-                    self.error("Selected image model supports 1K/2K and the standard five aspect ratios")
-                if parsed.generation_model == "image-2" and "--remove-bg-method" in explicit:
-                    self.error("Background removal is available only with Image2.5")
+                if parsed.resolution not in {"1K", "2K", "4K"} or parsed.aspect_ratio not in {"1:1", "3:4", "4:3", "9:16", "16:9"}:
+                    self.error("Selected image model supports 1K/2K/4K and the standard five aspect ratios")
             elif explicit.intersection({"--quality", "--remove-bg-method"}):
                 self.error("Quality and background removal apply only to the selected Image2 model")
         return parsed
@@ -8312,7 +8320,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     image_2_run = subparsers.add_parser(
         "image-2-run",
-        help="Compatibility alias for general-image-run --generation-model image-2",
+        help="Compatibility alias for general-image-run --generation-model image-2.5",
     )
     add_shared_path_args(image_2_run)
     image_2_run.add_argument("--prompt", required=True, help="Describe the requested image or asset sheet")
@@ -8325,7 +8333,7 @@ def build_parser() -> argparse.ArgumentParser:
     image_2_run.add_argument(
         "--resolution",
         default="1K",
-        choices=["1K", "2K"],
+        choices=["1K", "2K", "4K"],
         help="Canvas tier; recommended shared default is 1K",
     )
     image_2_run.add_argument(
@@ -8358,24 +8366,25 @@ def build_parser() -> argparse.ArgumentParser:
         help="General generation in HD or pixel style with prompt and references",
         description="General generation (通用生成); no asset template is imposed. Help shows options for the selected --generation-model (default image-2.5); select another model before --help to see its options.",
         epilog=("Replaces image-2.5-run, image-2-run, and nano-banana-run; these remain compatible aliases "
-                "for --generation-model image-2.5, image-2, and nano-banana respectively. "
+                "(image-2-run routes to image-2.5). "
                 "Recover an interrupted job with general-image-poll --job-id <id>; never resubmit it."),
         allow_abbrev=False,
     )
     general_image_run.add_argument("--generation-model", default="image-2.5",
-                                   choices=["nano-banana", "image-2", "image-2.5", "image-2.6"],
+                                   type=_normalize_generation_model,
+                                   choices=["nano-banana", "image-2.5", "image-2.6"],
                                    help="Image generation model; default Image2.5")
     for action in nano_banana_run._actions[1:]:
         cloned_action = copy.copy(action)
         if action.dest in {"resolution", "aspect_ratio"}:
             supported = next(item.choices for item in image_2_run._actions if item.dest == action.dest)
-            cloned_action.help = f"{action.help}; Image2/Image2.5: {', '.join(supported)}"
+            cloned_action.help = f"{action.help}; Image2.5/Image2.6: {', '.join(supported)}"
         general_image_run._add_action(cloned_action)
     for action in image_2_5_run._actions:
         if action.dest in {"quality", "remove_bg_method"}:
             cloned_action = copy.copy(action)
-            cloned_action.help = ("Image2/Image2.5 only; Standard/Detailed/Ultimate" if action.dest == "quality"
-                                  else "Image2.5 only; free native background removal, default none")
+            cloned_action.help = ("Image2.5/Image2.6 only; Standard/Detailed/Ultimate" if action.dest == "quality"
+                                  else "Image2.5/Image2.6 only; free native background removal, default none")
             general_image_run._add_action(cloned_action)
 
     general_image_run.add_argument("--output-format", choices=["png", "gif"], default="png", help="Image2.6 output format")
@@ -8419,8 +8428,8 @@ def build_parser() -> argparse.ArgumentParser:
         expansion.add_argument("--custom-prompt", default="")
         expansion.add_argument("--resolution", default="1K", choices=["1K", "2K"])
         expansion.add_argument("--aspect-ratio", default="auto", choices=["auto", "16:9", "9:16", "4:3", "3:4", "1:1"])
-        expansion.add_argument("--generation-provider", default="nanobanana", choices=["nanobanana", "image2"])
-        expansion.add_argument("--image2-quality", default="medium", choices=["low", "medium", "high"], help="GPT Image2: low=Standard, medium=Detailed, high=Ultimate")
+        expansion.add_argument("--generation-provider", default="nanobanana", choices=["nanobanana", "image2_5"])
+        expansion.add_argument("--image2-quality", default="medium", choices=["low", "medium", "high"], help="GPT Image 2.5: low=Standard, medium=Detailed, high=Ultimate")
         expansion.add_argument("--overlap-percent", type=_bounded_integer(10, 50), default=20)
         expansion.add_argument("--feather-percent", type=_bounded_integer(0, 49), default=10)
 
@@ -8431,7 +8440,7 @@ def build_parser() -> argparse.ArgumentParser:
     expansion_export.add_argument("--mode", default="hd", choices=["pixel", "hd"])
     expansion_export.add_argument("--resolution", default="1K", choices=["1K", "2K"])
     expansion_export.add_argument("--aspect-ratio", required=True, choices=["16:9", "9:16", "4:3", "3:4", "1:1"], help="Resolved ratio of the map tiles")
-    expansion_export.add_argument("--generation-provider", default="nanobanana", choices=["nanobanana", "image2"])
+    expansion_export.add_argument("--generation-provider", default="nanobanana", choices=["nanobanana", "image2_5"])
     expansion_export.add_argument("--overlap-percent", type=_bounded_integer(10, 50), default=20)
     expansion_export.add_argument("--export-kind", default="assembled", choices=["assembled", "split", "godot"])
 
@@ -8452,7 +8461,8 @@ def build_parser() -> argparse.ArgumentParser:
     image_edit_run.add_argument(
         "--generation-model",
         default="nano-banana",
-        choices=[*GENERATION_MODEL_CHOICES, "image-2.5", "image-2.6"],
+        choices=UI_GENERATION_MODEL_CHOICES,
+        type=_normalize_generation_model,
         help="Generation model (pixel default: Nano Banana; HD default: Image2.5)",
         action=ImageEditOptionAction,
     )
@@ -9364,8 +9374,8 @@ def build_parser() -> argparse.ArgumentParser:
     spine_run.add_argument(
         "--generation-model",
         default="image-2.5",
-        choices=["image-2", "image-2.5", "image-2.6", "nano-banana"],
-        help="Two-head: GPT Image 2.5 (default) or 2. Nano Banana is available only for the four-head template",
+        choices=["image-2.5", "image-2.6", "nano-banana"],
+        help="Two-head: GPT Image 2.5 (default) or 2.6. Nano Banana is available only for the four-head template",
     )
     spine_run.add_argument("--export-resolution", default="2K", choices=["1K", "2K", "4K"])
     spine_run.add_argument(
@@ -10624,12 +10634,12 @@ def main() -> int:
                     "pixelation_method": "fine" if args.regional_pixelation else "whole",
                     "multi_pixelation": "true" if args.multi_pixelation or (args.regional_pixelation and not args.no_multi_pixelation) else "false",
                     "generation_provider": (
-                        "nanobanana" if args.generation_model == "nano-banana" else args.generation_model.replace("image-2.", "image2_") if args.generation_model in NATIVE_IMAGE2_MODELS else "image2"
+                        "nanobanana" if args.generation_model == "nano-banana" else args.generation_model.replace("image-2.", "image2_") if args.generation_model in NATIVE_IMAGE2_MODELS else "image2_5"
                     ),
                     "model_name": (
                         NANO_BANANA_MODEL
                         if args.generation_model == "nano-banana"
-                        else NATIVE_IMAGE2_MODELS.get(args.generation_model, IMAGE_2_MODEL)
+                        else NATIVE_IMAGE2_MODELS.get(args.generation_model, NATIVE_IMAGE2_MODELS["image-2.5"])
                     ),
                     "remove_bg_method": args.remove_bg_method,
                     "resolution": args.resolution,
@@ -10695,7 +10705,7 @@ def main() -> int:
                     "strong_mode": "true" if strong_pixelation else "false",
                     "remove_bg_method": args.remove_bg_method,
                     "generation_provider": (
-                        "nanobanana" if generation_model == "nano-banana" else "image2"
+                        "nanobanana" if generation_model == "nano-banana" else "image2_5"
                     ),
                     "generation_speed": "normal",
                 }
@@ -10742,12 +10752,12 @@ def main() -> int:
                     "mode": args.mode,
                     "remove_bg_method": args.remove_bg_method,
                     "generation_provider": (
-                        "nanobanana" if generation_model == "nano-banana" else "image2"
+                        "nanobanana" if generation_model == "nano-banana" else "image2_5"
                     ),
                     "model_name": (
                         NANO_BANANA_MODEL
                         if generation_model == "nano-banana"
-                        else IMAGE_2_MODEL
+                        else NATIVE_IMAGE2_MODELS["image-2.5"]
                     ),
                     "image2_quality": {
                         "standard": "low",

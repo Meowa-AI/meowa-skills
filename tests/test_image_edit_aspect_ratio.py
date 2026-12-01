@@ -14,7 +14,7 @@ import pytest
 import requests
 
 RATIOS = ["auto", "1:1", "3:4", "4:3", "9:16", "16:9"]
-MODELS = {"nano-banana": "nanobanana", "image-2": "image2", "image-2.5": "image2_5"}
+MODELS = {"nano-banana": "nanobanana", "image-2": "image2_5", "image-2.5": "image2_5"}
 RUNNER = Path(os.environ.get("MEOWA_TEST_RUNNER", Path(__file__).resolve().parents[1] / "skills/game-assets/meowart_api.py"))
 
 
@@ -108,3 +108,12 @@ def test_packaged_release_integrity(runner):
     assert manifest["version"] == runner.MEOWART_API_CLI_VERSION
     assert manifest["artifact_policy_version"] == runner.ARTIFACT_POLICY_VERSION
     assert manifest["sha256"] == hashlib.sha256(RUNNER.read_bytes()).hexdigest()
+
+
+def test_general_image_legacy_model_option_uses_image2_5(runner):
+    args = runner.build_parser().parse_args([
+        "general-image-run", "--prompt", "Draw a shield", "--generation-model=image-2",
+        "--remove-bg-method", "standard",
+    ])
+    assert args.generation_model == "image-2.5"
+    assert args.remove_bg_method == "standard"

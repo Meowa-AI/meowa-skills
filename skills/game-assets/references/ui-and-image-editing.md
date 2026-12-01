@@ -99,7 +99,7 @@ python3 skills/game-assets/meowart_api.py ui-gen-run \
 - Supported aspect ratios are 4:3, 3:4, 16:9, 9:16, and 1:1.
 - Treat `1K` and `2K` as service resolution tiers, not promises of one universal pixel dimension; inspect the saved image for its actual dimensions.
 - Use `standard` for quick drafts, `detailed` for normal production work, and `ultimate` for a final asset whose small text or dense ornament needs the highest fidelity.
-- The default model is `image-2.5` with `--quality standard`. Select `--generation-model nano-banana` or `image-2` to switch models; Image 2 defaults to `--quality detailed`. Image 2.5 charges 1/5/10 credits at 1K or 2/10/20 at 2K plus 2 credits per reference, and provides native standard background removal at no extra cost; `advanced` is unavailable. Background removal and component splitting are enabled by default and can be disabled with `--no-remove-background` and `--no-split-components`.
+- The default model is `image-2.5` with `--quality standard`. Select `--generation-model image-2.6` or `nano-banana` to switch models. Image 2.5 charges 1/5/10 credits at 1K or 2/10/20 at 2K (Image 2.6 charges 5/8/10 at 1K or 10/16/20 at 2K) plus 2 credits per reference, and both provide native standard background removal at no extra cost; `advanced` is unavailable. Background removal and component splitting are enabled by default and can be disabled with `--no-remove-background` and `--no-split-components`.
 - Use `standard` background removal for simple, high-contrast edges and `advanced` for transparency around detailed or visually complex edges.
 - Describe the whole UI system: genre, hierarchy, palette, materials, states, and required components.
 - Generation is not limited to interface graphics. Describe an ordinary asset batch or sprite sheet when that is the desired output.
@@ -141,7 +141,7 @@ python3 skills/game-assets/meowart_api.py one-click-upgrade-run \
 - Pixel mode defaults to a 1K service tier and HD mode to 2K. Omit `--resolution` unless the asset contract requires a different tier.
 - Background removal defaults to `none`. Use `standard` or `advanced` for pixel outputs that must be isolated; HD mode supports `none` or `standard`.
 - Open every result and compare style, approximate subject size, anchor, silhouette, transparency, and actual canvas dimensions.
-- Model and resolution defaults are concrete in the parsed request: Pixel uses Nano Banana / 1K, HD uses Image2 / 2K. Explicit choices are preserved.
+- Model and resolution defaults are concrete in the parsed request: Pixel uses Nano Banana / 1K, HD uses Image2.5 / 2K. Explicit choices are preserved.
 
 ## Clone assets
 
@@ -199,13 +199,13 @@ python3 skills/game-assets/meowart_api.py image-edit-run \
 ```
 
 - Provide one to eight reference images.
-- `--aspect-ratio auto|1:1|3:4|4:3|9:16|16:9` selects the generation canvas for Nano Banana, Image-2, and Image2.5 in pixel or HD mode. The default `auto` retains source-based canvas selection. Background removal and pixel post-processing can change final dimensions; inspect the saved output before claiming its exact ratio.
+- `--aspect-ratio auto|1:1|3:4|4:3|9:16|16:9` selects the generation canvas for Nano Banana, Image2.5, and Image2.6 in pixel or HD mode. The default `auto` retains source-based canvas selection. Background removal and pixel post-processing can change final dimensions; inspect the saved output before claiming its exact ratio.
 - Use pixel mode for pixel assets and HD mode for smooth artwork.
 - Use `--strict` only when pixel structure must remain exact.
 - Use `--regional-pixelation` for a multi-asset image whose detected regions need separate pixel-size handling. It is mutually exclusive with `--strict` and adds the same 2-credit product add-on shown on the web.
 - Use `--multi-pixelation` to receive three pixelated results at no extra charge. Regional pixelation enables it by default; add `--no-multi-pixelation` to receive one result. It also works without regional pixelation.
 - Omitted options follow the web editor's mode defaults: pixel editing uses Nano Banana at 1K, while HD editing uses Image2.5 at 2K. An explicit `--generation-model` or `--resolution` overrides that mode default.
-- `--quality standard|detailed|ultimate` applies to Image-2. Nano Banana has no speed option.
+- `--quality standard|detailed|ultimate` applies to Image2.5 and Image2.6. Nano Banana has no speed option.
 - Pixel mode supports `none`, `standard`, and `advanced` background removal. HD edits keep their normal background unless the dedicated background-removal command is used afterward.
 
 ## Edit a user-marked region with Nano Banana
@@ -257,20 +257,20 @@ python3 skills/game-assets/meowart_api.py animation-edit-run \
 
 ### 通用生成 Image 2.5
 
-通用生成使用 `general-image-run --generation-model image-2.5|image-2|nano-banana`；默认 Image2.5，旧命令继续兼容。模型选项与条件参数见 [生成指南](pixel-and-hd-assets.md#general-generation-hd-or-pixel-style)。
+通用生成使用 `general-image-run --generation-model image-2.5|image-2.6|nano-banana`；默认 Image2.5，旧命令继续兼容（`image-2-run` 自动路由至 Image2.5）。模型选项与条件参数见 [生成指南](pixel-and-hd-assets.md#general-generation-hd-or-pixel-style)。
 
 `general-image-run --prompt "..."` 使用 Image 2.5 Sunburst；默认 `--quality standard`。
 质量仅支持 `standard/detailed/ultimate`，对应网页 普通/精细/极致 与 canonical `low/medium/high`。
-`--resolution 1K|2K` 默认 1K；`--aspect-ratio` 默认 1:1，支持 1:1、3:4、4:3、9:16、16:9。
+`--resolution 1K|2K|4K` 默认 1K；`--aspect-ratio` 默认 1:1，支持 1:1、3:4、4:3、9:16、16:9。
 可重复 `--reference-image` 传参考图；失败或中断用 `general-image-poll --job-id ...` 恢复，勿重复提交。
-1K 基础积分为 1/5/10，2K 为 2/10/20；每张参考图另加 2 积分，由服务端结算。
+Image2.5 基础积分为 1K: 1/5/10、2K: 2/10/20、4K: 4/20/40；Image2.6 为 1K: 5/8/10、2K: 10/16/20、4K: 20/32/40；每张参考图另加 2 积分，由服务端结算。
 
-万能编辑支持 `image-edit-run --generation-model image-2.5`，参数与 `image-2` 相同。普通／精细／极致基础积分：1K 为 1/5/10，2K 为 2/10/20；每张参考图 +2。Image2.5 去背景免费，只提供普通抠图；失败则不去背景、不扣附加费。分区像素化沿用现有附加费。
+万能编辑支持 `image-edit-run --generation-model image-2.5|image-2.6|nano-banana`。普通／精细／极致基础积分：Image2.5 1K 为 1/5/10、2K 为 2/10/20，Image2.6 1K 为 5/8/10、2K 为 10/16/20；每张参考图 +2。Image2.5 / 2.6 去背景免费，只提供普通抠图；失败则不去背景、不扣附加费。分区像素化沿用现有附加费。
 
 
-Image2.5 通用生成支持 `--remove-bg-method none|standard`，默认 `none`，与网页去背景开关一致。开启后尝试原生透明 PNG，免费；失败则保留原背景、不后处理、不扣附加费。万能编辑选择 Image2.5 时同样免费，高级抠图不可用。重新打开项目或轮询原任务不会再次提交生成。
+Image2.5 / 2.6 通用生成支持 `--remove-bg-method none|standard`，默认 `none`，与网页去背景开关一致。开启后尝试原生透明 PNG，免费；失败则保留原背景、不后处理、不扣附加费。万能编辑选择 Image2.5 / 2.6 时同样免费，高级抠图不可用。重新打开项目或轮询原任务不会再次提交生成。
 
-Two-head Spine uses GPT Image 2.5 (`image-2.5`, default) or GPT Image 2 (`image-2`). `--quality standard/detailed/ultimate` selects a 25/35/55-credit package. Every image is generated at Standard quality. Export size does not add credits. The four-head template and existing part-edit/full-reskin commands retain their original model and pricing contracts.
+Two-head Spine uses GPT Image 2.5 (`image-2.5`, default) or GPT Image 2.6 (`image-2.6`). `--quality standard/detailed/ultimate` selects a 25/35/55-credit package. Every image is generated at Standard quality. Export size does not add credits. The four-head template and existing part-edit/full-reskin commands also default to GPT Image 2.5.
 
 ## Full Spine editor
 
@@ -293,7 +293,7 @@ python3 meowart_api.py smart-ui-split-poll --job-id "$JOB_ID"
 
 | Option | Choices | Default |
 | --- | --- | --- |
-| `--generation-model` | `default`, `image-2`, `image-2.5`, `image-2.6`, `nano-banana` | `default` (GPT Image 2.5) |
+| `--generation-model` | `default`, `image-2.5`, `image-2.6`, `nano-banana` | `default` (GPT Image 2.5) |
 | `--quality` | `standard`, `detailed`, `ultimate`. Nano Banana uses fixed quality. | `detailed` |
 | `--resolution` | `1K`, `2K` | `1K` |
 | `--call-count` | `4`, `6`, `8` | `6` |
