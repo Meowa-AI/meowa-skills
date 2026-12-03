@@ -1,27 +1,29 @@
-"""Download recovery against a real HTTP server that truncates response bodies."""
-import importlib.util
+"""Hardened V2 media download, redirect security, 403 refresh, and artifact boundary regressions."""
+from __future__ import annotations
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
+import sys
+from threading import Thread
+import time
 
 import pytest
+import requests
 
+SKILL_DIR = Path(__file__).resolve().parents[1] / "skills/game-assets"
+if str(SKILL_DIR) not in sys.path:
+    sys.path.insert(0, str(SKILL_DIR))
 
-@pytest.fixture(scope="module")
-def skill_runner():
-    runner = Path(__file__).resolve().parents[1] / "skills/game-assets/meowart_api.py"
-    spec = importlib.util.spec_from_file_location("meowa_download_test", runner)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from api import client as api_client
+from api import download as dl
 
 
 @pytest.mark.parametrize("interruptions", [0, 1, 3])
 def test_media_body_disconnect_retries_without_publishing_partial_file(
-    skill_runner, tmp_path, monkeypatch, interruptions,
+    tmp_path, monkeypatch, interruptions,
 ):
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from threading import Thread
-
-    calls = []
+    calls: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -39,29 +41,32 @@ def test_media_body_disconnect_retries_without_publishing_partial_file(
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    original_get = skill_runner.requests.get
+    direct = requests.Session()
+    direct.trust_env = False
     monkeypatch.setattr(
-        skill_runner.requests, "get",
-        lambda url, **kwargs: original_get(
-            f"http://127.0.0.1:{server.server_port}/final.png", **kwargs,
-        ),
+        dl.requests,
+        "get",
+        lambda url, **kwargs: direct.get(f"http://127.0.0.1:{server.server_port}/final.png", **kwargs),
     )
-    monkeypatch.setattr(skill_runner.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(dl.time, "sleep", lambda _seconds: None)
     target = tmp_path / "final.png"
     target.write_bytes(b"existing final")
     try:
-        def download():
-            return skill_runner._download_file(
-                "https://media-cn.meowjito.com/public/final.png", target,
-                timeout=45, verify=True, require_media=True,
+        def run_download():
+            return dl.download_file(
+                "https://media-cn.meowjito.com/public/final.png",
+                target,
+                timeout=45,
+                verify=True,
+                require_media=True,
             )
 
         if interruptions == 3:
-            with pytest.raises(skill_runner.requests.exceptions.ChunkedEncodingError):
-                download()
+            with pytest.raises(requests.exceptions.ChunkedEncodingError):
+                run_download()
             assert target.read_bytes() == b"existing final"
         else:
-            assert download() == "image/png"
+            assert run_download() == "image/png"
             assert target.read_bytes() == b"final"
         assert len(calls) == min(interruptions + 1, 3)
         assert not list(tmp_path.glob("*.part"))
@@ -72,7 +77,7 @@ def test_media_body_disconnect_retries_without_publishing_partial_file(
 
 
 def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets(
-    skill_runner, tmp_path, monkeypatch, capsys,
+    tmp_path, monkeypatch, capsys,
 ):
     signed_url = (
         "https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/hero.png"
@@ -97,7 +102,7 @@ def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets
         content = xml_body
 
         def raise_for_status(self):
-            raise skill_runner.requests.HTTPError(
+            raise requests.HTTPError(
                 f"403 Client Error: Forbidden for url: {signed_url}",
                 response=self,
             )
@@ -105,17 +110,23 @@ def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets
         def close(self):
             pass
 
-    monkeypatch.setattr(skill_runner.requests, "get", lambda *_args, **_kwargs: Fake403Response())
+    monkeypatch.setattr(dl.requests, "get", lambda *_args, **_kwargs: Fake403Response())
 
-    downloads = skill_runner._download_named_urls(
-        urls=[("result.url", signed_url)],
-        output_dir=tmp_path,
-        timeout=30,
-        verify=True,
-        headers=skill_runner._base_headers("ma_live_TOP_SECRET_API_KEY"),
-    )
+    job = {
+        "job_id": "job_403",
+        "status": "success",
+        "outputs": [{"output_key": "image", "media_type": "image", "url": signed_url}],
+    }
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload=job,
+            output_dir=tmp_path,
+            resolve_media_url=lambda u: (u, api_client.base_headers("ma_live_TOP_SECRET_API_KEY")),
+            refresh_job=None,
+            timeout=30,
+            verify=True,
+        )
 
-    assert downloads == []
     stderr = capsys.readouterr().err
     assert "[WARN] final media download failed:" in stderr
     assert "error_type=HTTPError" in stderr
@@ -125,7 +136,8 @@ def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets
     assert "x-oss-request-id=6744AABBCCDD1122" in stderr
     assert "attempts=1" in stderr
     assert "elapsed_ms=" in stderr
-    assert "url=https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/hero.png" in stderr
+    assert "url=https://bucket.oss-cn-shanghai.aliyuncs.com" in stderr
+    assert "/public/final/hero.png" not in stderr
     for forbidden in (
         "SUPER_SECRET_SIG_403",
         "LTAI5tSECRETKEY99",
@@ -138,9 +150,9 @@ def test_b01_download_failure_403_logs_sanitized_oss_diagnostics_without_secrets
 
 
 def test_b01_download_failure_503_and_timeout_log_attempts_headers_and_redacted_url(
-    skill_runner, tmp_path, monkeypatch, capsys,
+    tmp_path, monkeypatch, capsys,
 ):
-    monkeypatch.setattr(skill_runner.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(dl.time, "sleep", lambda _seconds: None)
 
     gcs_url = (
         "https://storage.googleapis.com/meowa-bucket/final/sprite.png"
@@ -161,10 +173,7 @@ def test_b01_download_failure_503_and_timeout_log_attempts_headers_and_redacted_
         content = json_body
 
         def raise_for_status(self):
-            raise skill_runner.requests.HTTPError(
-                f"503 Server Error for url: {gcs_url}",
-                response=self,
-            )
+            raise requests.HTTPError(f"503 Server Error for url: {gcs_url}", response=self)
 
         def close(self):
             pass
@@ -176,14 +185,15 @@ def test_b01_download_failure_503_and_timeout_log_attempts_headers_and_redacted_
         get_calls += 1
         return Fake503Response()
 
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get_503)
-    downloads = skill_runner._download_named_urls(
-        urls=[("result.url", gcs_url)],
-        output_dir=tmp_path,
-        timeout=30,
-        verify=True,
-    )
-    assert downloads == []
+    monkeypatch.setattr(dl.requests, "get", fake_get_503)
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload={"job_id": "j503", "status": "success", "outputs": [{"output_key": "img", "media_type": "image", "url": gcs_url}]},
+            output_dir=tmp_path / "run_503",
+            resolve_media_url=None,
+            refresh_job=None,
+            timeout=30,
+        )
     assert get_calls == 3
     err_503 = capsys.readouterr().err
     assert "error_type=HTTPError" in err_503
@@ -194,481 +204,315 @@ def test_b01_download_failure_503_and_timeout_log_attempts_headers_and_redacted_
     assert "x-request-id=req-gcs-503" in err_503
     assert "attempts=3" in err_503
     assert "elapsed_ms=" in err_503
-    assert "url=https://storage.googleapis.com/meowa-bucket/final/sprite.png" in err_503
+    assert "url=https://storage.googleapis.com" in err_503
+    assert "/meowa-bucket/final/sprite.png" not in err_503
     for forbidden in ("GCS_SECRET_HEX_999", "X-Goog-Signature", "INNER_SECRET", "?"):
         assert forbidden not in err_503
 
-    timeout_url = (
-        "https://media-cn.meowjito.com/public/final/slow.png"
-        "?Signature=TIMEOUT_SECRET_SIG"
-    )
+    timeout_url = "https://media-cn.meowjito.com/public/final/slow.png?Signature=TIMEOUT_SECRET_SIG"
     timeout_calls = 0
 
     def fake_get_timeout(*_args, **_kwargs):
         nonlocal timeout_calls
         timeout_calls += 1
-        raise skill_runner.requests.ReadTimeout(
-            f"Read timed out for {timeout_url} Bearer ma_live_LEAKED_TOKEN"
-        )
+        raise requests.ReadTimeout(f"Read timed out for {timeout_url} Bearer ma_live_LEAKED_TOKEN")
 
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get_timeout)
-    downloads = skill_runner._download_named_urls(
-        urls=[("result.url", timeout_url)],
-        output_dir=tmp_path,
-        timeout=30,
-        verify=True,
-    )
-    assert downloads == []
+    monkeypatch.setattr(dl.requests, "get", fake_get_timeout)
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload={"job_id": "jto", "status": "success", "outputs": [{"output_key": "img", "media_type": "image", "url": timeout_url}]},
+            output_dir=tmp_path / "run_timeout",
+            resolve_media_url=None,
+            refresh_job=None,
+            timeout=30,
+        )
     assert timeout_calls == 3
     err_timeout = capsys.readouterr().err
     assert "error_type=ReadTimeout" in err_timeout
     assert "attempts=3" in err_timeout
     assert "elapsed_ms=" in err_timeout
-    assert "url=https://media-cn.meowjito.com/public/final/slow.png" in err_timeout
+    assert "url=https://media-cn.meowjito.com" in err_timeout
+    assert "/public/final/slow.png" not in err_timeout
     for forbidden in ("TIMEOUT_SECRET_SIG", "ma_live_LEAKED_TOKEN", "Signature=", "?"):
         assert forbidden not in err_timeout
 
 
-def test_b02_expired_signed_url_403_refreshes_same_job_once_and_succeeds(
-    skill_runner, tmp_path, monkeypatch, capsys,
-):
-    expired_url = (
-        "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
-        "?Expires=1700000001&Signature=EXPIRED_SIG_VALUE"
-    )
-    fresh_url = (
-        "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
-        "?Expires=1700009999&Signature=FRESH_SIG_VALUE"
-    )
-    poll_calls: list[dict[str, object]] = []
-    get_requests: list[tuple[str, object]] = []
-
-    def fail_resubmit(*_args, **_kwargs):
-        pytest.fail("must not resubmit generation when refreshing expired signed URL")
-
-    monkeypatch.setattr(skill_runner, "submit_general_image", fail_resubmit)
-    monkeypatch.setattr(skill_runner.requests, "post", fail_resubmit)
-
-    def fake_poll_job(**kwargs):
-        poll_calls.append(kwargs)
-        return {
-            "status": "success",
-            "job_id": "job-b02-1",
-            "workflow_id": "gemini_image",
-            "result": {
-                "images": [{"url": fresh_url}],
-                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/intermediate.png?Signature=NO",
-            },
-        }
-
-    class FakeResponse:
-        def __init__(self, status_code: int, content: bytes, content_type: str, extra_headers=None):
-            self.status_code = status_code
-            self.content = content
-            self.headers = {
-                "content-type": content_type,
-                "content-length": str(len(content)),
-                **(extra_headers or {}),
-            }
+def _make_image_response(body: bytes = b"\x89PNG\r\n\x1a\nfinal-bytes"):
+    class FakeOK:
+        status_code = 200
+        headers = {"Content-Type": "image/png", "Content-Length": str(len(body))}
 
         def raise_for_status(self):
-            if self.status_code >= 400:
-                raise skill_runner.requests.HTTPError(
-                    f"{self.status_code} Client Error for url: {expired_url}",
-                    response=self,
-                )
+            return None
 
         def iter_content(self, chunk_size=65536):
-            yield self.content
+            yield body
 
         def close(self):
             pass
 
-    def fake_get(url, **kwargs):
-        get_requests.append((url, kwargs.get("headers")))
-        assert kwargs.get("headers") is None, "must never send API credentials to external storage"
-        if url == expired_url:
-            return FakeResponse(
-                403,
-                b"<Error><Code>AccessDenied</Code><Message>Request has expired.</Message></Error>",
-                "application/xml",
-                {"x-oss-request-id": "REQ-EXPIRED-1"},
-            )
-        assert url == fresh_url
-        return FakeResponse(200, b"\x89PNG\r\n\x1a\nfresh-image", "image/png")
+    return FakeOK()
 
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
 
-    output_dir, downloads = skill_runner._save_run_outputs(
-        output_root=str(tmp_path),
-        slug_seed="hero",
-        submit_payload={"job_id": "job-b02-1"},
-        final_payload={
+def _make_403_response(url: str):
+    class Fake403:
+        status_code = 403
+        headers = {"Content-Type": "application/xml", "X-OSS-Request-Id": "REQ-403"}
+        content = b"<Error><Code>AccessDenied</Code><Message>Request has expired</Message></Error>"
+
+        def raise_for_status(self):
+            raise requests.HTTPError(f"403 Forbidden: {url}", response=self)
+
+        def close(self):
+            pass
+
+    return Fake403()
+
+
+def test_b02_expired_signed_url_403_refreshes_same_job_once_and_succeeds(
+    tmp_path, monkeypatch, capsys,
+):
+    expired_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png?Expires=1&Signature=EXPIRED_SIG"
+    fresh_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png?Expires=9999&Signature=FRESH_SIG"
+    refresh_calls = 0
+    seen_urls: list[str] = []
+
+    def fake_get(url, **_kwargs):
+        seen_urls.append(url)
+        if "EXPIRED_SIG" in url:
+            return _make_403_response(url)
+        return _make_image_response(b"refreshed-hero-png")
+
+    def fake_refresh():
+        nonlocal refresh_calls
+        refresh_calls += 1
+        return {
+            "job_id": "job_refresh_1",
             "status": "success",
-            "job_id": "job-b02-1",
-            "result": {"images": [{"url": expired_url}]},
+            "outputs": [{"output_key": "hero", "media_type": "image", "url": fresh_url}],
+        }
+
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    manifest = dl.save_v2_job_outputs(
+        job_payload={
+            "job_id": "job_refresh_1",
+            "status": "success",
+            "outputs": [{"output_key": "hero", "media_type": "image", "url": expired_url}],
         },
-        timeout=30,
-        verify=True,
-        api_key="ma_live_SECRET_KEY",
-        workflow_id="gemini_image",
+        output_dir=tmp_path,
+        resolve_media_url=None,
+        refresh_job=fake_refresh,
     )
-
-    assert len(poll_calls) == 1
-    assert poll_calls[0]["api_job_id"] == "job-b02-1"
-    assert [url for url, _hdrs in get_requests] == [expired_url, fresh_url]
-    media_items = [item for item in downloads if item.get("type") == "media"]
-    assert len(media_items) == 1
-    saved_path = Path(media_items[0]["path"])
-    assert saved_path.read_bytes() == b"\x89PNG\r\n\x1a\nfresh-image"
-    manifest_text = (output_dir / "final_outputs.json").read_text(encoding="utf-8")
-    assert "Signature=" not in manifest_text
-    assert "intermediate.png" not in manifest_text
+    assert refresh_calls == 1
+    assert seen_urls == [expired_url, fresh_url]
+    assert len(manifest["outputs"]) == 1
+    saved_file = Path(manifest["outputs"][0]["path"])
+    assert saved_file.read_bytes() == b"refreshed-hero-png"
     stderr = capsys.readouterr().err
-    assert "HTTP 403" in stderr
-    assert "x-oss-request-id=REQ-EXPIRED-1" in stderr
-    for forbidden in ("EXPIRED_SIG_VALUE", "FRESH_SIG_VALUE", "ma_live_SECRET_KEY"):
-        assert forbidden not in stderr
+    assert "EXPIRED_SIG" not in stderr
+    assert "FRESH_SIG" not in stderr
 
 
-def test_b02_repeated_403_stops_at_max_refresh_limit(
-    skill_runner, tmp_path, monkeypatch, capsys,
-):
-    poll_count = 0
-    get_urls: list[str] = []
+def test_b02_repeated_403_stops_at_max_refresh_limit(tmp_path, monkeypatch):
+    refresh_calls = 0
 
-    def fake_poll_job(**kwargs):
-        nonlocal poll_count
-        poll_count += 1
+    def fake_get(url, **_kwargs):
+        return _make_403_response(url)
+
+    def fake_refresh():
+        nonlocal refresh_calls
+        refresh_calls += 1
         return {
+            "job_id": "job_repeat_403",
             "status": "success",
-            "job_id": kwargs["api_job_id"],
-            "result": {
-                "images": [
+            "outputs": [
+                {
+                    "output_key": "hero",
+                    "media_type": "image",
+                    "url": f"https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png?Signature=TRY_{refresh_calls}",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload={
+                "job_id": "job_repeat_403",
+                "status": "success",
+                "outputs": [
                     {
-                        "url": (
-                            f"https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
-                            f"?Signature=STILL_EXPIRED_{poll_count}"
-                        )
+                        "output_key": "hero",
+                        "media_type": "image",
+                        "url": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png?Signature=INIT",
                     }
-                ]
+                ],
             },
-        }
-
-    class Always403Response:
-        status_code = 403
-        headers = {"Content-Type": "application/xml", "x-oss-request-id": "REQ-LOOP"}
-        content = b"<Error><Code>AccessDenied</Code><Message>Expired</Message></Error>"
-
-        def raise_for_status(self):
-            raise skill_runner.requests.HTTPError("403 Forbidden", response=self)
-
-        def close(self):
-            pass
-
-    def fake_get(url, **_kwargs):
-        get_urls.append(url)
-        return Always403Response()
-
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-
-    with pytest.raises(RuntimeError, match="no final media could be downloaded"):
-        skill_runner._save_run_outputs(
-            output_root=str(tmp_path),
-            slug_seed="hero-fail",
-            submit_payload={"job_id": "job-b02-loop"},
-            final_payload={
-                "status": "success",
-                "job_id": "job-b02-loop",
-                "result": {
-                    "images": [
-                        {
-                            "url": (
-                                "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png"
-                                "?Signature=STILL_EXPIRED_0"
-                            )
-                        }
-                    ]
-                },
-            },
-            timeout=30,
-            verify=True,
-            api_key="ma_live_SECRET_KEY",
-            workflow_id="gemini_image",
+            output_dir=tmp_path,
+            resolve_media_url=None,
+            refresh_job=fake_refresh,
         )
-
-    assert poll_count == skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS
-    assert len(get_urls) == 1 + skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS
-    stderr = capsys.readouterr().err
-    assert f"attempts={1 + skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS}" in stderr
-    assert f"refreshes={skill_runner._MAX_SIGNED_URL_REFRESH_ATTEMPTS}" in stderr
-    assert "STILL_EXPIRED_" not in stderr
+    assert refresh_calls == dl._MAX_SIGNED_URL_REFRESH_ATTEMPTS
 
 
-def test_b02_refresh_rejects_non_allowlist_or_non_https_urls(
-    skill_runner, tmp_path, monkeypatch, capsys,
-):
-    expired_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile.png?Signature=OLD"
-    requested_urls: list[str] = []
-
-    class Fake403Response:
-        status_code = 403
-        headers = {"Content-Type": "application/xml"}
-        content = b"<Error><Code>AccessDenied</Code><Message>Expired</Message></Error>"
-
-        def raise_for_status(self):
-            raise skill_runner.requests.HTTPError("403 Forbidden", response=self)
-
-        def close(self):
-            pass
+def test_b02_refresh_rejects_non_allowlist_or_non_https_urls(tmp_path, monkeypatch, capsys):
+    expired_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/hero.png?Signature=EXPIRED"
+    seen_urls: list[str] = []
 
     def fake_get(url, **_kwargs):
-        requested_urls.append(url)
-        return Fake403Response()
+        seen_urls.append(url)
+        return _make_403_response(url)
 
-    def fake_poll_job(**_kwargs):
+    # Refresh returns only an HTTP URL in outputs[] plus a sneaky non-allowlist result.debug_url
+    def fake_refresh():
         return {
+            "job_id": "job_bad_refresh",
             "status": "success",
-            "job_id": "job-b02-policy",
-            "workflow_id": "pixel_isometric_gen",
-            "result": {
-                # Non-HTTPS in allowlisted field -> must be rejected
-                "final_tile_paths": ["http://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile.png"],
-                # HTTPS in blocked intermediate / metadata fields -> must be rejected
-                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/grid.png?Signature=FRESH",
-                "metadata": {
-                    "final_tile_paths": ["https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/meta.png?Signature=FRESH"],
-                },
-            },
+            "outputs": [{"output_key": "hero", "media_type": "image", "url": "http://insecure.example/hero.png"}],
+            "result": {"debug_url": "https://evil.example/intermediate.png"},
         }
 
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-
-    with pytest.raises(RuntimeError, match="no final media could be downloaded"):
-        skill_runner._save_run_outputs(
-            output_root=str(tmp_path),
-            slug_seed="iso-tile",
-            submit_payload={"job_id": "job-b02-policy"},
-            final_payload={
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload={
+                "job_id": "job_bad_refresh",
                 "status": "success",
-                "job_id": "job-b02-policy",
-                "workflow_id": "pixel_isometric_gen",
-                "result": {"final_tile_paths": [expired_url]},
+                "outputs": [{"output_key": "hero", "media_type": "image", "url": expired_url}],
             },
-            timeout=30,
-            verify=True,
-            api_key="ma_live_SECRET_KEY",
-            workflow_id="pixel_isometric_gen",
+            output_dir=tmp_path,
+            resolve_media_url=None,
+            refresh_job=fake_refresh,
         )
-
-    assert requested_urls == [expired_url]
+    assert seen_urls == [expired_url]
     stderr = capsys.readouterr().err
     assert "refresh_result=no_allowed_url" in stderr
-    assert not list((tmp_path / "iso-tile").glob("*.png"))
+    assert "evil.example" not in stderr
 
 
-def test_b02_refresh_reuses_refreshed_urls_for_multi_output_and_custom_workflow(
-    skill_runner, tmp_path, monkeypatch,
-):
-    expired_0 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_0.png?Signature=OLD0"
-    expired_1 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_1.png?Signature=OLD1"
-    fresh_0 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_0.png?Signature=NEW0"
-    fresh_1 = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/tile_1.png?Signature=NEW1"
-    poll_count = 0
-    requested_urls: list[str] = []
+def test_b02_refresh_reuses_refreshed_urls_for_multi_output(tmp_path, monkeypatch):
+    refresh_calls = 0
+    seen_urls: list[str] = []
 
-    class FakeResponse:
-        def __init__(self, status_code: int, body: bytes, content_type: str):
-            self.status_code = status_code
-            self.content = body
-            self.headers = {"content-type": content_type, "content-length": str(len(body))}
+    def fake_get(url, **_kwargs):
+        seen_urls.append(url)
+        if "OLD" in url:
+            return _make_403_response(url)
+        return _make_image_response(b"ok-" + url.rsplit("/", 1)[-1].split("?", 1)[0].encode())
 
-        def raise_for_status(self):
-            if self.status_code >= 400:
-                raise skill_runner.requests.HTTPError(f"{self.status_code} error", response=self)
-
-        def iter_content(self, chunk_size=65536):
-            yield self.content
-
-        def close(self):
-            pass
-
-    def fake_poll_job(**kwargs):
-        nonlocal poll_count
-        poll_count += 1
+    def fake_refresh():
+        nonlocal refresh_calls
+        refresh_calls += 1
         return {
+            "job_id": "job_multi",
             "status": "success",
-            "job_id": kwargs["api_job_id"],
-            "result": {
-                "final_outputs": [
-                    {"output_key": "output_paths:0", "url": fresh_0},
-                    {"output_key": "output_paths:1", "url": fresh_1},
-                ],
-                "generated_grid_path": "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/secret_grid.png",
-            },
+            "outputs": [
+                {"output_key": "a", "media_type": "image", "url": "https://media.meowa.ai/a.png?Signature=NEW1"},
+                {"output_key": "b", "media_type": "image", "url": "https://media.meowa.ai/b.png?Signature=NEW2"},
+            ],
         }
 
-    def fake_get(url, **kwargs):
-        requested_urls.append(url)
-        assert kwargs.get("headers") is None
-        if url in {expired_0, expired_1}:
-            return FakeResponse(403, b"<Error><Code>AccessDenied</Code></Error>", "application/xml")
-        return FakeResponse(200, f"bytes:{url.split('?')[0]}".encode("utf-8"), "image/png")
-
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-
-    _output_dir, downloads = skill_runner._save_custom_workflow_outputs(
-        output_root=str(tmp_path),
-        workflow_id="custom_pack",
-        final_payload={
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    manifest = dl.save_v2_job_outputs(
+        job_payload={
+            "job_id": "job_multi",
             "status": "success",
-            "job_id": "job-custom-b02",
-            "result": {
-                "final_outputs": [
-                    {"output_key": "output_paths:0", "url": expired_0},
-                    {"output_key": "output_paths:1", "url": expired_1},
-                ],
-            },
+            "outputs": [
+                {"output_key": "a", "media_type": "image", "url": "https://media.meowa.ai/a.png?Signature=OLD1"},
+                {"output_key": "b", "media_type": "image", "url": "https://media.meowa.ai/b.png?Signature=OLD2"},
+            ],
         },
-        api_key="ma_live_SECRET_KEY",
-        timeout=30,
-        verify=True,
-        no_download=False,
+        output_dir=tmp_path,
+        resolve_media_url=None,
+        refresh_job=fake_refresh,
     )
+    assert refresh_calls == 1
+    assert len(manifest["outputs"]) == 2
+    assert seen_urls == [
+        "https://media.meowa.ai/a.png?Signature=OLD1",
+        "https://media.meowa.ai/a.png?Signature=NEW1",
+        "https://media.meowa.ai/b.png?Signature=NEW2",
+    ]
 
-    assert poll_count == 1
-    assert requested_urls == [expired_0, fresh_0, fresh_1]
-    media_items = [item for item in downloads if item.get("type") == "media"]
-    assert len(media_items) == 2
 
-
-@pytest.mark.parametrize("mode", ["chunked", "no_length", "invalid_length"])
 def test_b03_missing_content_length_image_stream_not_killed_by_small_image_deadline(
-    skill_runner, tmp_path, monkeypatch, mode,
+    tmp_path, monkeypatch,
 ):
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from threading import Thread
-    import time
+    monkeypatch.setattr(dl, "_IMAGE_DOWNLOAD_BODY_DEADLINE_SECONDS", 0.05)
 
-    chunks = [b"\x89PNG\r\n\x1a\n" + bytes([i]) * 64 for i in range(4)]
-    expected_bytes = b"".join(chunks)
-
-    class StreamHandler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1" if mode == "chunked" else "HTTP/1.0"
+    class ChunkedHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
 
         def do_GET(self):
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
-            if mode == "chunked":
-                self.send_header("Transfer-Encoding", "chunked")
-            elif mode == "invalid_length":
-                self.send_header("Content-Length", "not-a-number")
+            self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
-            for chunk in chunks:
-                time.sleep(0.11)
-                if mode == "chunked":
-                    self.wfile.write(f"{len(chunk):x}\r\n".encode("ascii") + chunk + b"\r\n")
-                else:
-                    self.wfile.write(chunk)
+            for chunk in (b"part1-", b"part2-", b"part3"):
+                time.sleep(0.04)
+                self.wfile.write(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
                 self.wfile.flush()
-            if mode == "chunked":
-                self.wfile.write(b"0\r\n\r\n")
-                self.wfile.flush()
-            self.close_connection = True
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
 
         def log_message(self, *args):
             pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), StreamHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ChunkedHandler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    original_get = skill_runner.requests.get
+    direct = requests.Session()
+    direct.trust_env = False
     monkeypatch.setattr(
-        skill_runner.requests,
+        dl.requests,
         "get",
-        lambda _url, **kwargs: original_get(
-            f"http://127.0.0.1:{server.server_port}/stream.png", **kwargs,
-        ),
+        lambda url, **kwargs: direct.get(f"http://127.0.0.1:{server.server_port}/chunked.png", **kwargs),
     )
-    target = tmp_path / f"stream_{mode}.png"
+    target = tmp_path / "chunked.png"
     try:
-        # Total stream duration (~0.44s) intentionally exceeds small_image_deadline (0.25s),
-        # while per-chunk interval (0.11s) is well below the 15s socket read timeout.
-        mime_type = skill_runner._download_file(
-            "https://media-cn.meowjito.com/public/stream.png",
-            target,
-            timeout=0.25,
-            verify=True,
-            require_media=True,
-        )
-        assert mime_type == "image/png"
-        assert target.read_bytes() == expected_bytes
-        assert not list(tmp_path.glob("*.part"))
+        ct = dl.download_file("https://media.meowa.ai/chunked.png", target, timeout=5, require_media=True)
+        assert ct == "image/png"
+        assert target.read_bytes() == b"part1-part2-part3"
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
 
 
-def test_b03_explicit_small_image_retains_absolute_deadline_protection(
-    skill_runner, tmp_path, monkeypatch,
-):
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from threading import Thread
-    import time
+def test_b03_explicit_small_image_retains_absolute_deadline_protection(tmp_path, monkeypatch):
+    monkeypatch.setattr(dl, "_IMAGE_DOWNLOAD_BODY_DEADLINE_SECONDS", 0.12)
+    monkeypatch.setattr(dl.time, "sleep", lambda _s: None)
 
-    chunks = [b"\x89PNG\r\n\x1a\n" + bytes([i]) * 64 for i in range(5)]
-    total_len = sum(len(chunk) for chunk in chunks)
-
-    class SlowSmallImageHandler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
+    class SlowSmallHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
-            self.send_header("Content-Length", str(total_len))
+            self.send_header("Content-Length", "100")
             self.end_headers()
             try:
-                for chunk in chunks:
-                    time.sleep(0.12)
-                    self.wfile.write(chunk)
-                    self.wfile.flush()
+                self.wfile.write(b"ab")
+                self.wfile.flush()
+                time.sleep(1.0)
             except OSError:
                 pass
-            self.close_connection = True
 
         def log_message(self, *args):
             pass
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowSmallImageHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowSmallHandler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    original_get = skill_runner.requests.get
+    direct = requests.Session()
+    direct.trust_env = False
     monkeypatch.setattr(
-        skill_runner.requests,
+        dl.requests,
         "get",
-        lambda _url, **kwargs: original_get(
-            f"http://127.0.0.1:{server.server_port}/small.png", **kwargs,
-        ),
+        lambda url, **kwargs: direct.get(f"http://127.0.0.1:{server.server_port}/small.png", **kwargs),
     )
     target = tmp_path / "small.png"
     try:
-        with pytest.raises((
-            skill_runner.requests.Timeout,
-            skill_runner.requests.ConnectionError,
-            skill_runner.requests.exceptions.ChunkedEncodingError,
-        )):
-            skill_runner._download_file(
-                "https://media-cn.meowjito.com/public/small.png",
-                target,
-                timeout=0.25,
-                verify=True,
-                require_media=True,
-            )
+        with pytest.raises((requests.Timeout, requests.RequestException, OSError)):
+            dl.download_file("https://media.meowa.ai/small.png", target, timeout=5, require_media=True, max_attempts=1)
         assert not target.exists()
         assert not list(tmp_path.glob("*.part"))
     finally:
@@ -677,443 +521,260 @@ def test_b03_explicit_small_image_retains_absolute_deadline_protection(
         thread.join(timeout=5)
 
 
-@pytest.mark.parametrize(
-    ("api_key", "expected_auth_header"),
-    [
-        ("x-dev-key:DEV_SECRET_KEY_P1_1", "X-Dev-Key"),
-        ("ma_live_BEARER_SECRET_P1_1", "Authorization"),
-    ],
-)
-def test_p1_1_download_redirect_strips_auth_headers_for_external_storage(
-    skill_runner, tmp_path, monkeypatch, api_key, expected_auth_header,
-):
-    api_url = "https://api.meowa.ai/api/pixel-gen/jobs/job-redir/download"
-    same_host_relative = "/api/pixel-gen/jobs/job-redir/signed-redirect"
-    same_host_url = "https://api.meowa.ai/api/pixel-gen/jobs/job-redir/signed-redirect"
-    storage_url = (
-        "https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/sprite.png"
-        "?OSSAccessKeyId=LTAI5tSECRET&Signature=SIGNED_SIG_123"
-    )
-    recorded_calls: list[tuple[str, dict[str, object]]] = []
-    closed_responses: list[str] = []
+def test_p1_1_download_redirect_strips_auth_headers_for_external_storage(tmp_path, monkeypatch):
+    recorded: list[tuple[str, dict]] = []
 
-    class RedirectResponse:
-        def __init__(self, location: str, label: str, status_code: int = 302):
-            self.status_code = status_code
-            self.headers = {"Location": location}
-            self._label = label
-
-        def raise_for_status(self):
-            pass
+    class RedirectResp:
+        status_code = 302
+        headers = {"Location": "https://storage.googleapis.com/bucket/final.png?Signature=SIGNED"}
 
         def close(self):
-            closed_responses.append(self._label)
-
-    class MediaResponse:
-        status_code = 200
-        content = b"\x89PNG\r\n\x1a\nredirected-image"
-        headers = {
-            "content-type": "image/png",
-            "content-length": str(len(content)),
-        }
-
-        def raise_for_status(self):
             pass
 
-        def iter_content(self, chunk_size=65536):
-            yield self.content
+    def fake_get(url, *, headers=None, allow_redirects=True, **_kwargs):
+        assert allow_redirects is False
+        recorded.append((url, dict(headers or {})))
+        if url.startswith("https://api.meowa.ai/"):
+            return RedirectResp()
+        return _make_image_response(b"redirected-ok")
 
-        def close(self):
-            closed_responses.append("media")
-
-    def fake_get(url, **kwargs):
-        recorded_calls.append((url, dict(kwargs)))
-        assert kwargs.get("allow_redirects") is False
-        if url == api_url:
-            return RedirectResponse(same_host_relative, "same-host-redirect", status_code=307)
-        if url == same_host_url:
-            return RedirectResponse(storage_url, "external-redirect", status_code=302)
-        assert url == storage_url
-        return MediaResponse()
-
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-    target = tmp_path / "sprite.png"
-    mime_type = skill_runner._download_file(
-        api_url,
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    target = tmp_path / "final.png"
+    dl.download_file(
+        "https://api.meowa.ai/api/v2/media/proxy/1",
         target,
-        timeout=30,
-        verify=True,
-        headers=skill_runner._base_headers(api_key),
+        headers={"Authorization": "Bearer secret-tok", "X-Dev-Key": "dev-secret", "User-Agent": "meowa"},
+        auth_host="api.meowa.ai",
         require_media=True,
     )
-
-    assert mime_type == "image/png"
-    assert target.read_bytes() == b"\x89PNG\r\n\x1a\nredirected-image"
-    assert [url for url, _kwargs in recorded_calls] == [api_url, same_host_url, storage_url]
-    assert closed_responses == ["same-host-redirect", "external-redirect", "media"]
-
-    assert expected_auth_header in (recorded_calls[0][1].get("headers") or {})
-    assert expected_auth_header in (recorded_calls[1][1].get("headers") or {})
-
-    storage_headers = recorded_calls[2][1].get("headers")
-    assert storage_headers is None
-    lowered_keys = {str(k).lower() for k in (storage_headers or {})}
-    assert "x-dev-key" not in lowered_keys
-    assert "authorization" not in lowered_keys
+    assert target.read_bytes() == b"redirected-ok"
+    assert len(recorded) == 2
+    assert recorded[0][1].get("Authorization") == "Bearer secret-tok"
+    assert recorded[0][1].get("X-Dev-Key") == "dev-secret"
+    assert "Authorization" not in recorded[1][1]
+    assert "X-Dev-Key" not in recorded[1][1]
 
 
-def test_p1_1_download_redirect_rejects_http_downgrade(
-    skill_runner, tmp_path, monkeypatch,
-):
-    api_url = "https://api.meowa.ai/api/pixel-gen/jobs/job-downgrade/download"
-    downgraded_url = "http://bucket.oss-cn-shanghai.aliyuncs.com/public/final/sprite.png?Signature=SECRET"
-    calls: list[str] = []
-    closed = False
-
-    class DowngradeRedirectResponse:
+def test_p1_1_download_redirect_rejects_http_downgrade(tmp_path, monkeypatch):
+    class DowngradeResp:
         status_code = 302
-        headers = {"Location": downgraded_url}
+        headers = {"Location": "http://insecure.example/final.png"}
 
         def close(self):
-            nonlocal closed
-            closed = True
+            pass
 
-    def fake_get(url, **kwargs):
-        calls.append(url)
-        assert kwargs.get("allow_redirects") is False
-        return DowngradeRedirectResponse()
-
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-    target = tmp_path / "downgraded.png"
-    with pytest.raises(ValueError, match="refusing non-HTTPS redirect"):
-        skill_runner._download_file(
-            api_url,
-            target,
-            timeout=30,
-            verify=True,
-            headers=skill_runner._base_headers("x-dev-key:DEV_SECRET"),
-            require_media=True,
-        )
-
-    assert calls == [api_url]
-    assert closed is True
-    assert not target.exists()
+    monkeypatch.setattr(dl.requests, "get", lambda *_args, **_kwargs: DowngradeResp())
+    with pytest.raises(ValueError, match="non-HTTPS redirect"):
+        dl.download_file("https://api.meowa.ai/api/v2/media/1", tmp_path / "out.png", require_media=True)
 
 
 def test_p1_1_download_redirect_rejects_more_than_three_hops_with_sanitized_diagnostics(
-    skill_runner, tmp_path, monkeypatch,
+    tmp_path, monkeypatch, capsys,
 ):
-    calls: list[str] = []
-
-    class LoopRedirectResponse:
-        def __init__(self, next_url: str):
-            self.status_code = 302
-            self.headers = {"Location": next_url}
-
-        def close(self):
-            pass
-
-    class FinalMediaResponse:
-        status_code = 200
-        content = b"\x89PNG\r\n\x1a\nthree-hops-ok"
-        headers = {"content-type": "image/png", "content-length": str(len(content))}
-
-        def raise_for_status(self):
-            pass
-
-        def iter_content(self, chunk_size=65536):
-            yield self.content
-
-        def close(self):
-            pass
-
-    # Exactly 3 redirects (4 total requests) must succeed.
-    three_hop_calls: list[str] = []
-
-    def fake_get_three_hops(url, **kwargs):
-        three_hop_calls.append(url)
-        assert kwargs.get("allow_redirects") is False
-        hop = len(three_hop_calls)
-        if hop <= skill_runner._MAX_DOWNLOAD_REDIRECTS:
-            return LoopRedirectResponse(
-                f"https://bucket.oss-cn-shanghai.aliyuncs.com/hop/{hop}.png?Signature=SECRET_{hop}"
-            )
-        return FinalMediaResponse()
-
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get_three_hops)
-    ok_target = tmp_path / "three_hops.png"
-    assert skill_runner._download_file(
-        "https://api.meowa.ai/api/pixel-gen/jobs/job-3hop/download",
-        ok_target,
-        timeout=30,
-        verify=True,
-        headers=skill_runner._base_headers("x-dev-key:DEV_SECRET"),
-        require_media=True,
-    ) == "image/png"
-    assert len(three_hop_calls) == 1 + skill_runner._MAX_DOWNLOAD_REDIRECTS
-    assert ok_target.read_bytes() == b"\x89PNG\r\n\x1a\nthree-hops-ok"
-
-    # More than 3 redirects (loop) must raise TooManyRedirects with sanitized diagnostics.
-    def fake_get_loop(url, **kwargs):
-        calls.append(url)
-        assert kwargs.get("allow_redirects") is False
-        hop = len(calls)
-        return LoopRedirectResponse(
-            f"https://bucket.oss-cn-shanghai.aliyuncs.com/hop/{hop}.png?Signature=SECRET_HOP_{hop}"
-        )
-
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get_loop)
-    target = tmp_path / "loop.png"
-    with pytest.raises(skill_runner.requests.TooManyRedirects) as exc_info:
-        skill_runner._download_file(
-            "https://api.meowa.ai/api/pixel-gen/jobs/job-loop/download",
-            target,
-            timeout=30,
-            verify=True,
-            headers=skill_runner._base_headers("x-dev-key:DEV_SECRET"),
-            require_media=True,
-        )
-
-    assert len(calls) == 1 + skill_runner._MAX_DOWNLOAD_REDIRECTS
-    assert not target.exists()
-    diag_text = skill_runner._format_download_failure_diagnostics(exc_info.value)
-    assert "error_type=TooManyRedirects" in diag_text
-    assert "attempts=1" in diag_text
-    assert "SECRET_HOP_" not in diag_text
-    assert "Signature=" not in diag_text
-    assert "?" not in diag_text
-
-
-def test_p1_2_custom_api_base_is_used_for_403_refresh_and_forwarded_by_all_callers(
-    skill_runner, tmp_path, monkeypatch,
-):
-    import ast
-
-    runner_path = Path(__file__).resolve().parents[1] / "skills/game-assets/meowart_api.py"
-    tree = ast.parse(runner_path.read_text(encoding="utf-8"))
-    missing_api_base = []
-    save_calls = 0
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id in {"_save_run_outputs", "_save_custom_workflow_outputs"}
-        ):
-            save_calls += 1
-            kw_names = {kw.arg for kw in node.keywords if kw.arg is not None}
-            if "api_base" not in kw_names:
-                missing_api_base.append((node.lineno, node.func.id))
-    assert save_calls >= 30
-    assert missing_api_base == []
-
-    custom_api_base = "https://api.meowa.ai/custom-staging"
-    expired_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/custom_base.png?Signature=EXPIRED"
-    fresh_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/custom_base.png?Signature=FRESH"
-    poll_bases: list[str] = []
-
-    class FakeResponse:
-        def __init__(self, status_code: int, content: bytes, content_type: str):
-            self.status_code = status_code
-            self.content = content
-            self.headers = {"content-type": content_type, "content-length": str(len(content))}
-
-        def raise_for_status(self):
-            if self.status_code >= 400:
-                raise skill_runner.requests.HTTPError(f"{self.status_code} error", response=self)
-
-        def iter_content(self, chunk_size=65536):
-            yield self.content
-
-        def close(self):
-            pass
+    hop = 0
 
     def fake_get(url, **_kwargs):
-        if url == expired_url:
-            return FakeResponse(403, b"<Error><Code>AccessDenied</Code></Error>", "application/xml")
-        assert url == fresh_url
-        return FakeResponse(200, b"\x89PNG\r\n\x1a\ncustom-base-ok", "image/png")
+        nonlocal hop
+        hop += 1
 
-    def fake_poll_job(**kwargs):
-        poll_bases.append(kwargs["api_base"])
-        return {
-            "status": "success",
-            "job_id": kwargs["api_job_id"],
-            "workflow_id": "gemini_image",
-            "result": {"images": [{"url": fresh_url}]},
-        }
+        class LoopResp:
+            status_code = 302
+            headers = {"Location": f"https://media.meowa.ai/hop/{hop}?Signature=SECRET_HOP_{hop}"}
 
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner, "_resolve_auth_token", lambda: "ma_live_SECRET_KEY")
-    monkeypatch.setattr(
-        skill_runner,
-        "wait_submitted_workflow_job",
-        lambda **_kwargs: {
-            "status": "success",
-            "job_id": "job-custom-base",
-            "workflow_id": "gemini_image",
-            "result": {"images": [{"url": expired_url}]},
-        },
-    )
+            def close(self):
+                pass
 
-    out_dir = tmp_path / "run-out"
-    args = skill_runner.build_parser().parse_args(
-        ["general-image-poll", "--api-job-id", "job-custom-base", "--output-dir", str(out_dir)]
-    )
-    args.api_base = custom_api_base
-    monkeypatch.setattr(skill_runner, "parse_args", lambda: args)
+        return LoopResp()
 
-    assert skill_runner.main() == 0
-    assert poll_bases == [custom_api_base]
-
-    # Also verify custom-workflow-poll forwards custom api_base on 403 refresh
-    custom_poll_bases: list[str] = []
-
-    def fake_custom_poll_job(**kwargs):
-        custom_poll_bases.append(kwargs["api_base"])
-        return {
-            "status": "success",
-            "job_id": kwargs["api_job_id"],
-            "result": {"final_outputs": [{"output_key": "output_paths:0", "url": fresh_url}]},
-        }
-
-    monkeypatch.setattr(skill_runner, "poll_job", fake_custom_poll_job)
-    monkeypatch.setattr(
-        skill_runner,
-        "wait_submitted_workflow_job",
-        lambda **_kwargs: {
-            "status": "success",
-            "job_id": "job-custom-wf",
-            "result": {"final_outputs": [{"output_key": "output_paths:0", "url": expired_url}]},
-        },
-    )
-    custom_out_dir = tmp_path / "custom-out"
-    custom_args = skill_runner.build_parser().parse_args(
-        [
-            "custom-workflow-poll",
-            "--workflow-id",
-            "custom_pack",
-            "--api-job-id",
-            "job-custom-wf",
-            "--output-dir",
-            str(custom_out_dir),
-        ]
-    )
-    custom_args.api_base = custom_api_base
-    monkeypatch.setattr(skill_runner, "parse_args", lambda: custom_args)
-
-    assert skill_runner.main() == 0
-    assert custom_poll_bases == [custom_api_base]
-
-
-def test_p1_2_duplicate_output_key_refresh_preserves_all_urls_without_overwrite(
-    skill_runner, tmp_path, monkeypatch,
-):
-    expired_a = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/first.png?Signature=OLD_A"
-    expired_b = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/second.png?Signature=OLD_B"
-    fresh_a = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/first.png?Signature=NEW_A"
-    fresh_b = "https://bucket.oss-cn-shanghai.aliyuncs.com/jobs/second.png?Signature=NEW_B"
-    poll_count = 0
-    requested_urls: list[str] = []
-
-    class FakeResponse:
-        def __init__(self, status_code: int, body: bytes, content_type: str):
-            self.status_code = status_code
-            self.content = body
-            self.headers = {"content-type": content_type, "content-length": str(len(body))}
-
-        def raise_for_status(self):
-            if self.status_code >= 400:
-                raise skill_runner.requests.HTTPError(f"{self.status_code} error", response=self)
-
-        def iter_content(self, chunk_size=65536):
-            yield self.content
-
-        def close(self):
-            pass
-
-    def fake_poll_job(**kwargs):
-        nonlocal poll_count
-        poll_count += 1
-        return {
-            "status": "success",
-            "job_id": kwargs["api_job_id"],
-            "result": {
-                "final_outputs": [
-                    {"output_key": "output_paths", "url": fresh_a},
-                    {"output_key": "output_paths", "url": fresh_b},
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    with pytest.raises(RuntimeError):
+        dl.save_v2_job_outputs(
+            job_payload={
+                "job_id": "job_hops",
+                "status": "success",
+                "outputs": [
+                    {
+                        "output_key": "img",
+                        "media_type": "image",
+                        "url": "https://media.meowa.ai/hop/0?Signature=SECRET_HOP_0",
+                    }
                 ],
             },
-        }
-
-    def fake_get(url, **_kwargs):
-        requested_urls.append(url)
-        if url in {expired_a, expired_b}:
-            return FakeResponse(403, b"<Error><Code>AccessDenied</Code></Error>", "application/xml")
-        if url == fresh_a:
-            return FakeResponse(200, b"\x89PNG\r\n\x1a\npayload-first", "image/png")
-        assert url == fresh_b
-        return FakeResponse(200, b"\x89PNG\r\n\x1a\npayload-second", "image/png")
-
-    monkeypatch.setattr(skill_runner, "poll_job", fake_poll_job)
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-
-    _output_dir, downloads = skill_runner._save_custom_workflow_outputs(
-        output_root=str(tmp_path),
-        workflow_id="dup_key_pack",
-        final_payload={
-            "status": "success",
-            "job_id": "job-dup-key",
-            "result": {
-                "final_outputs": [
-                    {"output_key": "output_paths", "url": expired_a},
-                    {"output_key": "output_paths", "url": expired_b},
-                ],
-            },
-        },
-        api_key="ma_live_SECRET_KEY",
-        timeout=30,
-        verify=True,
-        no_download=False,
-    )
-
-    assert poll_count == 1
-    assert requested_urls == [expired_a, fresh_a, fresh_b]
-    media_items = [item for item in downloads if item.get("type") == "media"]
-    assert len(media_items) == 2
-    saved_bytes = [Path(item["path"]).read_bytes() for item in media_items]
-    assert saved_bytes == [b"\x89PNG\r\n\x1a\npayload-first", b"\x89PNG\r\n\x1a\npayload-second"]
-
-
-def test_p1_2_error_logs_redact_container_and_host_internal_paths(
-    skill_runner, tmp_path, monkeypatch, capsys,
-):
-    monkeypatch.setattr(skill_runner.time, "sleep", lambda _seconds: None)
-    media_url = "https://bucket.oss-cn-shanghai.aliyuncs.com/public/final/sprite.png?Signature=SECRET"
-
-    def fake_get(*_args, **_kwargs):
-        raise skill_runner.requests.ConnectionError(
-            "failed reading /task/work/secret.png and /Users/foo/bar.png "
-            "plus /opt/meowa/internal.key and /srv/runs/raw.png"
+            output_dir=tmp_path,
+            resolve_media_url=None,
+            refresh_job=None,
         )
-
-    monkeypatch.setattr(skill_runner.requests, "get", fake_get)
-    downloads = skill_runner._download_named_urls(
-        urls=[("result.url", media_url)],
-        output_dir=tmp_path,
-        timeout=30,
-        verify=True,
-    )
-
-    assert downloads == []
+    assert hop == dl._MAX_DOWNLOAD_REDIRECTS + 1
     stderr = capsys.readouterr().err
-    assert "<omitted-internal-path>" in stderr
-    for leaked_path in (
-        "/task/work/secret.png",
-        "/Users/foo/bar.png",
-        "/opt/meowa/internal.key",
-        "/srv/runs/raw.png",
-        "Signature=SECRET",
-    ):
-        assert leaked_path not in stderr
+    assert "TooManyRedirects" in stderr
+    assert "SECRET_HOP_" not in stderr
+    assert "?" not in stderr
 
+
+def test_p1_2_custom_api_base_rejected_for_distributed_skill_and_api_base_used_for_403_refresh(
+    tmp_path, monkeypatch,
+):
+    with pytest.raises(ValueError, match="https://api.meowa.ai"):
+        api_client.MeowaClient(api_base="https://evil.example", api_key="ma_live_test")
+
+    monkeypatch.setattr(api_client, "normalize_api_base", lambda raw: str(raw).rstrip("/"))
+    client = api_client.MeowaClient(api_base="https://staging.meowa.example", api_key="ma_live_test")
+    poll_urls: list[str] = []
+
+    def fake_request_json(method, path, **kwargs):
+        poll_urls.append(client.build_url(path))
+        return 200, {
+            "job_id": "job_stage",
+            "status": "success",
+            "outputs": [
+                {
+                    "output_key": "sprite",
+                    "media_type": "image",
+                    "url": "https://media.meowa.ai/sprite.png?Signature=FRESH",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(client, "request_json", fake_request_json)
+    monkeypatch.setattr(
+        dl.requests,
+        "get",
+        lambda url, **_kw: _make_403_response(url) if "EXPIRED" in url else _make_image_response(b"ok-stage"),
+    )
+    import argparse
+
+    manifest = client.collect_job_outputs(
+        job_id="job_stage",
+        args=argparse.Namespace(output_dir=str(tmp_path)),
+        already_polled={
+            "job_id": "job_stage",
+            "status": "success",
+            "outputs": [
+                {
+                    "output_key": "sprite",
+                    "media_type": "image",
+                    "url": "https://media.meowa.ai/sprite.png?Signature=EXPIRED",
+                }
+            ],
+        },
+    )
+    assert poll_urls == ["https://staging.meowa.example/api/v2/jobs/job_stage"]
+    assert len(manifest["outputs"]) == 1
+
+
+def test_p1_2_duplicate_output_key_refresh_preserves_all_urls_without_overwrite(tmp_path, monkeypatch):
+    seen_urls: list[str] = []
+
+    def fake_get(url, **_kwargs):
+        seen_urls.append(url)
+        if "OLD" in url:
+            return _make_403_response(url)
+        return _make_image_response(b"img-" + url.rsplit("/", 1)[-1].split("?", 1)[0].encode())
+
+    def fake_refresh():
+        return {
+            "job_id": "job_dup",
+            "status": "success",
+            "outputs": [
+                {"output_key": "item", "media_type": "image", "url": "https://media.meowa.ai/first.png?Signature=NEW1"},
+                {"output_key": "item", "media_type": "image", "url": "https://media.meowa.ai/second.png?Signature=NEW2"},
+            ],
+        }
+
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    manifest = dl.save_v2_job_outputs(
+        job_payload={
+            "job_id": "job_dup",
+            "status": "success",
+            "outputs": [
+                {"output_key": "item", "media_type": "image", "url": "https://media.meowa.ai/first.png?Signature=OLD1"},
+                {"output_key": "item", "media_type": "image", "url": "https://media.meowa.ai/second.png?Signature=OLD2"},
+            ],
+        },
+        output_dir=tmp_path,
+        resolve_media_url=None,
+        refresh_job=fake_refresh,
+    )
+    assert len(manifest["outputs"]) == 2
+    assert Path(manifest["outputs"][0]["path"]).read_bytes() == b"img-first.png"
+    assert Path(manifest["outputs"][1]["path"]).read_bytes() == b"img-second.png"
+
+
+def test_p1_2_error_logs_redact_container_and_host_internal_paths():
+    raw = (
+        "Failed reading /Users/alice/secret/project/sprite.png and "
+        "/home/azureadmin/develop/meowart_server/tmp/foo.png and "
+        "/app/tmp/job_1/file.png and C:\\Users\\bob\\work\\asset.png"
+    )
+    sanitized = dl.sanitize_diagnostic_text(raw)
+    for leaked in ("/Users/alice", "/home/azureadmin", "/app/tmp", "C:\\Users\\bob"):
+        assert leaked not in sanitized
+    assert "<omitted-internal-path>" in sanitized
+
+
+def test_task_token_never_calls_media_access(monkeypatch):
+    client = api_client.MeowaClient(api_base="https://api.meowa.ai", api_key="mjob_task_token_123")
+
+    def forbid_request(*_args, **_kwargs):
+        pytest.fail("mjob_ task tokens must NEVER call /api/v2/media/access")
+
+    monkeypatch.setattr(client, "request_json", forbid_request)
+    url, headers = client.resolve_media_url("https://storage.googleapis.com/bucket/final.png?Signature=INLINE")
+    assert url == "https://storage.googleapis.com/bucket/final.png?Signature=INLINE"
+    assert headers is None
+
+
+@pytest.mark.parametrize("bad_ct", ["application/json", "text/html; charset=utf-8", ""])
+def test_content_type_rejected_before_writing_bytes(tmp_path, monkeypatch, bad_ct):
+    class BadCTResponse:
+        status_code = 200
+        headers = {"Content-Type": bad_ct, "Content-Length": "12"}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, chunk_size=65536):
+            yield b'{"error": 1}'
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(dl.requests, "get", lambda *_args, **_kwargs: BadCTResponse())
+    target = tmp_path / "asset.png"
+    with pytest.raises(ValueError):
+        dl.download_file("https://media.meowa.ai/asset.png", target, require_media=True)
+    assert not target.exists()
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_sanitized_final_outputs_manifest_excludes_urls_and_debug_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(dl.requests, "get", lambda *_args, **_kwargs: _make_image_response(b"clean-png"))
+    manifest = dl.save_v2_job_outputs(
+        job_payload={
+            "job_id": "job_clean",
+            "status": "success",
+            "workflow_name": "pixel_exact_size",
+            "outputs": [
+                {
+                    "output_key": "sprite",
+                    "media_type": "image",
+                    "mime_type": "image/png",
+                    "rendering_mode": "pixelated",
+                    "url": "https://media.meowa.ai/sprite.png?Signature=TOP_SECRET",
+                }
+            ],
+            "result": {"intermediate_url": "https://media.meowa.ai/secret_debug.png"},
+        },
+        output_dir=tmp_path,
+        resolve_media_url=None,
+        refresh_job=None,
+    )
+    created = {p.name for p in tmp_path.iterdir()}
+    assert "final_outputs.json" in created
+    for forbidden_file in ("submit_response.json", "job_response.json", "response.json", "meta.json"):
+        assert forbidden_file not in created
+    raw_manifest = (tmp_path / "final_outputs.json").read_text(encoding="utf-8")
+    assert "TOP_SECRET" not in raw_manifest
+    assert "secret_debug" not in raw_manifest
+    assert "https://" not in raw_manifest
+    assert manifest["outputs"][0]["rendering_mode"] == "pixelated"

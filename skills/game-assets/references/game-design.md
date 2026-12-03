@@ -6,38 +6,41 @@ Use the persistent Game Designer Agent for game concepts, mechanics, systems, ba
 
 Use the Game Designer primarily for early- to mid-stage prototype design: shaping the game concept, defining core gameplay, and developing key systems. Aim to keep each session within 50 user–Agent exchanges; avoid extending a single conversation into hundreds of rounds. This is a usage recommendation, not a service-enforced limit.
 
-Once the overall design has taken shape, download the design documents and continue iterating on them locally. Long-running sessions accumulate conversation history and can cause documents to balloon. Built-in context compression helps, but does not eliminate the resulting increases in latency and cost or the decline in design quality. Guide users toward a local document handoff as the design stabilizes.
+Once the overall design has taken shape, export the design documents and continue iterating on them locally. Long-running sessions accumulate conversation history and can cause documents to balloon. Built-in context compression helps, but does not eliminate the resulting increases in latency and cost or the decline in design quality. Guide users toward a local document handoff as the design stabilizes.
 
-## Start a design run
+## Commands
 
 ```bash
-python3 meowart_api.py game-design-run \
+# Check monthly free allowance
+python3 skills/game-assets/meowa.py game-designer allowance
+
+# Start a design run (pass --no-wait for the event-driven flow; both modes return project_id, thread_id, run_id, and accepted_message_id)
+python3 skills/game-assets/meowa.py game-designer run \
   --prompt "设计一款适合双人合作的像素地牢游戏，先明确核心循环和差异化" \
-  --project-title "双人像素地牢" \
-  --locale zh-CN \
-  --output-dir ./meowa-output
-```
+  --language zh \
+  --quality standard \
+  --no-wait
 
-The command creates a project and a Game Designer thread when IDs are omitted. It prints `project_id`, `thread_id`, and `api_job_id`; retain them. The saved task directory contains `game_design_outputs.json` and a `design_docs/` tree of Markdown documents.
-
-To continue the same design context, run the command again with both IDs:
-
-```bash
-python3 meowart_api.py game-design-run \
+# Continue the same project/thread (or reply to ask_user)
+python3 skills/game-assets/meowa.py game-designer run \
+  --project-id <project_id> \
+  --thread-id <thread_id> \
   --prompt "把战斗资源循环细化，并回答上轮提出的问题" \
-  --project-id <project_id> \
-  --thread-id <thread_id> \
-  --output-dir ./meowa-output
+  --no-wait
+
+# Read events, inspect persisted design Markdown docs, or gracefully cancel
+python3 skills/game-assets/meowa.py game-designer events <job_id> --after-seq 0
+python3 skills/game-assets/meowa.py game-designer docs-tree --project-id <project_id>
+python3 skills/game-assets/meowa.py game-designer docs-get --project-id <project_id> --path <doc_path>
+python3 skills/game-assets/meowa.py game-designer docs-versions --project-id <project_id> --path <doc_path>
+python3 skills/game-assets/meowa.py game-designer report-refs --project-id <project_id>
+python3 skills/game-assets/meowa.py game-designer cancel <job_id>
 ```
 
-If polling is interrupted, recover the paid task without resubmitting it:
+If local waiting is interrupted, recover the paid task without resubmitting it:
 
 ```bash
-python3 meowart_api.py game-design-poll \
-  --project-id <project_id> \
-  --thread-id <thread_id> \
-  --api-job-id <api_job_id> \
-  --output-dir ./meowa-output
+python3 skills/game-assets/meowa.py wait <job_id> --output-dir ./meowa-output
 ```
 
 ## Billing
@@ -46,7 +49,6 @@ python3 meowart_api.py game-design-poll \
 - There is no initial credit reservation and no per-run maximum charge.
 - After the monthly allowance, usage is charged incrementally after each planning-model call: uncached input is 20 credits per million tokens, cached input is 2 per million, and output including reasoning is 120 per million. The cumulative per-job amount is rounded up to whole credits.
 - Before accepting a message and before each later planning round, the service applies the remaining monthly allowance, then checks the current balance against the uncovered estimate. A call proceeds only when that amount is covered.
-- The runner prints cumulative calculated credits, free credits applied, charged credits, monthly free credits remaining, and wallet credits remaining while polling. If the allowance and balance cannot cover the next estimated round, it reports the exact balance state and includes the recharge URL instead of starting another model call.
 - A server-side task failure fully refunds this run's planning-model token charges and restores its monthly allowance use. The final billing summary reports paid and free settlement separately.
 - Completed model calls remain charged when the user cancels a task or when the run stops because the balance cannot cover another planning round; calls that never start are not charged.
 - Asset, image, audio, video, web-research, or other paid tools are priced separately under their existing capability rules. The Agent token charge does not include them.
@@ -56,7 +58,7 @@ The output manifest reports only provider-neutral token counts and credit settle
 ## Working rules
 
 - Give the Agent the product goal, audience, platform, constraints, references, and decision to make. Avoid prescribing a document outline unless the structure itself is required.
-- Treat an `ask_user` result as a real design question. Present it to the user, then continue the same project and thread with their answer.
-- Read the saved Markdown files before summarizing the result. Distinguish confirmed decisions from proposals and open questions.
+- Treat an `ask_user` result as a real design question. Present it to the user, then continue the same project and thread with `--kind ask_user_submission` (and `--selected-option` / `--free-text`).
+- Read the persisted Markdown files (`docs-tree` / `docs-get`) before summarizing the result. Distinguish confirmed decisions from proposals and open questions.
 - Use a new thread when the design direction is unrelated; reuse the existing thread for iterative refinement.
-- Do not resubmit a job merely because local polling timed out. Recover it with `game-design-poll`.
+- Do not resubmit a job merely because local polling timed out. Recover it with `meowa.py wait <job_id>` or `game-designer events <job_id>`.

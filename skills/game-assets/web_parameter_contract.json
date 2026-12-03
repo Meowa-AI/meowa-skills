@@ -1,7 +1,19 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "runner": "meowa.py",
+  "api_version": "v2",
   "default_routes": {
     "animation": "frame_animation_new"
+  },
+  "recovery_commands": {
+    "poll": "poll",
+    "wait": "wait",
+    "cancel": "cancel",
+    "list": "jobs",
+    "quote": "quote",
+    "pricing": "pricing",
+    "upload": "upload",
+    "asset_from_output": "asset-from-output"
   },
   "policy": "Public Skill product parameters mirror the selectable web product parameters. Secrets, endpoints, project identity, recovery controls, and debug/provider internals are excluded.",
   "local_tools": {
@@ -131,11 +143,65 @@
           "dither_strength": 0.28
         }
       }
+    },
+    "normal_map": {
+      "script": "scripts/normal-map.py",
+      "web_sources": [
+        "components/NormalMapGenerator.tsx"
+      ],
+      "parameters": {
+        "preset": {
+          "flag": "--preset",
+          "default": "default"
+        },
+        "strength": {
+          "flag": "--strength",
+          "default": 2.0
+        }
+      }
+    },
+    "map_preview": {
+      "script": "scripts/map-preview.py",
+      "web_sources": [
+        "components/IsometricMapPreview.tsx",
+        "components/SideScrollingMapPreview.tsx"
+      ],
+      "parameters": {
+        "mode": {
+          "flag": "--mode",
+          "choices": [
+            "isometric",
+            "hex",
+            "hd-isometric",
+            "hd-hex-isometric",
+            "dual-grid",
+            "dual-grid-pro",
+            "iso-dual-grid",
+            "side-scrolling"
+          ]
+        },
+        "export_html": {
+          "flag": "--export-html"
+        }
+      }
+    },
+    "sfx_synth": {
+      "script": "sfx/sfx_synth.py",
+      "catalog": "sfx/catalog.json",
+      "web_sources": [
+        "services/sfxSynth.ts"
+      ]
+    },
+    "vfx_studio": {
+      "script": "vfx/vfx_studio.py",
+      "web_sources": [
+        "components/vfx/"
+      ]
     }
   },
   "features": {
     "tileset_template": {
-      "command": "tileset-gen-run",
+      "command": "maps flat-tileset",
       "web_sources": [
         "types.ts:TilesetTemplate",
         "components/SettingsPanel.tsx",
@@ -143,19 +209,20 @@
       ],
       "parameters": {
         "tileset_template": {
-          "flag": "--tileset-template",
+          "flag": "--template",
           "default": "dual_grid_15",
           "choices": [
             "dual_grid_15",
             "tile-15",
             "dual_grid_pro"
           ],
-          "request_field": "tileset_template"
+          "request_field": "template_id"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/flat-tileset"
     },
     "game_development_create": {
-      "command": "game-development-create",
+      "command": "game-dev create",
       "web_sources": [
         "components/GameLibraryPage.tsx",
         "services/gameDevelopmentService.ts:ensureGameProject"
@@ -170,10 +237,11 @@
       },
       "derived_fields": {
         "title": "first trimmed prompt line, first 40 Unicode characters"
-      }
+      },
+      "endpoint": "/api/v2/game-dev/projects"
     },
     "game_development": {
-      "command": "game-development-run",
+      "command": "game-dev run",
       "web_sources": [
         "components/GameDevelopmentPage.tsx",
         "services/gameDevelopmentService.ts",
@@ -188,18 +256,18 @@
         }
       },
       "equivalent_commands": {
-        "capabilities": "game-development-capabilities",
-        "open": "game-development-open",
-        "read": "game-development-read",
-        "cancel": "game-development-cancel",
-        "preview": "game-development-preview",
-        "export": "game-development-export",
-        "publication": "game-development-publication",
-        "publish": "game-development-publish",
-        "unpublish": "game-development-unpublish",
-        "assets": "game-development-assets",
-        "import": "game-development-import",
-        "list": "game-development-list"
+        "capabilities": "game-dev capabilities",
+        "open": "game-dev open",
+        "read": "game-dev read",
+        "cancel": "game-dev cancel",
+        "preview": "game-dev preview",
+        "export": "game-dev export",
+        "publication": "game-dev publication",
+        "publish": "game-dev publish",
+        "unpublish": "game-dev unpublish",
+        "assets": "game-dev assets",
+        "import": "game-dev import-asset",
+        "list": "game-dev list"
       },
       "publication_identity": {
         "publish": [
@@ -239,11 +307,12 @@
             "minimum": 0
           }
         }
-      }
+      },
+      "endpoint": "/api/v2/game-dev/projects/{project_id}/turns"
     },
     "game_development_import": {
-      "command": "game-development-import",
-      "read_command": "game-development-assets",
+      "command": "game-dev import-asset",
+      "read_command": "game-dev assets",
       "web_sources": [
         "components/GameAssetsPanel.tsx",
         "services/gameDevelopmentService.ts:gameAssetsRequest"
@@ -264,11 +333,12 @@
       ],
       "file_limit_bytes": 8388608,
       "project_limit_bytes": 16777216,
-      "project_limit_files": 64
+      "project_limit_files": 64,
+      "endpoint": "/api/v2/game-dev/projects/{project_id}/assets"
     },
     "media_storage": {
-      "command": "media-storage-set",
-      "read_command": "media-storage-get",
+      "command": "account media-storage-set",
+      "read_command": "account media-storage-get",
       "web_sources": [
         "components/MediaStorageSelector.tsx",
         "services/authService.ts:updateMediaStorageSite"
@@ -284,29 +354,29 @@
           ],
           "request_field": "media_storage_site"
         }
-      }
+      },
+      "endpoint": "/api/v2/account/media-storage"
     },
     "general_nano_banana": {
-      "command": "general-image-run",
+      "command": "image generate",
       "command_args": [
-        "--generation-model",
+        "--model",
         "nano-banana"
       ],
-      "legacy_command": "nano-banana-run",
       "web_sources": [
         "types.ts:GenerationSettings",
         "components/SettingsPanel.tsx"
       ],
       "parameters": {
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generationProvider"
+          "request_field": "model"
         },
         "resolution": {
           "flag": "--resolution",
@@ -336,40 +406,40 @@
             "1:8",
             "8:1"
           ],
-          "request_field": "aspectRatio"
+          "request_field": "aspect_ratio"
         }
-      }
+      },
+      "endpoint": "/api/v2/general-image/generate"
     },
     "general_image2_5": {
-      "command": "general-image-run",
+      "command": "image generate",
       "command_args": [
-        "--generation-model",
+        "--model",
         "image-2.5"
       ],
-      "legacy_command": "image-2.5-run",
       "web_sources": [
         "types.ts:GenerationSettings",
         "components/SettingsPanel.tsx"
       ],
       "parameters": {
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generationProvider"
+          "request_field": "model"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
             "standard"
           ],
-          "request_field": "removeBgMethod"
+          "request_field": "remove_bg_method"
         },
         "quality": {
           "flag": "--quality",
@@ -379,7 +449,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2Quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -401,13 +471,14 @@
             "9:16",
             "16:9"
           ],
-          "request_field": "aspectRatio"
+          "request_field": "aspect_ratio"
         }
-      }
+      },
+      "endpoint": "/api/v2/general-image/generate"
     },
     "image_edit": {
-      "command": "image-edit-run",
-      "recovery_command": "workflow-poll",
+      "command": "tools edit",
+      "recovery_command": "poll",
       "recovery_workflow_id": "image_edit",
       "web_sources": [
         "types.ts:ImageEditOptions",
@@ -416,23 +487,23 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "pixel",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "mode"
+          "request_field": "style_mode"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "nano-banana",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generation_provider",
+          "request_field": "model",
           "defaults_by_mode": {
             "pixel": "nano-banana",
             "hd": "image-2.5"
@@ -446,7 +517,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -477,7 +548,7 @@
           "request_field": "multi_pixelation"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "standard",
           "choices": [
             "none",
@@ -506,12 +577,21 @@
             "16:9"
           ],
           "request_field": "aspect_ratio"
+        },
+        "region_markup": {
+          "flag": "--region-markup",
+          "request_field": "region_markup"
+        },
+        "reference_markups": {
+          "flag": "--reference-markups",
+          "request_field": "reference_markups"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/image-edit"
     },
     "remove_background": {
-      "command": "remove-background-run",
-      "recovery_command": "workflow-poll",
+      "command": "tools remove-bg",
+      "recovery_command": "poll",
       "recovery_workflow_id": "remove_background",
       "web_sources": [
         "types.ts:RemoveBackgroundOptions",
@@ -526,16 +606,16 @@
           "available_when": "Pixel removal"
         },
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "method"
+          "request_field": "style_mode"
         },
         "quality": {
-          "flag": "--quality",
+          "flag": "--remove-bg",
           "default": "advanced",
           "conditional_default": {
             "pixel": "standard",
@@ -548,27 +628,28 @@
           "request_field": "remove_bg_method"
         },
         "source_background_color": {
-          "flag": "--source-background-color",
+          "flag": "--bg-color",
           "default": "#ffffff",
-          "request_field": "source_background_color"
+          "request_field": "background_color"
         },
         "remove_bg_batch_size": {
           "flag": "--remove-bg-batch-size",
-          "default": "16",
+          "default": 16,
           "choices": [
-            "2",
-            "4",
-            "8",
-            "16"
+            2,
+            4,
+            8,
+            16
           ],
           "request_field": "remove_bg_batch_size",
           "available_when": "animated input except Pixel advanced"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/remove-background"
     },
     "animation_edit": {
-      "command": "animation-edit-run",
-      "recovery_command": "workflow-poll",
+      "command": "anim frame-edit",
+      "recovery_command": "poll",
       "recovery_workflow_id": "frames_edit",
       "web_sources": [
         "types.ts:FramesEditOptions",
@@ -577,16 +658,16 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "pixel",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "mode"
+          "request_field": "style_mode"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "advanced",
           "choices": [
             "none",
@@ -595,13 +676,14 @@
           ],
           "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/frame-edit"
     },
     "asset_clone": {
-      "command": "asset-clone-run",
-      "recovery_command": "workflow-poll",
+      "command": "tools clone",
+      "recovery_command": "poll",
       "recovery_workflow_id": "asset_clone",
-      "prompt_command": "asset-clone-prompt",
+      "prompt_command": "tools clone-prompt",
       "prompt_parameters": [
         "prompt",
         "clone_count"
@@ -623,7 +705,7 @@
           "request_field": "skip_prompt_optimization"
         },
         "clone_count": {
-          "flag": "--clone-count",
+          "flag": "--count",
           "default": 1,
           "choices": [
             1,
@@ -633,26 +715,26 @@
             25,
             36
           ],
-          "request_field": "clone_count"
+          "request_field": "count"
         },
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "pixel",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "mode"
+          "request_field": "style_mode"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generation_provider",
+          "request_field": "model",
           "defaults_by_mode": {
             "pixel": "image-2.5",
             "hd": "image-2.5"
@@ -666,7 +748,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -682,7 +764,7 @@
           }
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "standard",
           "choices": [
             "none",
@@ -712,11 +794,12 @@
           ],
           "request_field": "fit_mode"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/asset-clone"
     },
     "one_click_upgrade": {
-      "command": "one-click-upgrade-run",
-      "recovery_command": "workflow-poll",
+      "command": "tools upgrade",
+      "recovery_command": "poll",
       "recovery_workflow_id": "one_click_upgrade",
       "web_sources": [
         "components/InfiniteCanvas.tsx",
@@ -724,16 +807,16 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "pixel",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "mode"
+          "request_field": "style_mode"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "nano-banana",
           "conditional_default": {
             "pixel": "nano-banana",
@@ -743,7 +826,7 @@
             "nano-banana",
             "image-2.5"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "quality": {
           "flag": "--quality",
@@ -753,7 +836,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -769,7 +852,7 @@
           "request_field": "resolution"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -778,11 +861,12 @@
           ],
           "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/asset-upgrade"
     },
     "custom_size_pixel": {
-      "command": "custom-size-pixel-gen-run",
-      "recovery_command": "workflow-poll",
+      "command": "pixel exact-size",
+      "recovery_command": "poll",
       "recovery_workflow_id": "one_click_pixelate",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
@@ -809,16 +893,16 @@
           "request_field": "content_mode"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "nano-banana",
           "choices": [
             "nano-banana",
             "image-2.5"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -833,14 +917,15 @@
           "request_field": "fill_canvas"
         },
         "strong_pixelation": {
-          "flag": "--strong-pixelation",
+          "flag": "--strong-mode",
           "default": false,
           "request_field": "strong_mode"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/exact-size-generate"
     },
     "pixel_universal": {
-      "command": "pixel-universal-gen-run",
+      "command": "pixel general",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
         "utils/pixelGenGeneral.ts",
@@ -858,7 +943,7 @@
             "2:3",
             "3:2"
           ],
-          "request_field": "template_name/aspect_ratio"
+          "request_field": "aspect_ratio"
         },
         "view": {
           "flag": "--view",
@@ -867,22 +952,23 @@
             "standard",
             "top-down"
           ],
-          "request_field": "template_config.direction"
+          "request_field": "view"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
             "standard",
             "advanced"
           ],
-          "request_field": "template_config.remove_bg_method"
+          "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/general-generate"
     },
     "pixel_preset": {
-      "command": "pixel-gen-run",
+      "command": "pixel template-generate",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -895,7 +981,7 @@
           "request_field": "template_config.direction"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "advanced",
           "choices": [
             "none",
@@ -904,10 +990,11 @@
           ],
           "request_field": "template_config.remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/template-generate"
     },
     "pixel_asset_pack": {
-      "command": "pixel-asset-pack-run",
+      "command": "pixel asset-pack",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -915,13 +1002,13 @@
       ],
       "parameters": {
         "viewpoint": {
-          "flag": "--viewpoint",
+          "flag": "--view",
           "default": "top-down",
           "choices": [
             "top-down",
             "isometric"
           ],
-          "request_field": "template_config.viewpoint"
+          "request_field": "view"
         },
         "resolution": {
           "flag": "--resolution",
@@ -934,18 +1021,19 @@
           "skill_multipart_field": "template_config.resolution"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
             "standard"
           ],
-          "request_field": "template_config.remove_bg_method"
+          "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/asset-pack"
     },
     "pixel_character_reskin": {
-      "command": "pixel-character-reskin-run",
+      "command": "pixel reskin",
       "web_sources": [
         "components/SettingsPanel.tsx",
         "components/Workspace.tsx",
@@ -953,18 +1041,18 @@
       ],
       "parameters": {
         "template_id": {
-          "flag": "--template-id",
+          "flag": "--template",
           "default": "wuxia_01",
           "request_field": "template_id"
         },
         "reference_image": {
-          "flag": "--reference-image",
-          "request_field": "reference_image"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "prompt": {
           "flag": "--prompt",
           "default": "",
-          "request_field": "values.prompt"
+          "request_field": "prompt"
         },
         "resolution": {
           "flag": "--resolution",
@@ -973,31 +1061,32 @@
             "1K",
             "2K"
           ],
-          "request_field": "values.resolution"
+          "request_field": "resolution"
         },
         "background_color": {
-          "flag": "--background-color",
+          "flag": "--bg-color",
           "default": "green",
           "choices": [
             "white",
             "green",
             "magenta"
           ],
-          "request_field": "values.background_color"
+          "request_field": "background_color"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
             "standard"
           ],
-          "request_field": "values.remove_bg_method"
+          "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/character-reskin/template-generate"
     },
     "large_pixel_preset": {
-      "command": "large-pixel-gen-run",
+      "command": "pixel template-generate",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -1005,7 +1094,7 @@
       ],
       "parameters": {
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -1013,10 +1102,11 @@
           ],
           "request_field": "template_config.remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/template-generate"
     },
     "hd_preset": {
-      "command": "hd-gen-run",
+      "command": "hd template-generate",
       "web_sources": [
         "types.ts:PixelGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -1029,14 +1119,14 @@
           "request_field": "template_config.direction"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "hd_mode": {
           "flag": "--hd-mode",
@@ -1055,10 +1145,10 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "quality_mode"
+          "request_field": "quality"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "standard",
           "choices": [
             "none",
@@ -1077,10 +1167,11 @@
           ],
           "request_field": "resolution"
         }
-      }
+      },
+      "endpoint": "/api/v2/hd/template-generate"
     },
     "smart_ui_split": {
-      "command": "smart-ui-split-run",
+      "command": "ui smart-split",
       "web_sources": [
         "services/uiGenService.ts",
         "components/SettingsPanel.tsx",
@@ -1088,12 +1179,12 @@
       ],
       "parameters": {
         "reference_image": {
-          "flag": "--reference-image",
-          "request_field": "input_assets[].asset_id"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "generation_model": {
-          "flag": "--generation-model",
-          "request_field": "generation_provider",
+          "flag": "--model",
+          "request_field": "model",
           "default": "default",
           "choices": [
             "default",
@@ -1104,7 +1195,7 @@
         },
         "quality": {
           "flag": "--quality",
-          "request_field": "image2_quality",
+          "request_field": "quality",
           "default": "detailed",
           "choices": [
             "standard",
@@ -1121,20 +1212,21 @@
             "2K"
           ]
         },
-        "call_count": {
-          "flag": "--call-count",
-          "request_field": "call_count",
+        "max_calls": {
+          "flag": "--max-calls",
           "default": 6,
           "choices": [
             4,
             6,
             8
-          ]
+          ],
+          "request_field": "max_calls"
         }
-      }
+      },
+      "endpoint": "/api/v2/ui/smart-split"
     },
     "ui_agent": {
-      "command": "ui-gen-run",
+      "command": "ui generate",
       "web_sources": [
         "types.ts:UiAgentGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -1146,19 +1238,20 @@
           "default": "generate",
           "choices": [
             "generate",
-            "extract"
+            "extract",
+            "precise"
           ],
           "request_field": "generation_mode"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "quality": {
           "flag": "--quality",
@@ -1173,7 +1266,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -1197,7 +1290,7 @@
           "request_field": "aspect_ratio"
         },
         "background_color": {
-          "flag": "--background-color",
+          "flag": "--bg-color",
           "default": "#cccccc",
           "choices": [
             "#000000",
@@ -1209,19 +1302,25 @@
           "request_field": "background_color"
         },
         "remove_background": {
-          "flag": "--remove-background",
-          "default": true,
-          "request_field": "remove_background"
+          "flag": "--remove-bg",
+          "default": "standard",
+          "request_field": "remove_bg_method",
+          "choices": [
+            "none",
+            "standard",
+            "advanced"
+          ]
         },
         "split_components": {
           "flag": "--split-components",
           "default": true,
           "request_field": "split_components"
         }
-      }
+      },
+      "endpoint": "/api/v2/ui/generate"
     },
     "spine_agent": {
-      "command": "spine-run",
+      "command": "spine generate",
       "web_sources": [
         "types.ts:SpineGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -1229,7 +1328,7 @@
       ],
       "parameters": {
         "template_name": {
-          "flag": "--template-name",
+          "flag": "--template",
           "default": "character_template_2head_celestial_librarian",
           "choices": [
             "character_template_slim",
@@ -1239,10 +1338,10 @@
             "character_template_2head_desert_glassblower_alchemist",
             "character_template_2head_deep_sea_choir_conductor"
           ],
-          "request_field": "template_name"
+          "request_field": "template_id"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "image-2.5",
@@ -1250,27 +1349,17 @@
             "nano-banana"
           ],
           "availability": "Two-head templates: image-2.5/image-2.6; character_template_slim: image-2.5/nano-banana",
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "export_resolution": {
-          "flag": "--export-resolution",
+          "flag": "--resolution",
           "default": "2K",
           "choices": [
             "1K",
             "2K",
             "4K"
           ],
-          "request_field": "export_resolution"
-        },
-        "export_version": {
-          "flag": "--export-version",
-          "default": "4.2",
-          "choices": [
-            "4.2",
-            "3.8.99",
-            "3.8.75"
-          ],
-          "request_field": "export_version"
+          "request_field": "resolution"
         },
         "quality": {
           "flag": "--quality",
@@ -1280,7 +1369,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
         "weapon": {
           "flag": "--weapon",
@@ -1315,10 +1404,11 @@
           ],
           "request_field": "outfit_type"
         }
-      }
+      },
+      "endpoint": "/api/v2/spine/template-generate"
     },
     "spine_part_edit": {
-      "command": "spine-edit-run",
+      "command": "spine part-edit",
       "web_sources": [
         "components/spine-editor/SpineAtlasEditor.tsx",
         "components/InputArea.tsx",
@@ -1327,12 +1417,8 @@
       ],
       "parameters": {
         "source_spine_package": {
-          "flag": "--source-spine-package",
-          "request_field": "spine_asset_id"
-        },
-        "selected_parts": {
-          "flag": "--selected-parts-json",
-          "request_field": "selected_parts"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "display_name": {
           "flag": "--display-name",
@@ -1340,18 +1426,18 @@
           "request_field": "display_name"
         },
         "reference_image": {
-          "flag": "--reference-image",
+          "flag": "--ref",
           "default": "",
-          "request_field": "input_assets"
+          "request_field": "reference_asset_ids"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "nano-banana",
           "choices": [
             "nano-banana",
             "image-2.5"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "resolution": {
           "flag": "--resolution",
@@ -1370,22 +1456,18 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
+          "request_field": "quality"
         },
-        "export_version": {
-          "flag": "--export-version",
-          "default": "4.2",
-          "choices": [
-            "4.2",
-            "3.8.99",
-            "3.8.75"
-          ],
-          "request_field": "export_version"
+        "selected_parts": {
+          "flag": "--selected-parts",
+          "required": true,
+          "request_field": "selected_parts"
         }
-      }
+      },
+      "endpoint": "/api/v2/spine/part-edit"
     },
     "spine_part_replace": {
-      "command": "spine-replace-run",
+      "command": "spine part-replace",
       "web_sources": [
         "components/spine-editor/SpineAtlasEditor.tsx",
         "services/spineAgentService.ts",
@@ -1393,16 +1475,12 @@
       ],
       "parameters": {
         "source_spine_package": {
-          "flag": "--source-spine-package",
-          "request_field": "spine_asset_id"
-        },
-        "selected_parts": {
-          "flag": "--selected-parts-json",
-          "request_field": "selected_parts"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "replacement_image": {
-          "flag": "--replacement-image",
-          "request_field": "input_assets"
+          "flag": "--replacement",
+          "request_field": "replacement_asset_id"
         },
         "display_name": {
           "flag": "--display-name",
@@ -1435,7 +1513,7 @@
           "request_field": "rotation_degrees"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -1443,28 +1521,24 @@
           ],
           "request_field": "remove_bg_method"
         },
-        "export_version": {
-          "flag": "--export-version",
-          "default": "4.2",
-          "choices": [
-            "4.2",
-            "3.8.99",
-            "3.8.75"
-          ],
-          "request_field": "export_version"
+        "selected_parts": {
+          "flag": "--selected-parts",
+          "required": true,
+          "request_field": "selected_parts"
         }
-      }
+      },
+      "endpoint": "/api/v2/spine/part-replace"
     },
     "spine_frame_cleanup": {
-      "command": "spine-cleanup-run",
+      "command": "spine atlas-cleanup",
       "web_sources": [
         "components/spine-editor/SpineAtlasEditor.tsx",
         "services/spineAgentService.ts"
       ],
       "parameters": {
         "source_spine_package": {
-          "flag": "--source-spine-package",
-          "request_field": "spine_asset_id"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "display_name": {
           "flag": "--display-name",
@@ -1475,21 +1549,12 @@
           "flag": "--skin-name",
           "default": "",
           "request_field": "skin_name"
-        },
-        "export_version": {
-          "flag": "--export-version",
-          "default": "4.2",
-          "choices": [
-            "4.2",
-            "3.8.99",
-            "3.8.75"
-          ],
-          "request_field": "export_version"
         }
-      }
+      },
+      "endpoint": "/api/v2/spine/atlas-cleanup"
     },
     "spine_full_reskin": {
-      "command": "spine-reskin-run",
+      "command": "spine full-reskin",
       "web_sources": [
         "components/spine-editor/SpineAtlasEditor.tsx",
         "services/spineAgentService.ts",
@@ -1497,8 +1562,8 @@
       ],
       "parameters": {
         "source_spine_package": {
-          "flag": "--source-spine-package",
-          "request_field": "spine_asset_id"
+          "flag": "--source",
+          "request_field": "source_asset_id"
         },
         "display_name": {
           "flag": "--display-name",
@@ -1511,18 +1576,18 @@
           "request_field": "skin_name"
         },
         "reference_image": {
-          "flag": "--reference-image",
+          "flag": "--ref",
           "default": "",
-          "request_field": "input_assets"
+          "request_field": "reference_asset_ids"
         },
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "nano-banana",
           "choices": [
             "nano-banana",
             "image-2.5"
           ],
-          "request_field": "generation_provider"
+          "request_field": "model"
         },
         "resolution": {
           "flag": "--resolution",
@@ -1541,23 +1606,14 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2_quality"
-        },
-        "export_version": {
-          "flag": "--export-version",
-          "default": "4.2",
-          "choices": [
-            "4.2",
-            "3.8.99",
-            "3.8.75"
-          ],
-          "request_field": "export_version"
+          "request_field": "quality"
         }
-      }
+      },
+      "endpoint": "/api/v2/spine/full-reskin"
     },
     "pindou": {
-      "command": "pindou-run",
-      "recovery_command": "workflow-poll",
+      "command": "pixel pindou",
+      "recovery_command": "poll",
       "recovery_workflow_id": "pixel_gen_freesize",
       "web_sources": [
         "types.ts:PixelGenFreesizeOptions",
@@ -1566,13 +1622,13 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "mode"
+          "request_field": "style_mode"
         },
         "size_mode": {
           "flag": "--size-mode",
@@ -1587,14 +1643,14 @@
           "request_field": "size_mode"
         },
         "custom_size": {
-          "flag": "--custom-size",
-          "default": null,
-          "request_field": "custom_size"
+          "flag": "--size",
+          "request_field": "size"
         }
-      }
+      },
+      "endpoint": "/api/v2/pixel/pindou"
     },
     "character_multi_view": {
-      "command": "character-multi-view-run",
+      "command": "tools multi-view",
       "web_sources": [
         "types.ts:CharacterMultiViewOptions",
         "components/InfiniteCanvas.tsx",
@@ -1602,42 +1658,47 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
           "choices": [
             "pixel",
             "hd"
           ],
-          "request_field": "pixel"
+          "request_field": "style_mode"
         },
         "canvas_resolution": {
-          "flag": "--canvas-resolution",
+          "flag": "--resolution",
           "default": "1K",
           "choices": [
             "1K",
             "2K"
           ],
-          "request_field": "canvas_resolution"
+          "request_field": "resolution"
         },
         "orientation": {
-          "flag": "--orientation",
-          "default": "纵版",
+          "flag": "--direction",
+          "default": "vertical",
           "choices": [
-            "横版",
-            "纵版"
+            "horizontal",
+            "vertical"
           ],
-          "request_field": "orientation"
+          "request_field": "orientation",
+          "web_labels": {
+            "horizontal": "横版",
+            "vertical": "纵版"
+          }
         },
         "action_description": {
-          "flag": "--extra-constraint",
+          "flag": "--prompt",
           "default": "",
-          "request_field": "extra_constraint"
+          "request_field": "prompt"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/character-multi-view"
     },
     "self_loop": {
-      "command": "self-loop-run",
-      "recovery_command": "workflow-poll",
+      "command": "tools seamless-loop",
+      "recovery_command": "poll",
       "recovery_workflow_id": "pixel_gen_self_loop",
       "web_sources": [
         "types.ts:SelfLoopVariant",
@@ -1645,20 +1706,31 @@
         "components/Workspace.tsx"
       ],
       "parameters": {
-        "variant": {
-          "flag": "--variant",
+        "mode": {
+          "flag": "--mode",
+          "default": "basic",
+          "choices": [
+            "basic",
+            "full",
+            "texture"
+          ],
+          "request_field": "mode",
+          "note": "Use --mode texture for four-way seamless tiling; use --mode basic|full with --direction horizontal|vertical for single-axis loops."
+        },
+        "direction": {
+          "flag": "--direction",
           "default": "horizontal",
           "choices": [
             "horizontal",
-            "vertical",
-            "four-way"
+            "vertical"
           ],
-          "request_field": "mode/direction"
+          "request_field": "direction"
         }
-      }
+      },
+      "endpoint": "/api/v2/tools/image-seamless-loop"
     },
     "animation_model": {
-      "command": "animate-run",
+      "command": "anim v1",
       "web_sources": [
         "types.ts:AnimationAgentSettings",
         "components/AnimateSourcePaddingSettings.tsx",
@@ -1666,7 +1738,7 @@
       ],
       "parameters": {
         "animation_model": {
-          "flag": "--animation-model",
+          "flag": "--engine",
           "default": "pixel-engine-v1.1",
           "conditional_default": {
             "source_up_to_256x256": "pixel-engine-v1.1",
@@ -1676,7 +1748,7 @@
             "pixel-engine-v1.1",
             "frame-engine-v1.1"
           ],
-          "request_field": "model/render_mode"
+          "request_field": "engine"
         },
         "intelligence": {
           "flag": "--intelligence",
@@ -1688,7 +1760,7 @@
           "request_field": "intelligence"
         },
         "output_frames": {
-          "flag": "--output-frames",
+          "flag": "--frames",
           "default": 8,
           "choices": [
             3,
@@ -1707,7 +1779,7 @@
             16
           ],
           "available_when": "advanced supports every integer from 3 to 16; standard supports 4, 6, 8, 10, 12, or 16",
-          "request_field": "output_frames"
+          "request_field": "frame_count"
         },
         "optimize_prompt": {
           "flag": "--optimize-prompt",
@@ -1715,7 +1787,7 @@
           "request_field": "optimize_prompt"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "advanced",
           "choices": [
             "none",
@@ -1724,10 +1796,11 @@
           ],
           "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/v1/generate"
     },
     "animation_keyframes": {
-      "command": "keyframes-run",
+      "command": "anim keyframes",
       "web_sources": [
         "types.ts:AnimationAgentKeyframeControl",
         "components/SettingsPanel.tsx",
@@ -1735,7 +1808,7 @@
       ],
       "parameters": {
         "animation_model": {
-          "flag": "--animation-model",
+          "flag": "--engine",
           "default": "",
           "conditional_default": {
             "keyframe_0_at_most_256x256": "pixel-engine-v1.1",
@@ -1745,10 +1818,10 @@
             "pixel-engine-v1.1",
             "frame-engine-v1.1"
           ],
-          "request_field": "model"
+          "request_field": "engine"
         },
         "total_frames": {
-          "flag": "--total-frames",
+          "flag": "--frames",
           "default": 8,
           "choices": [
             6,
@@ -1758,23 +1831,24 @@
             16,
             20
           ],
-          "request_field": "total_frames"
+          "request_field": "frame_count"
         },
         "keyframe_strength": {
-          "flag": "--keyframe-strength",
+          "flag": "--keyframe",
           "default": [],
-          "request_field": "frames[].strength"
+          "request_field": "keyframes[].strength"
         },
         "optimize_prompt": {
           "flag": "--optimize-prompt",
           "default": true,
           "request_field": "optimize_prompt"
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/v1/keyframes"
     },
     "frame_animation_new": {
-      "command": "meowa-animation-run",
-      "recovery_command": "workflow-poll",
+      "command": "anim v2",
+      "recovery_command": "poll",
       "recovery_workflow_id": "meowa_animation",
       "web_sources": [
         "types.ts:AnimationAgentSettings",
@@ -1817,12 +1891,12 @@
           "request_field": "alpha_mode"
         },
         "last_image_file": {
-          "flag": "--last-image-file",
+          "flag": "--last-frame",
           "default": "",
-          "request_field": "last_frame"
+          "request_field": "last_frame_asset_id"
         },
         "output_frames": {
-          "flag": "--output-frames",
+          "flag": "--frames",
           "default": 16,
           "conditional_default": {
             "last_image_file": 24
@@ -1836,7 +1910,7 @@
           "request_field": "duration_seconds"
         },
         "quality_mode": {
-          "flag": "--quality-mode",
+          "flag": "--quality",
           "default": "medium",
           "conditional_default": {
             "pixel": "medium",
@@ -1844,10 +1918,9 @@
           },
           "choices": [
             "standard",
-            "medium",
-            "advanced"
+            "medium"
           ],
-          "request_field": "quality_mode"
+          "request_field": "quality"
         },
         "animation_mode": {
           "flag": "--animation-mode",
@@ -1859,12 +1932,11 @@
           "request_field": "animation_mode"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
-            "standard",
-            "advanced"
+            "standard"
           ],
           "unavailable_choices": {
             "pixel": [
@@ -1878,12 +1950,12 @@
         },
         "remove_bg_batch_size": {
           "flag": "--remove-bg-batch-size",
-          "default": "16",
+          "default": 16,
           "choices": [
-            "2",
-            "4",
-            "8",
-            "16"
+            2,
+            4,
+            8,
+            16
           ],
           "available_when": {
             "remove_bg_method": [
@@ -1898,7 +1970,7 @@
           "request_field": "high_frame_rate"
         },
         "background_color": {
-          "flag": "--background-color",
+          "flag": "--bg-color",
           "default": "#00b140",
           "conditional_default": {
             "none": "#00b140",
@@ -1910,7 +1982,7 @@
         "optimize_prompt": {
           "flag": "--optimize-prompt",
           "default": true,
-          "request_field": "action_timeline"
+          "request_field": "prompt"
         },
         "padding": {
           "flag": "--padding",
@@ -1965,10 +2037,11 @@
             "pixel_max_long_edge_px": 320
           }
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/v2/generate"
     },
     "sound_effect": {
-      "command": "sound-run",
+      "command": "audio sfx-generate",
       "web_sources": [
         "types.ts:SoundEffectGenerationSettings",
         "components/SettingsPanel.tsx",
@@ -1983,7 +2056,7 @@
         "duration": {
           "flag": "--duration",
           "default": 2,
-          "request_field": "duration"
+          "request_field": "duration_seconds"
         },
         "loop": {
           "flag": "--loop",
@@ -1998,12 +2071,13 @@
         "normalize": {
           "flag": "--normalize",
           "default": true,
-          "request_field": "normalize"
+          "request_field": "normalize_volume"
         }
-      }
+      },
+      "endpoint": "/api/v2/sfx/generate"
     },
     "music": {
-      "command": "music-run",
+      "command": "audio music",
       "web_sources": [
         "types.ts:SoundEffectBgmOutputMode",
         "components/SettingsPanel.tsx",
@@ -2012,18 +2086,25 @@
       ],
       "parameters": {
         "output_mode": {
-          "flag": "--output-mode",
-          "default": "pro",
+          "flag": "--mode",
+          "default": "full",
           "choices": [
+            "full",
             "demo",
-            "pro"
+            "prompt_only"
           ],
-          "request_field": "demo/audio_generate"
+          "request_field": "mode",
+          "web_labels": {
+            "full": "pro",
+            "demo": "demo",
+            "prompt_only": "prompt_only"
+          }
         }
-      }
+      },
+      "endpoint": "/api/v2/music/generate"
     },
     "tts": {
-      "command": "tts-run",
+      "command": "audio tts",
       "web_sources": [
         "types.ts:SoundEffectTtsLanguage",
         "components/SettingsPanel.tsx",
@@ -2075,18 +2156,19 @@
             "Russian",
             "Italian"
           ],
-          "note": "tts-run --language is shared with voice cloning; without --reference-audio only canonical_choices are valid and ZH/EN/JA/ES map to Chinese/English/Japanese/Spanish."
+          "note": "Accepts ISO codes (auto|zh|en|ja|ko|fr|de|es|pt|ru|it) or full language names normalized by `audio tts`; voice cloning uses `audio voice-clone --ref`."
         },
         "optimize_prompt": {
           "flag": "--optimize-prompt",
           "default": false,
           "request_field": "text/voice_description",
-          "note": "Mirrors the web 'AI polish' button (manual click, so default false): POST /api/workflows/meowa_tts/prompts polishes punctuation in text and expands the voice hint, then the polished values are submitted as text and voice_description."
+          "note": "Mirrors the web AI polish button (default false): POST /api/v2/tts/polish-prompt polishes punctuation in text and expands the voice hint, then the polished values are submitted as text and voice_description."
         }
-      }
+      },
+      "endpoint": "/api/v2/tts/generate"
     },
     "voice_clone": {
-      "command": "tts-run",
+      "command": "audio voice-clone",
       "web_sources": [
         "types.ts:SoundEffectVoiceCloneLanguage",
         "components/SettingsPanel.tsx",
@@ -2099,8 +2181,8 @@
           "request_field": "text"
         },
         "reference_audio": {
-          "flag": "--reference-audio",
-          "request_field": "reference_audios"
+          "flag": "--ref",
+          "request_field": "reference_asset_ids"
         },
         "language": {
           "flag": "--language",
@@ -2132,7 +2214,7 @@
             "ES",
             "AR"
           ],
-          "note": "Same tts-run command with --reference-audio; Chinese/English/Japanese/Spanish map to ZH/EN/JA/ES, so the shared parser default Chinese submits the web default ZH."
+          "note": "Used with `audio voice-clone --ref`; accepts ISO codes (zh|en|ja|es|ar) or full names (Chinese/English/Japanese/Spanish/Arabic)."
         },
         "emotion": {
           "flag": "--emotion",
@@ -2144,10 +2226,11 @@
           "default": 0.5,
           "request_field": "emotion_intensity"
         }
-      }
+      },
+      "endpoint": "/api/v2/tts/voice-clone"
     },
     "pixel_isometric": {
-      "command": "isometric-gen-run",
+      "command": "maps pixel-iso",
       "web_sources": [
         "types.ts:MapEditorSettings",
         "services/textureGenService.ts"
@@ -2164,7 +2247,7 @@
           "request_field": "tile_only"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "standard",
           "choices": [
             "none",
@@ -2173,10 +2256,11 @@
           ],
           "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/pixel-isometric"
     },
     "pixel_hex_isometric": {
-      "command": "hex-isometric-gen-run",
+      "command": "maps pixel-hex",
       "web_sources": [
         "types.ts:MapEditorSettings",
         "services/textureGenService.ts"
@@ -2192,10 +2276,11 @@
           "default": false,
           "request_field": "tile_only"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/pixel-hex"
     },
     "hd_isometric": {
-      "command": "hd-isometric-gen-run",
+      "command": "maps hd-iso",
       "web_sources": [
         "types.ts:MapEditorSettings",
         "services/textureGenService.ts"
@@ -2211,10 +2296,11 @@
           "default": false,
           "request_field": "tile_only"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/hd-isometric"
     },
     "hd_hex_isometric": {
-      "command": "hd-hex-isometric-gen-run",
+      "command": "maps hd-hex",
       "web_sources": [
         "types.ts:MapEditorSettings",
         "services/textureGenService.ts"
@@ -2229,14 +2315,6 @@
           ],
           "request_field": "mode"
         },
-        "generation_model": {
-          "flag": "--generation-model",
-          "default": "nano-banana",
-          "choices": [
-            "nano-banana"
-          ],
-          "request_field": "generation_provider"
-        },
         "similar_tiles": {
           "flag": "--similar-tiles",
           "default": true,
@@ -2247,11 +2325,12 @@
           "default": false,
           "request_field": "tile_only"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/hd-hex"
     },
     "side_scrolling_pixel": {
-      "command": "side-scrolling-map-run",
-      "recovery_command": "workflow-poll",
+      "command": "maps pixel-side-scrolling",
+      "recovery_command": "poll",
       "recovery_workflow_id": "side_scrolling_map_gen",
       "web_sources": [
         "types.ts:SideScrollingGenerationSettings",
@@ -2259,7 +2338,7 @@
       ],
       "parameters": {
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "standard",
           "choices": [
             "standard",
@@ -2267,11 +2346,12 @@
           ],
           "request_field": "remove_bg_method"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/pixel-side-scrolling"
     },
     "side_scrolling_hd": {
-      "command": "hd-side-scrolling-map-run",
-      "recovery_command": "workflow-poll",
+      "command": "maps hd-side-scrolling",
+      "recovery_command": "poll",
       "recovery_workflow_id": "hd_side_scrolling_map_gen",
       "web_sources": [
         "types.ts:SideScrollingGenerationSettings",
@@ -2279,7 +2359,7 @@
       ],
       "parameters": {
         "art_style": {
-          "flag": "--art-style",
+          "flag": "--template",
           "default": "2d_hd",
           "choices": [
             "2d_hd",
@@ -2292,11 +2372,12 @@
           ],
           "request_field": "art_style"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/hd-side-scrolling"
     },
     "video_reference_edit": {
-      "command": "meowa-animation-edit-run",
-      "recovery_command": "workflow-poll",
+      "command": "anim omni-ref",
+      "recovery_command": "poll",
       "recovery_workflow_id": "meowa_animation",
       "web_sources": [
         "components/AnimationEditPanel.tsx",
@@ -2304,20 +2385,20 @@
       ],
       "parameters": {
         "video_file": {
-          "flag": "--video-file",
-          "request_field": "reference_videos",
+          "flag": "--ref-video",
+          "request_field": "reference_video_asset_ids",
           "default": [],
           "max_count": 1
         },
         "image_file": {
-          "flag": "--image-file",
-          "request_field": "reference_images",
+          "flag": "--ref-image",
+          "request_field": "reference_image_asset_ids",
           "default": [],
           "max_count": 3
         },
         "edit_intent": {
-          "flag": "--edit-intent",
-          "request_field": "edit_intent"
+          "flag": "--prompt",
+          "request_field": "prompt"
         },
         "video_description": {
           "flag": "--video-description",
@@ -2325,7 +2406,7 @@
           "default": ""
         },
         "duration_seconds": {
-          "flag": "--duration-seconds",
+          "flag": "--duration",
           "default": 2,
           "choices": [
             2,
@@ -2336,7 +2417,7 @@
           "notes": "Output duration in seconds (2, 3, or 4); omitted with reference video matches video 1 duration by retiming output frame delays without dropping frames."
         },
         "background_color": {
-          "flag": "--background-color",
+          "flag": "--bg-color",
           "request_field": "background_color",
           "default": "#00b140"
         },
@@ -2373,7 +2454,7 @@
           }
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -2383,12 +2464,12 @@
         },
         "remove_bg_batch_size": {
           "flag": "--remove-bg-batch-size",
-          "default": "16",
+          "default": 16,
           "choices": [
-            "2",
-            "4",
-            "8",
-            "16"
+            2,
+            4,
+            8,
+            16
           ],
           "request_field": "remove_bg_batch_size"
         },
@@ -2421,17 +2502,17 @@
           "request_field": "output_size_reference"
         },
         "output_width": {
-          "flag": "--output-width",
+          "flag": "--width",
           "default": null,
-          "request_field": "output_width"
+          "request_field": "width"
         },
         "output_height": {
-          "flag": "--output-height",
+          "flag": "--height",
           "default": null,
-          "request_field": "output_height"
+          "request_field": "height"
         },
         "source_padding": {
-          "flag": "--source-padding",
+          "flag": "--padding",
           "default": "",
           "request_field": "source_padding"
         }
@@ -2451,30 +2532,31 @@
           "24": 73,
           "32": 90
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/v2/omni-reference"
     },
     "video_reference_edit_prompts": {
-      "command": "meowa-animation-edit-prompts",
+      "command": "anim omni-ref-prompt",
       "web_sources": [
         "components/AnimationEditPanel.tsx",
         "services/animateService.ts"
       ],
       "parameters": {
         "video_file": {
-          "flag": "--video-file",
-          "request_field": "reference_videos",
+          "flag": "--ref-video",
+          "request_field": "reference_video_asset_ids",
           "default": [],
           "max_count": 1
         },
         "image_file": {
-          "flag": "--image-file",
-          "request_field": "reference_images",
+          "flag": "--ref-image",
+          "request_field": "reference_image_asset_ids",
           "default": [],
           "max_count": 3
         },
         "edit_intent": {
-          "flag": "--edit-intent",
-          "request_field": "edit_intent"
+          "flag": "--prompt",
+          "request_field": "prompt"
         },
         "video_description": {
           "flag": "--video-description",
@@ -2482,7 +2564,7 @@
           "default": ""
         },
         "duration_seconds": {
-          "flag": "--duration-seconds",
+          "flag": "--duration",
           "default": 2,
           "choices": [
             2,
@@ -2492,16 +2574,16 @@
           "request_field": "duration_seconds"
         },
         "output_language": {
-          "flag": "--output-language",
+          "flag": "--language",
           "default": "zh",
           "choices": [
             "zh",
             "en"
           ],
-          "request_field": "output_language"
+          "request_field": "language"
         },
         "background_color": {
-          "flag": "--background-color",
+          "flag": "--bg-color",
           "request_field": "background_color",
           "default": "#00b140"
         },
@@ -2538,7 +2620,7 @@
           }
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
@@ -2548,29 +2630,14 @@
         },
         "remove_bg_batch_size": {
           "flag": "--remove-bg-batch-size",
-          "default": "16",
+          "default": 16,
           "choices": [
-            "2",
-            "4",
-            "8",
-            "16"
+            2,
+            4,
+            8,
+            16
           ],
           "request_field": "remove_bg_batch_size"
-        },
-        "high_frame_rate": {
-          "flag": "--high-frame-rate",
-          "default": false,
-          "request_field": "high_frame_rate"
-        },
-        "auto_scale_to_input": {
-          "flag": "--auto-scale-to-input",
-          "default": false,
-          "available_when": {
-            "style_mode": [
-              "hd"
-            ]
-          },
-          "request_field": "auto_scale_to_input"
         },
         "output_size_reference": {
           "flag": "--output-size-reference",
@@ -2586,17 +2653,17 @@
           "request_field": "output_size_reference"
         },
         "output_width": {
-          "flag": "--output-width",
+          "flag": "--width",
           "default": null,
-          "request_field": "output_width"
+          "request_field": "width"
         },
         "output_height": {
-          "flag": "--output-height",
+          "flag": "--height",
           "default": null,
-          "request_field": "output_height"
+          "request_field": "height"
         },
         "source_padding": {
-          "flag": "--source-padding",
+          "flag": "--padding",
           "default": "",
           "request_field": "source_padding"
         }
@@ -2616,27 +2683,29 @@
           "24": 73,
           "32": 90
         }
-      }
+      },
+      "endpoint": "/api/v2/animations/v2/omni-reference/polish-prompt"
     },
     "free_credits": {
-      "command": "free-credits",
+      "command": "account free-credits",
       "web_sources": [
         "components/FreeRewardCard.tsx",
         "services/freeRewardsService.ts"
       ],
       "parameters": {},
       "browser_handoff": "https://meowa.ai/canvas?free_credits=1",
-      "read_endpoint": "/api/credits/free-rewards/status",
-      "claim_endpoint": "/api/credits/free-rewards/claim",
+      "read_endpoint": "/api/v2/account/free-credits",
+      "claim_endpoint": "/api/v2/account/free-credits/claim",
       "claim_modes": [
         "auto",
         "manual",
         "unavailable"
-      ]
+      ],
+      "endpoint": "/api/v2/account/free-credits"
     },
     "image_expander": {
-      "command": "image-expander-run",
-      "recovery_command": "workflow-poll",
+      "command": "maps expand",
+      "recovery_command": "poll",
       "recovery_workflow_id": "image_expander",
       "web_sources": [
         "services/imageExpanderService.ts:submitTile",
@@ -2645,9 +2714,9 @@
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
-          "request_field": "mode",
+          "request_field": "style_mode",
           "choices": [
             "pixel",
             "hd"
@@ -2676,9 +2745,9 @@
           ]
         },
         "view_preset": {
-          "flag": "--view-preset",
+          "flag": "--view",
           "default": "top-down-60",
-          "request_field": "view_preset",
+          "request_field": "view",
           "choices": [
             "top-down-60",
             "top-down-90",
@@ -2687,25 +2756,30 @@
           ]
         },
         "generation_provider": {
-          "flag": "--generation-provider",
-          "default": "nanobanana",
-          "request_field": "generation_provider",
+          "flag": "--model",
+          "default": "nano-banana",
+          "request_field": "model",
           "choices": [
-            "nanobanana",
-            "image2_5"
+            "nano-banana",
+            "image-2.5"
           ]
         },
         "image2_quality": {
-          "flag": "--image2-quality",
-          "default": "medium",
-          "request_field": "image2_quality",
+          "flag": "--quality",
+          "default": "detailed",
+          "request_field": "quality",
           "choices": [
-            "low",
-            "medium",
-            "high"
+            "standard",
+            "detailed",
+            "ultimate"
           ],
           "available_when": {
-            "generation_provider": "image2_5"
+            "generation_provider": "image-2.5"
+          },
+          "web_labels": {
+            "standard": "low",
+            "detailed": "medium",
+            "ultimate": "high"
           }
         },
         "overlap_percent": {
@@ -2719,14 +2793,14 @@
           "request_field": "feather_percent"
         },
         "basic_prompt": {
-          "flag": "--basic-prompt",
+          "flag": "--base-prompt",
           "default": "俯视角场景，建筑必须水平或者垂直，拒绝 45° 倾斜。同时排除任何人物、文字、远景与天空相关的描述。",
-          "request_field": "basic_prompt"
+          "request_field": "base_prompt"
         },
         "custom_prompt": {
-          "flag": "--custom-prompt",
+          "flag": "--prompt",
           "default": "",
-          "request_field": "custom_prompt"
+          "request_field": "prompt"
         },
         "target_coord": {
           "flag": "--target-coord",
@@ -2760,10 +2834,11 @@
           "request_field": "input_assets",
           "role": "neighbor_bottom"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/image-expand"
     },
     "image_expander_prompt": {
-      "command": "image-expander-prompt",
+      "command": "maps expand-prompt",
       "web_sources": [
         "services/imageExpanderService.ts:rewritePrompt"
       ],
@@ -2789,18 +2864,18 @@
           "request_field": "direction"
         },
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
-          "request_field": "mode",
+          "request_field": "style_mode",
           "choices": [
             "pixel",
             "hd"
           ]
         },
         "view_preset": {
-          "flag": "--view-preset",
+          "flag": "--view",
           "default": "top-down-60",
-          "request_field": "view_preset",
+          "request_field": "view",
           "choices": [
             "top-down-60",
             "top-down-90",
@@ -2808,18 +2883,19 @@
             "isometric"
           ]
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/image-expand/polish-prompt"
     },
     "image_expander_export": {
-      "command": "image-expander-export",
+      "command": "maps expand-export",
       "web_sources": [
         "services/imageExpanderService.ts:exportProject"
       ],
       "parameters": {
         "mode": {
-          "flag": "--mode",
+          "flag": "--style-mode",
           "default": "hd",
-          "request_field": "mode",
+          "request_field": "style_mode",
           "choices": [
             "pixel",
             "hd"
@@ -2835,12 +2911,12 @@
           ]
         },
         "generation_provider": {
-          "flag": "--generation-provider",
-          "default": "nanobanana",
-          "request_field": "generation_provider",
+          "flag": "--model",
+          "default": "nano-banana",
+          "request_field": "model",
           "choices": [
-            "nanobanana",
-            "image2_5"
+            "nano-banana",
+            "image-2.5"
           ]
         },
         "overlap_percent": {
@@ -2885,10 +2961,11 @@
           ],
           "request_field": "export_kind"
         }
-      }
+      },
+      "endpoint": "/api/v2/maps/image-expand/export"
     },
     "spine_editor": {
-      "command": "spine-editor-open",
+      "command": "spine editor-open",
       "browser_handoff": true,
       "web_sources": [
         "utils/spineEditorContract.ts:SPINE_EDITOR_PRODUCT_CONTRACT",
@@ -2929,12 +3006,13 @@
         "canonicalRebindFields": [
           "joint_targets"
         ]
-      }
+      },
+      "endpoint": "/api/v2/spine/editor-rebind"
     },
     "general_image2_6": {
-      "command": "general-image-run",
+      "command": "image generate",
       "command_args": [
-        "--generation-model",
+        "--model",
         "image-2.6"
       ],
       "web_sources": [
@@ -2944,23 +3022,23 @@
       ],
       "parameters": {
         "generation_model": {
-          "flag": "--generation-model",
+          "flag": "--model",
           "default": "image-2.5",
           "choices": [
             "nano-banana",
             "image-2.5",
             "image-2.6"
           ],
-          "request_field": "generationProvider"
+          "request_field": "model"
         },
         "remove_bg_method": {
-          "flag": "--remove-bg-method",
+          "flag": "--remove-bg",
           "default": "none",
           "choices": [
             "none",
             "standard"
           ],
-          "request_field": "removeBgMethod"
+          "request_field": "remove_bg_method"
         },
         "quality": {
           "flag": "--quality",
@@ -2970,7 +3048,7 @@
             "detailed",
             "ultimate"
           ],
-          "request_field": "image2Quality"
+          "request_field": "quality"
         },
         "resolution": {
           "flag": "--resolution",
@@ -2992,7 +3070,7 @@
             "9:16",
             "16:9"
           ],
-          "request_field": "aspectRatio"
+          "request_field": "aspect_ratio"
         },
         "output_format": {
           "flag": "--output-format",
@@ -3001,20 +3079,259 @@
             "png",
             "gif"
           ],
-          "request_field": "outputFormat"
+          "request_field": "output_format"
         },
         "gif_size": {
           "flag": "--gif-size",
           "default": "256x256",
-          "request_field": "gifSize",
+          "request_field": "gif_size",
           "available_when": "output_format=gif"
         },
         "frame_count": {
-          "flag": "--frame-count",
+          "flag": "--frames",
           "default": 16,
-          "request_field": "frameCount",
+          "request_field": "frame_count",
           "minimum_formula": "ceil(655360 / (width * height))",
           "available_when": "output_format=gif"
+        }
+      },
+      "endpoint": "/api/v2/general-image/generate"
+    },
+    "music_remix": {
+      "command": "audio music-remix",
+      "endpoint": "/api/v2/music/remix",
+      "recovery_command": "poll",
+      "parameters": {
+        "source": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "prompt": {
+          "flag": "--prompt",
+          "required": true,
+          "request_field": "prompt"
+        },
+        "mode": {
+          "flag": "--mode",
+          "default": "style_remix",
+          "choices": [
+            "auto",
+            "style_remix",
+            "adaptive_pair",
+            "mode_shift",
+            "reharmonize",
+            "meter_change",
+            "add_vocals",
+            "remove_vocals",
+            "continuation"
+          ],
+          "request_field": "remix_mode"
+        },
+        "lyrics": {
+          "flag": "--lyrics",
+          "default": "",
+          "request_field": "lyrics"
+        },
+        "denoise_opening": {
+          "flag": "--denoise-opening",
+          "default": true,
+          "request_field": "denoise_opening"
+        },
+        "source_duration": {
+          "flag": "--source-duration",
+          "request_field": "duration_seconds",
+          "quote_only": true,
+          "note": "Passed to POST /api/v2/pricing/estimate (--quote) only; submission derives duration from source_asset_id."
+        }
+      }
+    },
+    "flat_texture": {
+      "command": "maps flat-texture",
+      "endpoint": "/api/v2/maps/flat-texture",
+      "recovery_command": "poll",
+      "parameters": {
+        "tile_size": {
+          "flag": "--tile-size",
+          "default": 64,
+          "choices": [
+            32,
+            64
+          ],
+          "request_field": "tile_size"
+        },
+        "padding_mode": {
+          "flag": "--padding-mode",
+          "default": "no_padding",
+          "choices": [
+            "no_padding",
+            "padded"
+          ],
+          "request_field": "padding_mode"
+        },
+        "self_loop": {
+          "flag": "--self-loop",
+          "default": true,
+          "request_field": "self_loop"
+        }
+      }
+    },
+    "isometric_texture": {
+      "command": "maps iso-texture",
+      "endpoint": "/api/v2/maps/isometric-texture",
+      "recovery_command": "poll",
+      "parameters": {
+        "tile_size": {
+          "flag": "--tile-size",
+          "default": 64,
+          "choices": [
+            32,
+            64
+          ],
+          "request_field": "tile_size"
+        },
+        "self_loop": {
+          "flag": "--self-loop",
+          "default": true,
+          "request_field": "self_loop"
+        }
+      }
+    },
+    "isometric_tileset": {
+      "command": "maps iso-tileset",
+      "endpoint": "/api/v2/maps/isometric-tileset",
+      "recovery_command": "poll",
+      "parameters": {
+        "terrain_mode": {
+          "flag": "--terrain-mode",
+          "default": "dual",
+          "choices": [
+            "dual",
+            "single"
+          ],
+          "request_field": "terrain_mode"
+        },
+        "remove_bg_method": {
+          "flag": "--remove-bg",
+          "default": "",
+          "choices": [
+            "",
+            "none",
+            "standard",
+            "advanced"
+          ],
+          "request_field": "remove_bg_method"
+        }
+      }
+    },
+    "normal_map_cloud": {
+      "command": "tools normal-map",
+      "endpoint": "/api/v2/tools/normal-map",
+      "recovery_command": "poll",
+      "parameters": {
+        "source": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "style_mode": {
+          "flag": "--style-mode",
+          "default": "pixel",
+          "choices": [
+            "pixel",
+            "hd"
+          ],
+          "request_field": "style_mode"
+        }
+      }
+    },
+    "image_analysis": {
+      "command": "tools analyze",
+      "endpoint": "/api/v2/tools/image-analysis",
+      "recovery_command": "poll",
+      "parameters": {
+        "source": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "prompt": {
+          "flag": "--prompt",
+          "required": true,
+          "request_field": "prompt"
+        },
+        "quality": {
+          "flag": "--quality",
+          "default": "medium",
+          "choices": [
+            "standard",
+            "medium",
+            "advanced"
+          ],
+          "request_field": "quality"
+        }
+      }
+    },
+    "custom_workflow": {
+      "command": "custom-workflow generate",
+      "endpoint": "/api/v2/custom-workflows/template-generate",
+      "recovery_command": "poll",
+      "parameters": {
+        "workflow_id": {
+          "flag": "--workflow-id",
+          "required": true,
+          "request_field": "workflow_id"
+        },
+        "template_id": {
+          "flag": "--template",
+          "required": true,
+          "request_field": "template_id"
+        }
+      }
+    },
+    "game_designer": {
+      "command": "game-designer run",
+      "endpoint": "/api/v2/game-designer/runs",
+      "recovery_command": "poll",
+      "parameters": {
+        "prompt": {
+          "flag": "--prompt",
+          "request_field": "prompt"
+        },
+        "kind": {
+          "flag": "--kind",
+          "default": "user_message",
+          "choices": [
+            "user_message",
+            "ask_user_submission"
+          ],
+          "request_field": "kind"
+        },
+        "quality": {
+          "flag": "--quality",
+          "default": "standard",
+          "choices": [
+            "quick",
+            "standard",
+            "thorough"
+          ],
+          "request_field": "agent_settings.quality"
+        },
+        "budget_cap": {
+          "flag": "--budget-cap",
+          "default": 200,
+          "choices": [
+            50,
+            100,
+            200,
+            500
+          ],
+          "request_field": "agent_settings.budget_cap_credits"
+        },
+        "language": {
+          "flag": "--language",
+          "default": "zh",
+          "request_field": "language"
         }
       }
     }

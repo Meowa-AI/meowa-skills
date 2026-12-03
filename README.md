@@ -1,25 +1,20 @@
 # Meowa Game Assets Skill
 
-A production-oriented Codex skill for creating and preparing game art and audio with Meowa.
+A production-oriented skill for planning games and creating, editing, animating, and preparing game art and audio with Meowa via the unified `/api/v2` CLI (`meowa.py`) and bundled offline tools.
 
-It covers pixel and HD assets, multi-view characters, UI sheets and extraction, image and animated-frame editing, seamless textures, terrain tilesets, isometric and side-scrolling maps, sprite animation, short video, sound effects, and game music.
+It covers Game Designer planning, pixel and HD assets, freeform general image & Image 2.6 GIF generation, multi-view and Spine 2D characters, UI sheets and Smart UI Split, image analysis, image and animated-frame editing, normal maps, local VFX/SFX workshops, Pindou bead art, seamless textures, terrain tilesets, isometric/hex/side-scrolling maps, coordinate map expansion, sound effects, game music, music remix, and TTS / voice cloning.
 
 ## Design
 
-The skill keeps its public surface product-focused:
+- `skills/game-assets/SKILL.md` — concise entrypoint, routing table, and non-negotiable safety rules.
+- `skills/game-assets/meowa.py` + `skills/game-assets/api/` — modular `/api/v2` CLI with unified parameters, transparent asset upload (`/api/v2/assets`), pre-flight `--quote`, `--max-credits`, `--idempotency-key`, `--no-wait`, unified `poll`/`wait`/`cancel`/`jobs`, and hardened final-output-only downloads.
+- `skills/game-assets/references/` — one focused reference per capability family.
+- `skills/game-assets/scripts/`, `sfx/`, `vfx/` — offline local tools (no API key required).
+- `skills/game-assets/release.json` — full-tree SHA-256 integrity manifest (`artifact_policy_version: 2`).
 
-- `SKILL.md` contains routing and non-negotiable safety rules.
-- `references/` contains one focused guide per capability family.
-- `meowart_api.py` provides curated commands with safe defaults.
-- `agents/openai.yaml` provides the Codex UI metadata.
+## Install & Update
 
-Provider credentials, provider selection, model names, sampling controls, internal workflow stages, debug payloads, raw request JSON, and custom service endpoints are not public parameters.
-
-## Install
-
-The local [VFX Workshop](skills/game-assets/vfx/README.md) requires Node.js 18 or later. Run `node skills/game-assets/vfx/cli.cjs --help` to verify the VFX entry point. The local [SFX Workshop](skills/game-assets/sfx/README.md) has the same requirement.
-
-Copy the skill into your Codex skills directory and install the runner dependency:
+The local [VFX Workshop](skills/game-assets/vfx/README.md) and [SFX Workshop](skills/game-assets/sfx/README.md) require Node.js 18+.
 
 ```bash
 git clone https://github.com/Meowa-AI/meowa-skills.git
@@ -30,78 +25,74 @@ cp -R skills/game-assets/. "${CODEX_HOME:-$HOME/.codex}/skills/game-assets/"
 python3 -m pip install requests Pillow
 ```
 
-To update an existing copied installation, update the repository and copy the complete Skill
-directory again:
+To update an existing installation, replace the complete `skills/game-assets/` directory (never copy only one file):
 
 ```bash
 git pull --ff-only
 cp -R skills/game-assets/. "${CODEX_HOME:-$HOME/.codex}/skills/game-assets/"
-python3 "${CODEX_HOME:-$HOME/.codex}/skills/game-assets/meowart_api.py" --version
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/game-assets/meowa.py" --version
 ```
 
-Do not update only `SKILL.md`; the runner and references are one versioned unit.
+## Authentication
 
-Versioned ZIP packages and checksums are available from [GitHub Releases](https://github.com/Meowa-AI/meowa-skills/releases). The default Git and `npx skills add https://github.com/Meowa-AI/meowa-skills --skill game-assets` installation channels track `main`; existing Skills CLI installations can run `npx skills update game-assets -y`. After installing or upgrading, verify both `--version` and `image-edit-run --help`. Release 2026.10.30.1 supersedes NAS patch `nas-image-edit-aspect-ratio/1`; preserve local credentials and outputs, replace the complete Skill, and remove any runner-selection override for the patch.
-
-The still-edit ratio regression is fully offline and blocks real network requests:
+Create an account key at [Meowa API Keys](https://meowa.ai/#/api-keys) and store it locally:
 
 ```bash
-python3 -m pytest -q tests/test_image_edit_aspect_ratio.py
+export MEOWA_API_KEY="ma_live_xxxxxxxxxxxxxxxxxxxx"
+# (MEOWART_API_KEY is also accepted)
 ```
 
-It checks actual multipart request preparation for all three generation models. It does not verify supplier output dimensions.
+Or place `MEOWA_API_KEY="ma_live_..."` in a Git-ignored `.env` file. Never paste keys into chat or pass them on the command line.
 
-Create a key from [Meowa API Keys](https://meowa.ai/#/api-keys), then configure it locally:
-
-```bash
-export MEOWART_API_KEY="ma_live_xxxxxxxxxxxxxxxxxxxx"
-```
-
-Alternatively, place `MEOWART_API_KEY="ma_live_xxxxxxxxxxxxxxxxxxxx"` in a local `.env` that is excluded from Git. Never paste the key into chat or pass it on the command line. See the [CLI setup and authentication guide](skills/game-assets/meowart_api.md) for Windows instructions, verification, and troubleshooting.
-
-## Start
+## Quickstart
 
 ```bash
-python3 skills/game-assets/meowart_api.py --help
-python3 skills/game-assets/meowart_api.py --version
-python3 skills/game-assets/meowart_api.py pixel-gen-template-info
-```
+python3 skills/game-assets/meowa.py --help
+python3 skills/game-assets/meowa.py --version
+python3 skills/game-assets/meowa.py account credits
+python3 skills/game-assets/meowa.py pixel templates
 
-Generate beneath an explicit output root:
-
-```bash
-python3 skills/game-assets/meowart_api.py pixel-gen-run \
-  --template-name <preset> \
-  --requirement "A readable pixel-art forest potion icon" \
+python3 skills/game-assets/meowa.py pixel template-generate \
+  --template <preset_id> \
+  --prompt "A readable pixel-art forest potion icon" \
   --aspect-ratio 1:1 \
   --output-dir ./outputs/forest-potion
 ```
 
-Each completed task creates one slug-named subdirectory beneath the selected output root. It stores only validated final media and a sanitized `final_outputs.json` manifest. The runner rejects non-HTTPS media, rejects non-media response types before writing, and never persists raw job or provider responses.
+Each completed job saves only validated declared final outputs and a sanitized `final_outputs.json` manifest beneath `--output-dir`. The runner rejects non-HTTPS downloads, strips credentials on cross-origin redirects, checks `Content-Type` before writing bytes, and never persists raw job/provider responses or signed URLs.
 
-## Repository layout
+## Offline Verification Tests
+
+```bash
+python3 -m pytest -q tests/
+```
+
+## Repository Layout
 
 ```text
 skills/game-assets/
 ├── SKILL.md
-├── meowart_api.md
-├── agents/
-│   └── openai.yaml
+├── meowa.py
+├── release.json
+├── web_parameter_contract.json
+├── agents/openai.yaml
+├── api/
+│   ├── client.py
+│   ├── download.py
+│   ├── images.py
+│   ├── tools.py
+│   ├── ui.py
+│   ├── maps.py
+│   ├── animations.py
+│   ├── spine.py
+│   ├── audio.py
+│   └── workspace.py
+├── assets/
 ├── references/
-│   ├── animation-and-video.md
-│   ├── audio.md
-│   ├── capability-routing.md
-│   ├── maps-tiles-and-textures.md
-│   ├── pixel-and-hd-assets.md
-│   ├── running-and-outputs.md
-│   └── ui-and-image-editing.md
-├── vfx/
-│   ├── README.md
-│   ├── cli.cjs
-│   ├── decode_image.py
-│   ├── godot-sources.zip
-│   └── THIRD-PARTY.md
-└── meowart_api.py
+├── scripts/
+├── sfx/
+├── tutorials/
+└── vfx/
 ```
 
 See [SKILL.md](skills/game-assets/SKILL.md) for routing and operating rules.

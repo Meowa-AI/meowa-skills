@@ -1,148 +1,110 @@
 # Audio
 
-## Important guidance
+Use this module for ready-made sound effects (offline synth + cloud model), AI sound effects, game music, music remix, text-to-speech, and voice cloning.
 
-- Keep most gameplay sound effects around one to two seconds; that duration covers most interaction, combat, and pickup needs.
-- A 30-second music preview cannot be extended into the same three-minute track later. Every render is independent, so generate the three-minute version directly when the final deliverable needs full length.
+## Capability Summary
 
-## Purpose
+| Capability | Command | Notes |
+|---|---|---|
+| Search ready-made SFX | `meowa.py audio sfx-search` | 405 offline bundled synth SFX (free) + cloud model SFX library |
+| Download/render SFX | `meowa.py audio sfx-download` | Renders `synth` locally via Node 18+; downloads `model` via V2 quota |
+| Generate AI SFX / pack / variants | `meowa.py audio sfx-generate` | 2 credits/sec; supports partial-success refund settlement |
+| Draft or render game music | `meowa.py audio music` | `--mode full\|demo\|prompt_only` |
+| Remix existing music track | `meowa.py audio music-remix` | 3–180s audio (≤ 50 MB); ≤90s 10 cr, >90–180s 15 cr (`adaptive_pair` 2×) |
+| Text-to-speech (described voice) | `meowa.py audio tts` (optional `audio tts-prompt`) | Up to 200 chars/line; `--optimize-prompt` for free AI polish |
+| Voice cloning (1–5 audio clips) | `meowa.py audio voice-clone` | 1–5 reference clips (1–300s joined); optional `--emotion` |
 
-Use this module to create gameplay sound effects, coherent effect packs, variations of one effect, music direction, rendered game music, or spoken character lines.
+## Ready-Made Sound Library
 
-| Capability | Command | Final role | Main limitation |
-|---|---|---|---|
-| Reuse a ready-made sound | `sfx-library-search`, `sfx-library-download` | Pick an existing effect instead of generating one | Synthesized sounds are local and free; model-generated sounds use the daily download allowance |
-| Create sound effects | `sound-run` | Produce one effect, a coherent pack, or variants | Pack and variant modes are mutually exclusive |
-| Draft or render music | `music-run` | Produce a demo or production track | Select the web product's `demo` or `pro` output mode |
-| Speak one line | `tts-run` | Produce one spoken clip from a voice description, or clone a voice with `--reference-audio` | One line per job, up to 200 characters; up to 5 reference clips, 1-300 seconds joined |
-
-Finalize gameplay timing, action, and loop intent before generating audio. Visual references may guide music mood, but they do not replace an explicit description of instrumentation, energy, and loop behavior.
-
-## Ready-made sound library
-
-Search the library before generating a common effect such as a click, coin, jump, hit, or explosion.
+Search the library before generating common UI/combat/pickup effects:
 
 ```bash
-python3 skills/game-assets/meowart_api.py sfx-library-search --query "按钮 点击" --limit 20
-python3 skills/game-assets/meowart_api.py sfx-library-download \
+python3 skills/game-assets/meowa.py audio sfx-search --q "按钮 点击" --limit 20
+python3 skills/game-assets/meowa.py audio sfx-download \
   --id pf_click \
   --id ui_click/ui_click_01 \
-  --output-dir <output-dir>
+  --output-dir ./outputs/sfx
 ```
 
-Results carry a `kind`. Names and tags are mostly Chinese; every search word must match. Filter with `--kind synth|model` and `--category`, and page with `--offset`.
+- `synth` items render locally to WAV using the bundled [SFX Workshop](../sfx/README.md) — free, offline, no API key needed (requires Node.js 18+).
+- `model` items use the account's daily free library quota (shared with the website, resets at Asia/Shanghai midnight; check status with `meowa.py account benefit sfx_library_download`). Previously obtained items (`owned: true`) re-download free.
+- `sfx-download` never spends credits unless `--allow-charge` is explicitly passed. If free quota is exhausted, it reports the overage cost and prints `--idempotency-key` so retrying after user approval never double-counts.
 
-- `synth` sounds are synthesized on this machine by the bundled [SFX Workshop](../sfx/README.md) and saved as WAV. They are free, need no account, and work offline with Node.js 18+.
-- `model` sounds are finished audio files (OGG, MP3, or WAV) from the Meowa library and need the API key. Each account has a daily number of free sounds; `sfx-library-download` reports `used_today`, `free_remaining`, `charged`, and `owned` for every sound.
-  - The daily count is shared with the Meowa website: sounds the user favorites or saves there count too. For members, the Skill's daily free sounds include those website favorites and saves; for non-members, one daily allowance covers the website and the Skill together. The command reports the current numbers, and the day resets at midnight Asia/Shanghai time.
-  - A sound the user has already obtained once, by downloading, favoriting, or saving it, belongs to them. Getting it again on any later day is free and not counted (`owned: true`), even when the day's free sounds are used up. Tell the user this before asking them to spend credits on a sound they already have.
-
-The command never spends credits unless told to. When the free downloads are used up it stops and prints the credit cost per sound; ask the user, then rerun with `--allow-charge` and the printed `--operation-id` so sounds already counted are not counted again. Keep the same `--operation-id` when retrying after a network failure too. If the service is unreachable, search still returns the bundled synthesized sounds.
-
-## Sound effects
-
-Create one sound:
+## AI Sound Effects (`meowa.py audio sfx-generate`)
 
 ```bash
-python3 skills/game-assets/meowart_api.py sound-run \
+# Single SFX (0.5s or integer 1..10s)
+python3 skills/game-assets/meowa.py audio sfx-generate \
   --prompt "A short bright crystal pickup chime with a soft magical tail" \
-  --duration 2 \
-  --output-dir <output-dir>
-```
+  --duration 2 --output-dir ./outputs/chime
 
-Create a coherent pack:
-
-```bash
-python3 skills/game-assets/meowart_api.py sound-run \
+# Coherent pack (--sound-pack and --variants are mutually exclusive)
+python3 skills/game-assets/meowa.py audio sfx-generate \
   --prompt "Wooden UI clicks for hover, confirm, cancel, locked, and error states" \
-  --sound-pack \
-  --count 5 \
-  --duration 0.5 \
-  --output-dir <output-dir>
+  --sound-pack --count 5 --duration 0.5 --output-dir ./outputs/ui-clicks
 ```
 
-Create variants of one sound with `--variants`. `--sound-pack` and `--variants` are mutually exclusive. Add `--loop` only when the final effect must loop continuously.
+- Keep gameplay SFX around 1–2 seconds; add `--loop` only when continuous looping is required.
+- `--normalize` (default true) normalizes output to `--target-peak-db -3.0` (`--max-gain-db 36.0`).
 
-Duration may be 0.5 seconds or an integer from 1 through 10 seconds. Count applies only to packs or variants, may be from 1 through 10, and defaults to 4. Keep prompts concrete: source, material, action, intensity, perspective, ambience, tail, and loop requirement.
+## Game Music & Music Remix
 
-The skill never requests or accepts a third-party audio-service credential. Authentication and audio implementation remain server-managed.
-
-## Music
-
-Draft a music direction without rendering audio:
+- **Generate music (`--mode full` default, `demo` 30s preview, or `prompt_only` direction draft):**
 
 ```bash
-python3 skills/game-assets/meowart_api.py music-run \
-  --prompt "Warm pastoral exploration theme with wooden flute, pizzicato strings, and gentle hand percussion" \
-  --output-dir <output-dir>
-```
-
-Render a track:
-
-```bash
-python3 skills/game-assets/meowart_api.py music-run \
+python3 skills/game-assets/meowa.py audio music \
   --prompt "Tense clockwork boss theme with driving strings, metallic percussion, and a clear loop point" \
-  --output-mode pro \
-  --output-dir <output-dir>
+  --mode full --output-dir ./outputs/boss-bgm
 ```
 
-Use `--output-mode demo` only when the user explicitly wants the web product's preview mode. Repeat `--reference-image` when visual references should influence mood or instrumentation.
+A 30s `demo` preview cannot be extended into the same 3-minute track later; render `--mode full` directly when a full track is needed. Repeat `--ref` for visual mood references.
 
-## Speech (TTS)
-
-Speak one character line:
+- **Remix existing music (`meowa.py audio music-remix`):**
 
 ```bash
-python3 skills/game-assets/meowart_api.py tts-run \
-  --text "一闪一闪亮晶晶，满天都是小星星。" \
+python3 skills/game-assets/meowa.py audio music-remix \
+  --source ./theme.wav \
+  --prompt "Transform into an upbeat chiptune battle variation" \
+  --mode style_remix \
+  --denoise-opening \
+  --output-dir ./outputs/theme-remix
+```
+
+Supported `--mode` values: `auto`, `style_remix` (default), `adaptive_pair` (2× credits, dual-track output), `mode_shift`, `reharmonize`, `meter_change`, `add_vocals`, `remove_vocals`, `continuation`. Optional `--lyrics` (≤ 2000 chars).
+
+## Speech (TTS) & Voice Cloning
+
+- **Described voice (`meowa.py audio tts`):**
+
+```bash
+python3 skills/game-assets/meowa.py audio tts \
+  --text "今天天气真不错，我们一起出去玩吧！" \
   --voice "可爱的小女孩，明亮欢快" \
-  --language Chinese \
-  --output-dir <output-dir>
-```
-
-`--text` is the exact line to speak, counted after trimming, up to 200 characters; longer scripts must be split into one job per line. `--voice` is a natural-language voice description and defaults to `可爱的小女孩，明亮欢快`, the same default the web Speech Generation tab opens with. `--language` defaults to `Chinese` and accepts `Auto`, `English`, `Japanese`, `Korean`, `French`, `German`, `Spanish`, `Portuguese`, `Russian`, or `Italian`.
-
-Add `--optimize-prompt` to mirror the web **AI polish** button (free, description mode only). It first adds natural punctuation and pauses to `--text` without changing any word, and expands a short `--voice` hint such as `女孩，可爱` into a full voice description (gender/age, pitch, pace, timbre, emotion, use), then synthesizes with the polished values. The speech model does not support inline emotion tags such as `[excited]`; emotion is expressed through the voice description instead.
-
-```bash
-python3 skills/game-assets/meowart_api.py tts-run \
-  --text "今天天气真不错我们一起出去玩吧" \
-  --voice "女孩，可爱" \
+  --language zh \
   --optimize-prompt \
-  --output-dir <output-dir>
+  --output-dir ./outputs/line-01
 ```
 
-Speech jobs belong to a project. Pass `--project-id` (and optionally `--thread-id`) to reuse an existing project; omit it to create one titled by `--project-title`. Cost is 1 credit per 10 characters with a 2-credit minimum; English / EN is billed per whitespace-separated word instead of per character. Lines are capped at 200 characters. Recover an interrupted job with `tts-poll --job-id <job-id>`; recovery never resubmits or charges again.
+- `--text`: up to 200 trimmed characters per job.
+- `--language`: ISO code (`auto|zh|en|ja|ko|fr|de|es|pt|ru|it`, default `zh`; full names like `Chinese`/`English` are normalized automatically).
+- `--optimize-prompt` (default false) runs `POST /api/v2/tts/polish-prompt` (free) to polish punctuation and expand brief voice hints before synthesis. Or run `meowa.py audio tts-prompt` directly to review before speaking.
+- Billing: 1 credit per 10 characters (2-credit minimum); English (`en`) bills per whitespace-separated word.
 
-### Clone a voice from reference audio
-
-Add `--reference-audio` to the same command to imitate an existing voice instead of describing one:
-
-```bash
-python3 skills/game-assets/meowart_api.py tts-run \
-  --text "一闪一闪亮晶晶，满天都是小星星。" \
-  --reference-audio ./voice/line-01.wav \
-  --reference-audio ./voice/line-02.mp3 \
-  --language ZH \
-  --output-dir <output-dir>
-```
-
-Repeat `--reference-audio` for up to 5 clips (`mp3`, `wav`, `m4a`, `aac`, `flac`, `ogg`, `opus`, `webm`, `mp4`, 25 MB each). Clips are joined in the given order into one reference track that must last 1 to 300 seconds; use clean speech of the target voice without music. In this mode `--voice` must be omitted, and `--language` accepts `ZH`, `EN`, `JA`, `ES`, or `AR` (`Chinese`, `English`, `Japanese`, and `Spanish` are accepted as aliases, so the default `Chinese` becomes `ZH`). Optional `--emotion` is a short natural-language emotion prompt (default empty, up to 200 characters). `--emotion-intensity` is 0 to 1 and defaults to `0.5`, matching the web Voice Clone tab. Pricing, the 200-character line limit, and `tts-poll` recovery are the same as description mode.
+- **Voice cloning (`meowa.py audio voice-clone`):**
 
 ```bash
-python3 skills/game-assets/meowart_api.py tts-run \
+python3 skills/game-assets/meowa.py audio voice-clone \
   --text "勇者啊，前方的洞穴里藏着传说中的宝藏。" \
-  --reference-audio ./voice/line-01.wav \
-  --language ZH \
-  --emotion "坚定" \
-  --emotion-intensity 0.8 \
-  --output-dir <output-dir>
+  --ref ./voice/line-01.wav --ref ./voice/line-02.mp3 \
+  --language zh \
+  --emotion "坚定" --emotion-intensity 0.8 \
+  --output-dir ./outputs/clone-01
 ```
 
-## Validate
+Accepts 1–5 clean reference clips (`mp3|wav|m4a|aac|flac|ogg|opus|webm|mp4`, ≤ 25 MB each, 1–300s joined). `--language` supports `zh|en|ja|es|ar`.
 
-- Confirm every audio file opens and has the expected duration.
-- Listen for clipping, abrupt tails, unintended silence, and obvious seams.
-- For loops, test the end-to-start transition in a repeating player.
-- For packs, confirm each file is distinct and named or ordered consistently.
+## Post-Processing & Validation
+
+- Check every exported clip for leading silence, clipping, abrupt tails, and duration.
+- For looping tracks/SFX, trim leading silence and cut at zero-crossings to eliminate loop clicks; test playback through at least two cycles.
 - Deliver only files listed in `final_outputs.json`.

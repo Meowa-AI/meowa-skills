@@ -23,71 +23,71 @@
 先以风格和角色设计为目标，不在提示词里承诺最终精确尺寸：
 
 ```bash
-python3 skills/game-assets/meowart_api.py general-image-run \
-  --generation-model image-2.5 \
+python3 skills/game-assets/meowa.py image generate \
+  --model image-2.5 \
   --prompt "像素风格，单个全身银甲骑士，红色披风，侧面持剑，轮廓清晰，纯色背景，无文字" \
   --resolution 1K --aspect-ratio 1:1 \
   --output-dir ./outputs/knight-design
 ```
 
-可将模型换成 `nano-banana` 比较设计效果；需要保持已有形象时加 `--reference-image <reference.png>`。选出满意的角色图，再做完美像素化：
+可将模型换成 `nano-banana` 比较设计效果；需要保持已有形象时加 `--ref <reference.png>`。选出满意的角色图，再做完美像素化：
 
 ```bash
-python3 skills/game-assets/meowart_api.py pixelate-run \
-  --image-file <approved-pixel-style-character.png> \
+python3 skills/game-assets/meowa.py pixel pixelate \
+  --source <approved-pixel-style-character.png> \
   --output-dir ./outputs/knight-pixelated
 ```
 
-逐个角色处理，检查网格、轮廓和真实尺寸。检测可能失败或得到不适合动画的尺寸；此时重新选择角色路线，不把普通缩小当成完美像素化。详见 [像素清理](../../references/pixel-and-hd-assets.md#standalone-pixelation)。
+逐个角色处理，检查网格、轮廓和真实尺寸。检测可能失败或得到不适合动画的尺寸；此时重新选择角色路线，不把普通缩小当成完美像素化。详见 [像素清理](../../references/pixel-and-hd-assets.md)。
 
 ### 方案 2：高清设计（可选）→ 像素模板
 
 想先探索造型时，用通用生成把设计做满意：
 
 ```bash
-python3 skills/game-assets/meowart_api.py general-image-run \
-  --generation-model image-2.5 \
+python3 skills/game-assets/meowa.py image generate \
+  --model image-2.5 \
   --prompt "高清游戏角色设计，单个全身银甲骑士，红色披风，侧面持剑，轮廓清楚、色块简洁、减少碎纹理，纯色背景，无文字" \
   --output-dir ./outputs/knight-hd-design
 
-python3 skills/game-assets/meowart_api.py pixel-gen-template-info
+python3 skills/game-assets/meowa.py pixel templates
 ```
 
-从当前目录中选择角色模板：复杂造型优先 128px，小角色优先 64px。展示候选的风格、尺寸和预览；用户已指定模板则直接使用，否则遵循 [模板选择规则](../../SKILL.md#choose-general-generation-or-a-template)，不要猜模板名。
+从当前目录中选择角色模板：复杂造型优先 128px，小角色优先 64px。展示候选的风格、尺寸和预览；用户已指定模板则直接使用，否则遵循 [模板选择规则](../../SKILL.md)，不要猜模板名。
 
 ```bash
-python3 skills/game-assets/meowart_api.py pixel-gen-run \
-  --template-name <chosen-character-template> \
-  --requirement "单个银甲骑士，红色披风，侧面持剑，保留参考图的盔甲和配色" \
-  --reference-file <approved-hd-character.png> \
+python3 skills/game-assets/meowa.py pixel template-generate \
+  --template <chosen-character-template> \
+  --prompt "单个银甲骑士，红色披风，侧面持剑，保留参考图的盔甲和配色" \
+  --ref <approved-hd-character.png> \
   --output-dir ./outputs/knight-template
 ```
 
-已有参考图可以直接传入，不必先生成高清图。没有参考图时，省略 `--reference-file`，并把需求改为独立的角色描述，纯提示词也能驱动模板。模板输出已经像素化，不再串联 `pixelate-run`。
+已有参考图可以直接传入，不必先生成高清图。没有参考图时，省略 `--ref`，并把需求改为独立的角色描述，纯提示词也能驱动模板。模板输出已经像素化，不再串联 `pixel pixelate`。
 
 ### 方案 3：精确像素生成，自定义宽高
 
 ```bash
-python3 skills/game-assets/meowart_api.py custom-size-pixel-gen-run \
+python3 skills/game-assets/meowa.py pixel exact-size \
   --prompt "单个侧面银甲骑士，红色披风，简洁色块，减少盔甲碎纹理" \
   --width 48 --height 80 \
   --output-dir ./outputs/knight-custom-size
 ```
 
-要保持已有角色形象，可用 `--reference-image <character-3d.png>` 传入高清 3D 风格参考。用于单个对象，不用于资产包。固定模板的风格、尺寸和数量都匹配时可优先方案 2；也可用本方案对照。验收实际尺寸和角色比例，不能仅凭传入宽高就宣布成功。详见 [精确像素生成](../../references/pixel-and-hd-assets.md#custom-size-pixel-generation)。
+要保持已有角色形象，可用 `--ref <character-3d.png>` 传入高清 3D 风格参考。用于单个对象，不用于资产包。固定模板的风格、尺寸和数量都匹配时可优先方案 2；也可用本方案对照。验收实际尺寸和角色比例，不能仅凭传入宽高就宣布成功。详见 [精确像素生成](../../references/pixel-and-hd-assets.md)。
 
 ### 方案 4：自由画布，超大像素尺寸
 
 网页在像素模式选择自由画布、`xlarge` 和所需比例。CLI 的等价入口已经内置 `xlarge`，无需也不支持另传 `--size xlarge`：
 
 ```bash
-python3 skills/game-assets/meowart_api.py pixel-universal-gen-run \
+python3 skills/game-assets/meowa.py pixel general \
   --prompt "单个全身重甲骑士，复杂披风和盔甲，像素风格，纯色背景" \
   --view standard --aspect-ratio 3:4 \
   --output-dir ./outputs/knight-xlarge
 ```
 
-可选比例以当前 `--help` 为准；需要参考图可加 `--reference-image`。`xlarge` 选择的是生成画布，不保证角色占满画面或任意指定像素宽高。
+可选比例以当前 `--help` 为准；需要参考图可加 `--ref`。`xlarge` 选择的是生成画布，不保证角色占满画面或任意指定像素宽高。
 
 大图能否进入 Pixel 动画，按[像素动画约束](#3-动画制作与像素专属约束)判断，不把 `xlarge` 当作动画兼容保证。
 
@@ -104,13 +104,13 @@ python3 skills/game-assets/meowart_api.py pixel-universal-gen-run \
 
 母版通过后，按[通用动画制作流程](animation-production.md)先确认背景用途。采用绿幕时，**填充绿幕前必须先去背景并验收透明边缘**，避免原背景和杂边被带入动画，造成大量边缘残留；已有干净透明图无需重复抠图。姿态编辑后也要重新检查，具体按[动画输入背景准备](animation-production.md#先准备透明角色图再填充绿幕)执行。
 
-1. [姿态与首尾帧](animation-production.md#1-准备动作姿态与首尾帧)：万能编辑使用 `--mode pixel`；先验收动作起始姿势，变身或特效需要限定终点时准备尾帧。
+1. [姿态与首尾帧](animation-production.md#1-准备动作姿态与首尾帧)：万能编辑使用 `--style-mode pixel`；先验收动作起始姿势，变身或特效需要限定终点时准备尾帧。
 2. [画布与留白](animation-production.md#2-按动作方向选择画布与留白)：按动作轨迹决定比例、四向空间、角色尺度与锚点；同段首尾帧尺寸一致，不同动作无需套同一最大方形画布。
-3. [生成小样](animation-production.md#4-生成小样高帧率与分辨率)：使用 `meowa-animation-run --style-mode pixel`，按背景与用途选择高帧率及去背景方案；提高生成分辨率可改善动作清晰度和像素稳定性，不需要先放大角色原始像素。
+3. [生成小样](animation-production.md#4-生成小样高帧率与分辨率)：使用 `meowa.py anim v2 --style-mode pixel`，按背景与用途选择高帧率及去背景方案；提高生成分辨率可改善动作清晰度和像素稳定性，不需要先放大角色原始像素。
 4. [动作验收](animation-production.md#6-动画校验先整体动作与画布再看细节)：先看整体动作、运动范围和裁切，再看角色稳定与局部像素；代表小样通过后才扩展同类动作。
 5. 按用途做[连续动作或分段拼接](animation-production.md#5-连续动作与分段拼接)、[循环整理](animation-production.md#7-循环动作整理)，最后[抠图与交付](animation-production.md#8-抠图复核和交付)。同一角色整套交付前，必须按[跨动作锚点验收](animation-alignment.md)检查连续切换，有 padding 偏移时用固定平移加边矫正，已对齐则不重复处理。
 
-**Pixel 输入尺寸与留白：** V2 最终输入最长边（含留白）不超过 320px。可动画角色内容尽量在 128×128 内；64px 角色可优先尝试 128×128 以内的动作画布，再按实际动作调整，不作为硬性尺寸。旧入口 Standard／Advanced 的限制不同，见[动画能力参数](../../references/animation-and-video.md#how-to-create-a-high-quality-animation)。超限大图应回到模板或精确像素路线准备适合动画的版本；若要保留超大图，可明确选择 HD 动画并另验收像素边缘，不能静默切换。
+**Pixel 输入尺寸与留白：** V2 最终输入最长边（含留白）不超过 320px。可动画角色内容尽量在 128×128 内；64px 角色可优先尝试 128×128 以内的动作画布，再按实际动作调整，不作为硬性尺寸。旧入口 Standard／Advanced 的限制不同，见[动画能力参数](../../references/animation-and-video.md)。超限大图应回到模板或精确像素路线准备适合动画的版本；若要保留超大图，可明确选择 HD 动画并另验收像素边缘，不能静默切换。
 
 **Pixel 处理与最终复核：** 加留白不重采样角色，不通过平滑缩小腾空间。裁帧或裁边时保持原像素、整段一致的画布和锚点，不逐帧紧裁造成抖动。抠图检查硬边、绿色残边及半透明特效，不能把有意义的软 alpha 全部二值化。用最近邻整数倍预览并按实际游戏尺度判断像素抖动、轮廓和细节稳定性；再核对尺寸、帧数、时序、循环和独立音频，登记验收后的最终产物。
 

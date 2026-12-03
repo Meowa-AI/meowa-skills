@@ -1,0 +1,686 @@
+"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
+from __future__ import annotations
+
+import argparse
+from typing import Any
+from urllib.parse import quote
+
+from api.client import (
+    CliUsageError,
+    MeowaClient,
+    add_common_execution_args,
+    build_common_job_fields,
+    is_asset_id,
+    normalize_language,
+    parse_json_arg,
+)
+
+_PADDING_ALIGNMENTS = (
+    "top-left", "top", "top-right",
+    "left", "center", "right",
+    "bottom-left", "bottom", "bottom-right",
+)
+
+
+class _TrackExplicit(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
+        setattr(namespace, self.dest, values)
+        explicit: set[str] = getattr(namespace, "_explicit_args", None) or set()
+        explicit.add(self.dest)
+        setattr(namespace, "_explicit_args", explicit)
+
+
+def _was_explicit(args: argparse.Namespace, name: str) -> bool:
+    return name in (getattr(args, "_explicit_args", None) or set())
+
+
+def _add_padding_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--padding", type=int, default=0, help="Uniform source canvas padding pixels (default: 0).")
+    parser.add_argument("--padding-alignment", choices=_PADDING_ALIGNMENTS, default="center", help="Padding anchor alignment (default: center).")
+    parser.add_argument("--padding-top", type=int, default=0, help="Top padding pixels.")
+    parser.add_argument("--padding-bottom", type=int, default=0, help="Bottom padding pixels.")
+    parser.add_argument("--padding-left", type=int, default=0, help="Left padding pixels.")
+    parser.add_argument("--padding-right", type=int, default=0, help="Right padding pixels.")
+
+
+def _build_source_padding(args: argparse.Namespace) -> dict[str, Any] | None:
+    uniform = int(getattr(args, "padding", 0) or 0)
+    sides = {
+        "top": int(getattr(args, "padding_top", 0) or 0),
+        "bottom": int(getattr(args, "padding_bottom", 0) or 0),
+        "left": int(getattr(args, "padding_left", 0) or 0),
+        "right": int(getattr(args, "padding_right", 0) or 0),
+    }
+    has_directional = any(v > 0 for v in sides.values())
+    if uniform <= 0 and not has_directional:
+        return None
+    if uniform > 0 and has_directional:
+        raise CliUsageError(
+            "Cannot combine uniform --padding with directional --padding-top/bottom/left/right."
+        )
+    if uniform > 0:
+        return {
+            "enabled": True,
+            "pixels": uniform,
+            "alignment": args.padding_alignment,
+        }
+    return {
+        "enabled": True,
+        "alignment": args.padding_alignment,
+        **sides,
+    }
+
+
+def register(subparsers: argparse._SubParsersAction) -> None:
+    p = subparsers.add_parser("anim", help="Frame animation V2 (default), Omni-Reference, V1 classic, keyframes, and frame editing.")
+    sp = p.add_subparsers(dest="action", required=True, metavar="<action>")
+
+    # 1. v2
+    v2 = sp.add_parser("v2", help="Generate Frame Animation V2 (first frame, first+last frame, or local region).")
+    v2.add_argument("--first-frame", required=True, help="First-frame character/sprite image path or V2 asset_id.")
+    v2.add_argument("--last-frame", default=None, help="Optional last-frame image path or asset_id (mutually exclusive with --local-region).")
+    v2.add_argument("--prompt", required=True, help="Action motion description.")
+    v2.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
+    v2.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p", help="Resolution tier (default: 480p).")
+    v2.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha edge mode (pixel default: sharp; hd default: soft).")
+    v2.add_argument("--frames", action=_TrackExplicit, type=int, choices=(8, 16, 24, 32), default=16, help="Output frames (default: 16; with --last-frame default: 24).")
+    v2.add_argument("--duration", action=_TrackExplicit, type=int, default=None, help="Optional explicit duration in seconds (1..4; overrides --frames).")
+    v2.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium", help="Animation quality (pixel default: medium; hd default: standard).")
+    v2.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop", help="Loop mode (default: loop).")
+    v2.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
+    v2.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (default: 16).")
+    v2.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; standard removal default: #c6c6c6).")
+    v2.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=None, help="Enable high frame rate (default: false; local-region default: true).")
+    v2.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale final animation back to input dimensions (default: false).")
+    v2.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False, help="Generate synchronized WAV audio (default: false).")
+    v2.add_argument("--audio-description", default="", help="Optional brief description of main sound effect.")
+    v2.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=None, help="Polish prompt via /v2/generate/polish-prompt before submitting (default: true; disabled automatically with --idempotency-key; pass --no-optimize-prompt to submit verbatim).")
+    v2.add_argument("--language", default="zh", help="Language ISO code for prompt optimization (default: zh).")
+    v2.add_argument("--local-region", default="", help="Optional local_region JSON {x,y,width,height} or @file.")
+    v2.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging or enqueuing (default: false).")
+    v2.add_argument("--job-name", default="", help="Optional display label.")
+    _add_padding_args(v2)
+    add_common_execution_args(v2)
+    v2.set_defaults(handler=_handle_v2)
+
+    # 2. v2-prompt
+    v2p = sp.add_parser("v2-prompt", help="Polish a Frame Animation V2 action prompt.")
+    v2p.add_argument("--first-frame", required=True, help="First-frame image path or asset_id.")
+    v2p.add_argument("--last-frame", default=None, help="Optional last-frame image path or asset_id.")
+    v2p.add_argument("--prompt", required=True, help="Initial action prompt.")
+    v2p.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel")
+    v2p.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p")
+    v2p.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp")
+    v2p.add_argument("--frames", action=_TrackExplicit, type=int, choices=(8, 16, 24, 32), default=16)
+    v2p.add_argument("--duration", action=_TrackExplicit, type=int, default=None)
+    v2p.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium")
+    v2p.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop")
+    v2p.add_argument("--remove-bg", choices=("none", "standard"), default="none")
+    v2p.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16)
+    v2p.add_argument("--bg-color", action=_TrackExplicit, default="#00b140")
+    v2p.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=None)
+    v2p.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False)
+    v2p.add_argument("--audio-description", default="")
+    v2p.add_argument("--local-region", default="")
+    v2p.add_argument("--language", default="zh", help="Output language ISO code (default: zh).")
+    _add_padding_args(v2p)
+    add_common_execution_args(v2p, with_job_controls=False)
+    v2p.set_defaults(handler=_handle_v2_prompt)
+
+    # 3. omni-ref
+    om = sp.add_parser("omni-ref", help="Frame Animation V2 Omni-Reference (0..1 video + 0..3 images with @ references).")
+    om.add_argument("--ref-video", action="append", default=[], help="Reference video/GIF/WebP path or asset_id (0..1).")
+    om.add_argument("--ref-image", action="append", default=[], help="Reference image path or asset_id (0..3, repeatable).")
+    om.add_argument("--prompt", required=True, help="Edit intent / motion instruction.")
+    om.add_argument("--video-description", default="", help="Optional reference video description.")
+    om.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (omitted with video matches source duration).")
+    om.add_argument("--bg-color", default="#00b140", help="Background hex color (default: #00b140).")
+    om.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
+    om.add_argument("--resolution", choices=("480p", "720p"), default="480p", help="Resolution tier (default: 480p).")
+    om.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
+    om.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16, help="Removal batch size (default: 16).")
+    om.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha mode (pixel default: sharp; hd default: soft).")
+    om.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=False, help="Enable high frame rate (default: false).")
+    om.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale back to input size (default: false).")
+    om.add_argument("--output-size-reference", choices=("auto", "custom", "video:1", "image:1", "image:2", "image:3"), default="auto", help="Output size reference (default: auto).")
+    om.add_argument("--width", type=int, default=None, help="Custom output width (when --output-size-reference custom).")
+    om.add_argument("--height", type=int, default=None, help="Custom output height (when --output-size-reference custom).")
+    om.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging.")
+    _add_padding_args(om)
+    add_common_execution_args(om)
+    om.set_defaults(handler=_handle_omni_ref)
+
+    # 4. omni-ref-prompt
+    omp = sp.add_parser("omni-ref-prompt", help="Prepare/polish editable prompt for Omni-Reference animation.")
+    omp.add_argument("--ref-video", action="append", default=[], help="Reference video/GIF/WebP (0..1).")
+    omp.add_argument("--ref-image", action="append", default=[], help="Reference image (0..3, repeatable).")
+    omp.add_argument("--prompt", required=True, help="Edit intent.")
+    omp.add_argument("--video-description", default="")
+    omp.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2)
+    omp.add_argument("--bg-color", default="#00b140")
+    omp.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel")
+    omp.add_argument("--resolution", choices=("480p", "720p"), default="480p")
+    omp.add_argument("--remove-bg", choices=("none", "standard"), default="none")
+    omp.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16)
+    omp.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp")
+    omp.add_argument("--output-size-reference", choices=("auto", "custom", "video:1", "image:1", "image:2", "image:3"), default="auto")
+    omp.add_argument("--width", type=int, default=None)
+    omp.add_argument("--height", type=int, default=None)
+    omp.add_argument("--language", default="zh", help="Output language ISO code (zh|en; default: zh).")
+    _add_padding_args(omp)
+    add_common_execution_args(omp, with_job_controls=False)
+    omp.set_defaults(handler=_handle_omni_ref_prompt)
+
+    # 5. v1
+    v1 = sp.add_parser("v1", help="Generate classic Frame Animation V1 from a single still sprite.")
+    v1.add_argument("--source", required=True, help="Source sprite path or asset_id.")
+    v1.add_argument("--prompt", default="", help="Motion description.")
+    v1.add_argument("--engine", choices=("pixel-engine-v1.1", "frame-engine-v1.1"), default="pixel-engine-v1.1", help="Animation V1 engine (default: pixel-engine-v1.1).")
+    v1.add_argument("--style-mode", choices=("pixel", "hd"), default=None, help="Optional explicit style mode.")
+    v1.add_argument("--intelligence", choices=("standard", "advanced"), default="standard", help="Intelligence tier (default: standard).")
+    v1.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=True, help="Optimize motion prompt (default: true).")
+    v1.add_argument("--negative-prompt", default=None, help="Optional negative prompt.")
+    v1.add_argument("--frames", type=int, choices=tuple(range(3, 17)), default=8, help="Output frame count (default: 8).")
+    v1.add_argument("--seed", type=int, default=None, help="Optional deterministic seed.")
+    v1.add_argument("--output-format", choices=("spritesheet", "webp", "gif"), default="spritesheet", help="Primary output format (default: spritesheet).")
+    v1.add_argument("--animation-type", default="other", help="Animation category (default: other).")
+    v1.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="advanced", help="Background removal (default: advanced).")
+    _add_padding_args(v1)
+    add_common_execution_args(v1)
+    v1.set_defaults(handler=_handle_v1)
+
+    # 6. v1-prompt
+    v1p = sp.add_parser("v1-prompt", help="Polish a classic Frame Animation V1 motion prompt.")
+    v1p.add_argument("--source", required=True, help="Source sprite path or asset_id.")
+    v1p.add_argument("--prompt", default="", help="Initial prompt.")
+    v1p.add_argument("--engine", choices=("pixel-engine-v1.1", "frame-engine-v1.1"), default="pixel-engine-v1.1")
+    v1p.add_argument("--style-mode", choices=("pixel", "hd"), default=None)
+    v1p.add_argument("--intelligence", choices=("standard", "advanced"), default="standard")
+    _add_padding_args(v1p)
+    add_common_execution_args(v1p, with_job_controls=False)
+    v1p.set_defaults(handler=_handle_v1_prompt)
+
+    # 7. keyframes
+    kf = sp.add_parser("keyframes", help="Generate V1 controlled animation from multiple explicit keyframes.")
+    kf.add_argument("--keyframe", action="append", default=[], help="Keyframe spec FRAME_INDEX=PATH_OR_ID[:STRENGTH] (repeatable).")
+    kf.add_argument("--keyframes-json", default="", help="Alternative JSON array or @file of [{frame_index, asset_id|path, strength?}].")
+    kf.add_argument("--prompt", default="", help="Transition description.")
+    kf.add_argument("--engine", choices=("", "pixel-engine-v1.1", "frame-engine-v1.1"), default="", help="Optional V1 engine override.")
+    kf.add_argument("--style-mode", choices=("pixel", "hd"), default=None)
+    kf.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=True)
+    kf.add_argument("--frames", type=int, choices=(6, 8, 10, 12, 16, 20), default=8, help="Total frames (default: 8).")
+    kf.add_argument("--negative-prompt", default="blurry, distorted")
+    kf.add_argument("--seed", type=int, default=None)
+    kf.add_argument("--output-format", choices=("spritesheet", "webp", "gif"), default="spritesheet")
+    kf.add_argument("--animation-type", default="other")
+    kf.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="advanced")
+    _add_padding_args(kf)
+    add_common_execution_args(kf)
+    kf.set_defaults(handler=_handle_keyframes)
+
+    # 8. v1-remove-bg
+    v1rb = sp.add_parser("v1-remove-bg", help="Run post-hoc background removal on a finished V1 animation job.")
+    v1rb.add_argument("job_id", help="Completed V1 animation job ID.")
+    v1rb.add_argument("--remove-bg", choices=("standard", "advanced"), default="advanced", help="Removal method (default: advanced).")
+    add_common_execution_args(v1rb)
+    v1rb.set_defaults(handler=_handle_v1_remove_bg)
+
+    # 9. frame-edit
+    fe = sp.add_parser("frame-edit", help="Reskin an existing GIF/WebP animation frame-by-frame while preserving timing.")
+    fe.add_argument("--source", required=True, help="Animated GIF/WebP path or asset_id.")
+    fe.add_argument("--ref", action="append", default=[], help="Optional style/appearance reference images (repeatable).")
+    fe.add_argument("--prompt", default="", help="Appearance edit instructions.")
+    fe.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
+    fe.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="advanced", help="Background removal (default: advanced).")
+    fe.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging.")
+    fe.add_argument("--job-name", default="", help="Optional display label.")
+    add_common_execution_args(fe)
+    fe.set_defaults(handler=_handle_frame_edit)
+
+
+def _v2_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fields: bool) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    local_region = parse_json_arg(args.local_region, label="local_region")
+    first_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.first_frame, kind="image", project_id=project_id)
+    last_id = None if (quote_only or not args.last_frame) else client.ensure_asset_id(args.last_frame, kind="image", project_id=project_id)
+
+    alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
+    quality = args.quality if _was_explicit(args, "quality") else ("standard" if args.style_mode == "hd" else "medium")
+    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg == "standard" else "#00b140")
+    high_frame_rate = (
+        bool(args.high_frame_rate)
+        if args.high_frame_rate is not None
+        else (local_region is not None)
+    )
+    if _was_explicit(args, "duration") and args.duration is not None:
+        duration_seconds = int(args.duration)
+    elif _was_explicit(args, "frames"):
+        duration_seconds = max(1, int(args.frames) // 8)
+    elif local_region is not None:
+        duration_seconds = 3
+    elif args.last_frame:
+        duration_seconds = 3
+    else:
+        duration_seconds = max(1, int(args.frames) // 8)
+
+    body: dict[str, Any] = {
+        **(build_common_job_fields(args) if include_job_fields else ({} if not project_id else {"project_id": project_id})),
+        "first_frame_asset_id": first_id,
+        "prompt": args.prompt,
+        "audio_enabled": args.audio_enabled,
+        "audio_description": args.audio_description,
+        "style_mode": args.style_mode,
+        "resolution": args.resolution,
+        "alpha_mode": alpha_mode,
+        "duration_seconds": duration_seconds,
+        "quality": quality,
+        "animation_mode": args.animation_mode,
+        "remove_bg_method": args.remove_bg,
+        "remove_bg_batch_size": args.remove_bg_batch_size,
+        "background_color": bg_color,
+        "high_frame_rate": high_frame_rate,
+    }
+    if last_id:
+        body["last_frame_asset_id"] = last_id
+    padding = _build_source_padding(args)
+    if padding is not None:
+        body["source_padding"] = padding
+    if local_region is not None:
+        body["local_region"] = local_region
+    return body
+
+
+def _handle_v2(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    idem = str(getattr(args, "idempotency_key", None) or "").strip()
+    if idem and args.optimize_prompt is True and not quote_only and not args.dry_run:
+        raise CliUsageError(
+            "--optimize-prompt cannot be combined with --idempotency-key because prompt polishing "
+            "is non-deterministic across retries. Run `meowa.py anim v2-prompt` first, then submit "
+            "the polished prompt verbatim with --idempotency-key and --no-optimize-prompt."
+        )
+    should_optimize = (
+        bool(args.optimize_prompt)
+        if args.optimize_prompt is not None
+        else (not bool(idem))
+    )
+
+    body = _v2_body(client, args, include_job_fields=True)
+    if should_optimize and not quote_only and not args.dry_run:
+        polish_keys = (
+            "first_frame_asset_id",
+            "last_frame_asset_id",
+            "prompt",
+            "audio_enabled",
+            "audio_description",
+            "style_mode",
+            "resolution",
+            "alpha_mode",
+            "duration_seconds",
+            "quality",
+            "animation_mode",
+            "remove_bg_method",
+            "remove_bg_batch_size",
+            "background_color",
+            "source_padding",
+            "local_region",
+            "high_frame_rate",
+            "project_id",
+        )
+        polish_body = {k: body[k] for k in polish_keys if k in body}
+        polish_body["language"] = normalize_language(getattr(args, "language", "zh"), default="zh")
+        _, polished = client.request_json(
+            "POST",
+            "/api/v2/animations/v2/generate/polish-prompt",
+            json_body=polish_body,
+            auth_required=True,
+        )
+        polished_prompt = str(polished.get("prompt") or "").strip()
+        if polished_prompt:
+            body["prompt"] = polished_prompt
+        if args.audio_enabled and not str(args.audio_description or "").strip():
+            polished_audio = str(polished.get("audio_description") or "").strip()
+            if polished_audio:
+                body["audio_description"] = polished_audio
+    body["auto_scale_to_input"] = args.auto_scale_to_input
+    body["dry_run"] = args.dry_run
+    if args.job_name:
+        body["job_name"] = args.job_name
+
+    quote_params: dict[str, Any] | None = None
+    if quote_only:
+        quote_params = dict(body)
+        media_info = client.inspect_media_for_quote(args.first_frame)
+        w, h = media_info.get("width"), media_info.get("height")
+        if isinstance(w, int) and isinstance(h, int) and 1 <= w <= 4096 and 1 <= h <= 4096:
+            quote_params["width"] = w
+            quote_params["height"] = h
+
+    return client.submit_and_run(
+        "/api/v2/animations/v2/generate",
+        body,
+        args=args,
+        operation="animations/v2/generate",
+        quote_params=quote_params,
+        slug_seed="anim-v2",
+        is_paid_submission=not args.dry_run,
+    )
+
+
+def _handle_v2_prompt(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    body = _v2_body(client, args, include_job_fields=False)
+    body["language"] = normalize_language(args.language, default="zh")
+    _, payload = client.request_json(
+        "POST",
+        "/api/v2/animations/v2/generate/polish-prompt",
+        json_body=body,
+        auth_required=True,
+    )
+    return payload
+
+
+def _omni_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fields: bool) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    vid_ids = [] if quote_only else client.ensure_asset_ids(args.ref_video, project_id=project_id)
+    img_ids = [] if quote_only else client.ensure_asset_ids(args.ref_image, kind="image", project_id=project_id)
+    alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
+    duration = args.duration if (_was_explicit(args, "duration") or not args.ref_video) else None
+
+    body: dict[str, Any] = {
+        **(build_common_job_fields(args) if include_job_fields else ({} if not project_id else {"project_id": project_id})),
+        "reference_video_asset_ids": vid_ids,
+        "reference_image_asset_ids": img_ids,
+        "prompt": args.prompt,
+        "video_description": args.video_description,
+        "background_color": args.bg_color,
+        "style_mode": args.style_mode,
+        "resolution": args.resolution,
+        "remove_bg_method": args.remove_bg,
+        "remove_bg_batch_size": args.remove_bg_batch_size,
+        "alpha_mode": alpha_mode,
+        "output_size_reference": args.output_size_reference,
+    }
+    if duration is not None:
+        body["duration_seconds"] = duration
+    if args.width is not None:
+        body["width"] = args.width
+    if args.height is not None:
+        body["height"] = args.height
+    padding = _build_source_padding(args)
+    if padding is not None:
+        body["source_padding"] = padding
+    return body
+
+
+def _handle_omni_ref(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    body = _omni_body(client, args, include_job_fields=True)
+    body["high_frame_rate"] = args.high_frame_rate
+    body["auto_scale_to_input"] = args.auto_scale_to_input
+    body["dry_run"] = args.dry_run
+
+    quote_params: dict[str, Any] | None = None
+    fallback_note = ""
+    if quote_only:
+        quote_params = {
+            **body,
+            "reference_image_count": len(args.ref_image),
+        }
+        if args.ref_video:
+            first_vid = str(args.ref_video[0]).strip()
+            if is_asset_id(first_vid):
+                quote_params["reference_video_asset_ids"] = [first_vid]
+                quote_params.pop("reference_video_count", None)
+                if not _was_explicit(args, "duration") and not client.try_ensure_auth():
+                    fallback_note = (
+                        "Unauthenticated quote could not inspect remote reference video duration; "
+                        "server falls back to 2s default. Configure MEOWA_API_KEY or pass --duration."
+                    )
+            else:
+                quote_params["reference_video_count"] = len(args.ref_video)
+                quote_params.pop("reference_video_asset_ids", None)
+                media_info = client.inspect_media_for_quote(first_vid)
+                probed_dur = media_info.get("duration_seconds")
+                if isinstance(probed_dur, (int, float)) and probed_dur > 0:
+                    quote_params["reference_video_duration_seconds"] = float(probed_dur)
+                elif not _was_explicit(args, "duration"):
+                    fallback_note = (
+                        "Local reference video duration could not be probed; quote uses 2s fallback. "
+                        "Pass --duration or install ffprobe/Pillow for exact cost."
+                    )
+        else:
+            quote_params["reference_video_count"] = 0
+
+    result = client.submit_and_run(
+        "/api/v2/animations/v2/omni-reference",
+        body,
+        args=args,
+        operation="animations/v2/omni-reference",
+        quote_params=quote_params,
+        slug_seed="anim-omni",
+        is_paid_submission=not args.dry_run,
+    )
+    if quote_only and fallback_note and isinstance(result, dict):
+        result = {**result, "estimate_basis": "default_fallback", "estimate_warning": fallback_note}
+    return result
+
+
+def _handle_omni_ref_prompt(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    body = _omni_body(client, args, include_job_fields=False)
+    body["language"] = normalize_language(args.language, default="zh")
+    _, payload = client.request_json(
+        "POST",
+        "/api/v2/animations/v2/omni-reference/polish-prompt",
+        json_body=body,
+        auth_required=True,
+    )
+    return payload
+
+
+def _handle_v1(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    source_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.source, kind="image", project_id=project_id)
+    body: dict[str, Any] = {
+        **build_common_job_fields(args),
+        "source_asset_id": source_id,
+        "prompt": args.prompt,
+        "engine": args.engine,
+        "intelligence": args.intelligence,
+        "optimize_prompt": args.optimize_prompt,
+        "frame_count": args.frames,
+        "output_format": args.output_format,
+        "animation_type": args.animation_type,
+        "remove_bg_method": args.remove_bg,
+    }
+    if args.style_mode:
+        body["style_mode"] = args.style_mode
+    if args.negative_prompt is not None:
+        body["negative_prompt"] = args.negative_prompt
+    if args.seed is not None:
+        body["seed"] = args.seed
+    padding = _build_source_padding(args)
+    if padding is not None:
+        body["source_padding"] = padding
+    return client.submit_and_run(
+        "/api/v2/animations/v1/generate",
+        body,
+        args=args,
+        operation="animations/v1/generate",
+        slug_seed="anim-v1",
+    )
+
+
+def _handle_v1_prompt(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    project_id = getattr(args, "project_id", None)
+    source_id = client.ensure_asset_id(args.source, kind="image", project_id=project_id)
+    body: dict[str, Any] = {
+        "source_asset_id": source_id,
+        "prompt": args.prompt,
+        "engine": args.engine,
+        "intelligence": args.intelligence,
+    }
+    if args.style_mode:
+        body["style_mode"] = args.style_mode
+    if project_id:
+        body["project_id"] = project_id
+    padding = _build_source_padding(args)
+    if padding is not None:
+        body["source_padding"] = padding
+    _, payload = client.request_json("POST", "/api/v2/animations/v1/generate/polish-prompt", json_body=body, auth_required=True)
+    return payload
+
+
+def _handle_keyframes(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    keyframes: list[dict[str, Any]] = []
+    if args.keyframes_json:
+        raw_list = parse_json_arg(args.keyframes_json, label="keyframes_json")
+        if not isinstance(raw_list, list):
+            raise ValueError("--keyframes-json must be a JSON array")
+        for item in raw_list:
+            raw_asset = item.get("asset_id") or item.get("path")
+            aid = "quote-placeholder" if quote_only else client.ensure_asset_id(str(raw_asset), kind="image", project_id=project_id)
+            kf_obj: dict[str, Any] = {"frame_index": int(item["frame_index"]), "asset_id": aid}
+            if item.get("strength") is not None:
+                kf_obj["strength"] = float(item["strength"])
+            keyframes.append(kf_obj)
+    for spec in args.keyframe:
+        if "=" not in spec:
+            raise ValueError(f"invalid --keyframe spec (expected FRAME=PATH[:STRENGTH]): {spec}")
+        idx_str, rest = spec.split("=", 1)
+        strength: float | None = None
+        path_or_id = rest
+        # Only treat trailing :FLOAT as strength when it looks like a numeric suffix (preserves Windows C:\ paths).
+        if ":" in rest:
+            head, tail = rest.rsplit(":", 1)
+            try:
+                strength = float(tail)
+                path_or_id = head
+            except ValueError:
+                strength = None
+        aid = "quote-placeholder" if quote_only else client.ensure_asset_id(path_or_id, kind="image", project_id=project_id)
+        kf_obj = {"frame_index": int(idx_str.strip()), "asset_id": aid}
+        if strength is not None:
+            kf_obj["strength"] = strength
+        keyframes.append(kf_obj)
+    if not keyframes:
+        raise ValueError("at least one --keyframe or --keyframes-json entry is required")
+
+    body: dict[str, Any] = {
+        **build_common_job_fields(args),
+        "keyframes": keyframes,
+        "prompt": args.prompt,
+        "optimize_prompt": args.optimize_prompt,
+        "frame_count": args.frames,
+        "negative_prompt": args.negative_prompt,
+        "output_format": args.output_format,
+        "animation_type": args.animation_type,
+        "remove_bg_method": args.remove_bg,
+    }
+    if args.engine:
+        body["engine"] = args.engine
+    if args.style_mode:
+        body["style_mode"] = args.style_mode
+    if args.seed is not None:
+        body["seed"] = args.seed
+    padding = _build_source_padding(args)
+    if padding is not None:
+        body["source_padding"] = padding
+    return client.submit_and_run(
+        "/api/v2/animations/v1/keyframes",
+        body,
+        args=args,
+        operation="animations/v1/keyframes",
+        slug_seed="anim-keyframes",
+    )
+
+
+def _handle_v1_remove_bg(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    body: dict[str, Any] = {"remove_bg_method": args.remove_bg}
+    idem = getattr(args, "idempotency_key", None)
+    max_credits = getattr(args, "max_credits", None)
+    if idem:
+        body["client_operation_id"] = str(idem).strip()
+    if max_credits is not None:
+        body["max_credits"] = int(max_credits)
+    return client.submit_and_run(
+        f"/api/v2/animations/v1/jobs/{quote(args.job_id.strip(), safe='')}/remove-background",
+        body,
+        args=args,
+        operation="animations/v1/remove-background",
+        slug_seed=f"anim-v1-rmbg-{args.job_id[:8]}",
+    )
+
+
+def _handle_frame_edit(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    source_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.source, project_id=project_id)
+    ref_ids = [] if quote_only else client.ensure_asset_ids(args.ref, kind="image", project_id=project_id)
+    body: dict[str, Any] = {
+        **build_common_job_fields(args),
+        "source_asset_id": source_id,
+        "reference_asset_ids": ref_ids,
+        "prompt": args.prompt,
+        "style_mode": args.style_mode,
+        "remove_bg_method": args.remove_bg,
+        "dry_run": args.dry_run,
+    }
+    if args.job_name:
+        body["job_name"] = args.job_name
+
+    quote_params: dict[str, Any] | None = None
+    fallback_note = ""
+    if quote_only:
+        quote_params = dict(body)
+        media_info = client.inspect_media_for_quote(args.source)
+        fc = media_info.get("frame_count")
+        w, h = media_info.get("width"), media_info.get("height")
+        if isinstance(fc, int) and 1 <= fc <= 500:
+            quote_params["frame_count"] = fc
+        if isinstance(w, int) and isinstance(h, int) and 1 <= w <= 4096 and 1 <= h <= 4096:
+            quote_params["width"] = w
+            quote_params["height"] = h
+        if "frame_count" not in quote_params or "width" not in quote_params:
+            # For an authenticated remote asset ID whose metadata lacks frame_count/dimensions,
+            # use the non-charging dry_run endpoint to decode the exact layout & credit cost.
+            raw_source = str(args.source or "").strip()
+            if is_asset_id(raw_source) and client.try_ensure_auth():
+                dry_body = {
+                    **build_common_job_fields(args),
+                    "source_asset_id": raw_source,
+                    "reference_asset_ids": [r.strip() for r in args.ref if is_asset_id(r)],
+                    "prompt": args.prompt or "dry-run estimate",
+                    "style_mode": args.style_mode,
+                    "remove_bg_method": args.remove_bg,
+                    "dry_run": True,
+                }
+                _, dry_payload = client.request_json(
+                    "POST",
+                    "/api/v2/animations/frame-edit",
+                    json_body=dry_body,
+                    auth_required=True,
+                    is_paid_submission=False,
+                )
+                return dry_payload
+            fallback_note = (
+                "Source animation frame count/dimensions could not be inspected; "
+                "quote uses default 1K layout fallback."
+            )
+
+    result = client.submit_and_run(
+        "/api/v2/animations/frame-edit",
+        body,
+        args=args,
+        operation="animations/frame-edit",
+        quote_params=quote_params,
+        slug_seed="frame-edit",
+        is_paid_submission=not args.dry_run,
+    )
+    if quote_only and fallback_note and isinstance(result, dict):
+        result = {**result, "estimate_basis": "default_fallback", "estimate_warning": fallback_note}
+    return result

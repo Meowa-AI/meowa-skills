@@ -1,0 +1,122 @@
+# Image tools
+
+Use `meowa.py tools <action>` for image post-processing, editing, cloning, consistent upgrades, 8-direction turnarounds, background removal, seamless looping, normal maps, and image analysis.
+
+## Capability Summary
+
+| Capability | Command | Notes |
+|---|---|---|
+| Edit still image (pixel or HD) | `meowa.py tools edit` | Supports `--region-markup`, `--reference-markups`, free native removal on Image 2.5/2.6 |
+| Clone 1/4/9/16/25/36 grid sheet | `meowa.py tools clone` (optional `tools clone-prompt`) | Keeps full grid sheet intact |
+| Consistent upgrades / variants | `meowa.py tools upgrade-prompts` → `tools upgrade` | 1–8 coherent variants from one source |
+| Eight-direction turnaround | `meowa.py tools multi-view` | Still 8-direction sheet (mirrored left/right) |
+| Remove background | `meowa.py tools remove-bg` | Static image, GIF/WebP animation, or MP4 video |
+| Seamless loop (1-axis or 4-way) | `meowa.py tools seamless-loop` | `basic`, `full`, or `texture` (optional `--crop-only`) |
+| AI normal map (static ≤ 512×512) | `meowa.py tools normal-map` | OpenGL normal PNG; start with free `scripts/normal-map.py` first |
+| Image analysis | `meowa.py tools analyze` | Free-form text or custom JSON schema (`standard\|medium\|advanced`) |
+
+## Still-Image Editing (`tools edit`)
+
+```bash
+python3 skills/game-assets/meowa.py tools edit \
+  --source ./hero.png \
+  --prompt "Replace the wooden shield with a round bronze shield while preserving the pose" \
+  --style-mode pixel --model nano-banana --resolution 1K --aspect-ratio auto \
+  --remove-bg standard --output-dir ./outputs/hero-edit
+```
+
+- **Mode defaults:** `--style-mode pixel` → `nano-banana` / `1K`; `--style-mode hd` → `image-2.5` / `2K`.
+- **Background removal:** defaults to `standard` (pass `none` to keep background; Image 2.5/2.6 support `none|standard` free; `advanced` is Nano Banana only).
+- **Pixel flags:** `--strict` (exact structure preservation), `--regional-pixelation` (per-region pixel sizing, mutually exclusive with `--strict`), `--multi-pixelation` / `--no-multi-pixelation` (3 candidates at no extra cost).
+- **Region markup:** `--region-markup @markup.json` and `--reference-markups @refs.json` (max 7).
+- **Mask-guided edit:** For a user-supplied binary mask, call `meowa.py image generate --model nano-banana --ref ./original.png --ref ./mask.png --prompt "..."`.
+
+## Clone Assets (`tools clone`)
+
+```bash
+python3 skills/game-assets/meowa.py tools clone \
+  --ref ./potion.png --count 4 \
+  --prompt "Match reference 1 style and layout; generate 4 distinct potion bottles." \
+  --style-mode pixel --model image-2.5 --quality detailed --resolution 1K \
+  --output-dir ./outputs/potions-4
+```
+
+- `--count`: `1, 4, 9, 16, 25, 36` grid cells (use `--count 1` for a single composite sheet containing N objects).
+- `--skip-prompt-optimization` defaults to **true** (pass `--no-skip-prompt-optimization` or call `tools clone-prompt` explicitly).
+- Defaults: `image-2.5`, `1K`, `detailed`, `--remove-bg standard` (`nano-banana` defaults `--remove-bg` to `none`). For mismatched input dimensions, set `--cell-width`, `--cell-height`, and `--fit-mode pad|crop`.
+
+## Consistent Upgrades & Variants (`tools upgrade`)
+
+```bash
+# Step 1: Draft editable variant prompts (free)
+python3 skills/game-assets/meowa.py tools upgrade-prompts \
+  --source ./sword.png --prompt "Three increasingly ornate weapon tiers" --count 3 --language en
+
+# Step 2: Generate reviewed variants (1–8 repeatable --prompt flags)
+python3 skills/game-assets/meowa.py tools upgrade \
+  --source ./sword.png \
+  --prompt "Reinforced bronze crossguard while preserving style" \
+  --prompt "Engraved silver blade and blue jewel pommel" \
+  --prompt "Ornate golden relic blade with crystal core" \
+  --style-mode pixel --remove-bg none --output-dir ./outputs/sword-tiers
+```
+
+- Mode defaults: `pixel` → `nano-banana` / `1K`; `hd` → `image-2.5` / `2K`; `--remove-bg none`.
+
+## Eight-Direction Turnaround (`tools multi-view`)
+
+```bash
+python3 skills/game-assets/meowa.py tools multi-view \
+  --source ./character.png --style-mode pixel --resolution 1K --direction vertical \
+  --prompt "Walking pose with legs striding apart" --output-dir ./outputs/multiview
+```
+
+- Defaults: `--style-mode hd`, `--resolution 1K`, `--direction vertical` (`horizontal|vertical`), `--direction-mode mirror`, `--remove-bg standard`.
+- Left/right views are mirrored. For an asymmetric 360° turnaround, use `meowa.py anim v2 --first-frame ./character.png --prompt "Keep appearance fixed and rotate smoothly 360 degrees in place" --frames 32 --animation-mode loop`.
+
+## Background Removal (`tools remove-bg`)
+
+```bash
+python3 skills/game-assets/meowa.py tools remove-bg \
+  --source ./asset.png --style-mode pixel --remove-bg advanced --bg-color '#646464' \
+  --output-dir ./outputs/cutout
+```
+
+- **Style defaults:** `hd` defaults to `--remove-bg advanced` (5 cr/batch; `standard` 2 cr/batch, recommended `--remove-bg-batch-size 4`). `pixel` defaults to `--remove-bg standard`; `advanced` requires a solid `--bg-color #RRGGBB` and caps animated pixel inputs at 32 frames (≤ 256×256 per frame; static images have no 256×256 limit).
+- `--preserve-translucency` (default false) preserves soft alpha in pixel mode at no extra cost (HD always preserves soft alpha).
+- Animated GIF, WebP, and MP4 upload directly and return lossless WebP (MP4 audio omitted).
+
+## Seamless Loops (`tools seamless-loop`)
+
+```bash
+python3 skills/game-assets/meowa.py tools seamless-loop \
+  --source ./background.png --mode texture --direction horizontal --resolution 1K \
+  --output-dir ./outputs/loop-bg
+```
+
+- `--mode`: `basic` (single axis, default), `full` (edge crop + loop), or `texture` (four-way seamless). `--direction`: `horizontal` (default) or `vertical`. `--crop-only` performs server-side seam prep without AI generation.
+- Validate by repeating the output at least twice along the loop axis.
+
+## Normal Maps (`tools normal-map` vs Local `scripts/normal-map.py`)
+
+Both modes output an RGBA PNG at source size in OpenGL convention (x right, y up, z toward viewer), preserving source alpha with flat `(128, 128, 255)` on transparent pixels (invert green for DirectX). **Start with free local mode** (`scripts/normal-map.py`, supports single PNG or frame directory; see [Local tools](local-tools.md)); switch to AI mode for hero static assets (≤ 512×512) needing semantic 3D form:
+
+```bash
+python3 skills/game-assets/meowa.py tools normal-map \
+  --source ./sprite.png --style-mode pixel --output-dir ./outputs/normal-maps
+```
+
+- `--style-mode pixel` (default) pairs AI depth with pixel-aligned silhouette rounding; `hd` produces smooth painted normals. If silhouette alignment fails, credits refund automatically — fall back to local mode.
+
+## Image Analysis (`tools analyze`)
+
+```bash
+python3 skills/game-assets/meowa.py tools analyze \
+  --source ./character.png \
+  --prompt "Describe the character's visible appearance and pose" \
+  --quality medium \
+  --output-format '[{"key":"appearance","description":"Visible appearance"},{"key":"pose","enum":["standing","sitting","unclear"]}]' \
+  --output-dir ./outputs/analysis
+```
+
+Accepts JPEG/PNG/WebP up to 10 MiB. `--quality`: `standard`, `medium` (default), or `advanced`. Omit `--output-format` for free-form text or supply a JSON schema array.
