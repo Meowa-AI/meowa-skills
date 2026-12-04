@@ -126,7 +126,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ft.add_argument("--roughness", type=float, default=None, help="Blueprint roughness.")
     ft.add_argument("--shape-seed", type=int, default=None, help="Blueprint shape seed.")
     ft.add_argument("--connect-diagonals", action=argparse.BooleanOptionalAction, default=None, help="Blueprint connect diagonals.")
-    ft.add_argument("--relief", choices=("", "flat", "raised", "sunken", "cliff", "platform"), default="", help="Blueprint terrain relief.")
+    ft.add_argument("--relief", choices=("", "flat", "raised", "sunken", "cliff", "cliff_tall", "platform"), default="", help="Blueprint terrain relief (cliff_tall: full-tile cliff, dual terrain only, 27 tiles in a 4x7 map).")
     ft.add_argument("--transition-strength", type=float, default=None, help="Transition edge strength.")
     ft.add_argument("--transition-color", default="", help="Transition color.")
     ft.add_argument("--transition-description", default="", help="Transition description.")

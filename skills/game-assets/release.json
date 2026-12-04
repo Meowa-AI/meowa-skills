@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.04.1",
+  "version": "2026.12.04.2",
   "artifact_policy_version": 2,
   "runner": "meowa.py",
   "files": {
@@ -8,10 +8,10 @@
     "api/__init__.py": "77bdae31d6edd43b3c96fc7cc8b10b041d787d0470f0872674369c98eee15a0c",
     "api/animations.py": "6feb845026a47583b0ddbe021f4da3a91e6263db66f949cb4276aa85fc8e601c",
     "api/audio.py": "53eb94ce129214b19681f7f25630a62626eea5ae7c6dd4b2eb41ab8f723b32b6",
-    "api/client.py": "7eb73b6fa4322affcca3cf15161b0bfeac8122c1ffeb5f6370b87d4c7d2b386a",
+    "api/client.py": "b5b0e7f4d0c6cbf860fa62cefc7ad03edc768da19300f3cc6517e428ca79d19a",
     "api/download.py": "f38d173470552c8d3b10f2375421bf47da91aa94a7d62e712e9b54144013f7f3",
     "api/images.py": "25e29a92870875baac54e6b53db20ff614a2a95520cb4874bde21a038eb3bca5",
-    "api/maps.py": "55f101fd2469db1fcf2a4a0924097ca2c850d262fc021e0eaf7fc2b45c52ee29",
+    "api/maps.py": "92004e77549426b74b2d12c75a061f2600a918f0bfd74dda05f8e5108e060ffd",
     "api/spine.py": "be07b0c9a27f0daf3affc5d348ab37876a395b87fcacc8d65c2be63a4e911823",
     "api/tools.py": "af3b7a303872560f34b8e208b8b23fb5af5c8b6e40de307c88805c6f18e57030",
     "api/ui.py": "262959b0880eacce6b4067744bd6d1e66c34165dfac9550f9780a030d9056c08",
@@ -26,7 +26,7 @@
     "references/game-development.md": "73d9dcde69731f183e33a39ce53ef43df11ebf97db3c01d53713d8e919a68d3c",
     "references/image-tools.md": "384b4e0c73fc2188aa37a18de598245fec8e6ca7c49ca657acbbdb555dd706f7",
     "references/local-tools.md": "dae9b1c7801b6f8c1aa76c597247a746ae409157c53a1af846aee1153860e7d7",
-    "references/maps-tiles-and-textures.md": "caf8d28374b5cb085cf909bdd369eafad38d5dc7a6e6068acb385a464b3852b5",
+    "references/maps-tiles-and-textures.md": "8f12168f664c2b1cdcce77a56ca1e626c88644d8a55e15b2112eaf18070e3301",
     "references/pixel-and-hd-assets.md": "cd50bca7a37e1c932401941db94ce93cdac23d14efaad8622494fea25995dede",
     "references/running-and-outputs.md": "78be4fac21a56393b795c1ea92aeeda5a892678e3c8c6938ef5d019398d09a05",
     "references/spine.md": "d7b7247121be35447fce16c415f0da33c80e150da8f5c4f31db8b8c5891b4b80",

@@ -9,7 +9,7 @@ Use this module for seamless materials, terrain Dual-Grid / Pro / blueprint / pl
 | Search/download official iso & hex tile library | `meowa.py maps tile-library`, `tile-download` | Public dual-origin catalog; required structural start for iso/hex tiles |
 | Search/download official 16/32/64px texture library | `meowa.py maps texture-library`, `texture-download` | `16px` is `catalog_only`; `32/64px` feed texture & tileset generation |
 | Generate 32/64px seamless texture | `meowa.py maps flat-texture`, `iso-texture` | Square repeatable materials (no 16px generation) |
-| Generate flat Dual-Grid / Pro / blueprint / platform tileset | `meowa.py maps flat-tileset` | Supports `dual_grid_15`, `dual_grid_pro`, procedural blueprint, `relief=platform` |
+| Generate flat Dual-Grid / Pro / blueprint / platform tileset | `meowa.py maps flat-tileset` | Supports `dual_grid_15`, `dual_grid_pro`, procedural blueprint, `relief=platform`, full-tile cliff `relief=cliff_tall` |
 | Generate isometric Dual-Grid tileset | `meowa.py maps iso-tileset` | 2:1 isometric Dual-Grid 15 atlas |
 | Pixel / HD isometric tiles | `meowa.py maps pixel-iso`, `hd-iso` | `standard` (1×1), `tetraploid` (2×2), etc. |
 | Pixel / HD hex tiles | `meowa.py maps pixel-hex`, `hd-hex` | `hd-hex` supports `standard` (1×1) and `tetraploid` (2×2) |
@@ -93,6 +93,12 @@ python3 skills/game-assets/meowa.py maps flat-tileset \
   --platform-side-description "weathered brick side edge" \
   --remove-bg standard --output-dir ./outputs/platform-tiles
 
+# Full-tile cliff (dual terrain only; returns one 4x7 map of 27 tiles, not a 4x4 atlas)
+python3 skills/game-assets/meowa.py maps flat-tileset \
+  --tile-size 64 --terrain-mode dual --relief cliff_tall \
+  --foreground-texture ./grass-64.png --background-texture ./dirt-64.png \
+  --cliff-description "layered brown rock" --output-dir ./outputs/grass-cliff
+
 # Isometric Dual-Grid tileset
 python3 skills/game-assets/meowa.py maps iso-tileset \
   --prompt "Volcanic basalt terrain with glowing red cracks" \
@@ -103,6 +109,32 @@ python3 skills/game-assets/meowa.py maps iso-tileset \
 - Blueprint square reference textures may have any side dividing `--tile-size` (`8/16/32/64px`) without downsampling.
 - Keep Dual-Grid prompts minimal (`Background is dirt; foreground is grass.`); textures supply the visual contract.
 - Treat `dual_grid_pro` standard + diagonal atlases as one terrain skin sharing the same 4-bit Dual-Grid neighbor key.
+
+### Full-tile cliff (`relief=cliff_tall`)
+
+`--relief cliff` keeps the plateau wall inside the 16-tile Dual-Grid atlas. `cliff_tall` draws a wall exactly one tile tall below every plateau edge, which needs 27 tiles. It requires `--terrain-mode dual` and the 32px or 64px `dual_grid_15` template; other combinations are rejected at submit time. The price matches a standard dual tileset. Shape options (seed, waviness, roughness, diagonal connection, transition strength) have no effect; `--cliff-color` and `--cliff-description` still apply.
+
+The output is the generated 4×7 map itself: `256×448` at 64px or `128×224` at 32px. Cut it into tiles of `--tile-size`; never resize it. Use the same Dual-Grid placement as other atlases: painted cells are vertices, and each display tile sits between four vertices, offset by half a tile. Each vertex takes one of three values:
+
+- `U` (plateau top): the cell is painted. An unpainted cell with painted cells directly above and below also counts as `U`, because the map has no tile for a wall directly above another plateau.
+- `T` (wall): the cell directly above is `U`.
+- `L` (low ground): everything else.
+
+A tile's key is its corners in `TL TR BL BR` order, for example `LUUT`. Skip `LLLL` when the low ground is drawn as a separate layer. The wall-foot keys `TULU` and `UTUL` have a `_round` variant. Use it when the tile directly above has two plateaus touching diagonally, meaning that tile's top-left equals its bottom-right, its top-right equals its bottom-left, and the two pairs differ.
+
+The cell of each key in the map is fixed (`x,y` = column, row). Where a key appears twice, either cell works.
+
+| Row | x=0 | x=1 | x=2 | x=3 |
+|---|---|---|---|---|
+| 0 | `LLLU` | `LLUU` | `LLUL` | `LLLU` |
+| 1 | `LULU` | `UUUU` | `ULUU` | `LUUT` |
+| 2 | `LUUT` | `UUTU` | `UUUT` | `UTTL` |
+| 3 | `UTUL_round` | `TULU` | `UTUL` | `TLLU` |
+| 4 | `ULTU` | `LUUU` | `ULUL` | `LULT` |
+| 5 | `TULT` | `UUTT` | `ULTL` | `LTLL` |
+| 6 | `LTUL` | `TTLL` | `TLLL` | `LLLL` |
+
+`TULU_round` is not in the map. Assemble it from half-tile quadrants: the top-left quadrant comes from `TLLU` (3,3); the top-right, bottom-left and bottom-right quadrants come from `TULU` (1,3). The local `map-preview.py` Dual-Grid modes expect a 4×4 atlas; preview `cliff_tall` output in your own tile renderer.
 
 ## Isometric & Hex Map Tiles
 
