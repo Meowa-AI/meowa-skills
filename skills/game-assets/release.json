@@ -1,18 +1,18 @@
 {
-  "version": "2026.12.03.1",
+  "version": "2026.12.04.1",
   "artifact_policy_version": 2,
   "runner": "meowa.py",
   "files": {
     "SKILL.md": "a0ed5e4c6e094d9cf30f45161c9620bb505a150ca519c492f9692455a754d25f",
     "agents/openai.yaml": "8f44480c9ad02a67872f72aca74b5f2114916610ec288687f86d37538aa891bc",
     "api/__init__.py": "77bdae31d6edd43b3c96fc7cc8b10b041d787d0470f0872674369c98eee15a0c",
-    "api/animations.py": "e87676391c7cac6cde06636b2927f6fa286c3170b719ad97a5ed0b26f3a10089",
+    "api/animations.py": "6feb845026a47583b0ddbe021f4da3a91e6263db66f949cb4276aa85fc8e601c",
     "api/audio.py": "53eb94ce129214b19681f7f25630a62626eea5ae7c6dd4b2eb41ab8f723b32b6",
-    "api/client.py": "c3d0d5bd02975ca37a88be01d66fca0c3ac608158748cc143ec405998f61a629",
+    "api/client.py": "7eb73b6fa4322affcca3cf15161b0bfeac8122c1ffeb5f6370b87d4c7d2b386a",
     "api/download.py": "f38d173470552c8d3b10f2375421bf47da91aa94a7d62e712e9b54144013f7f3",
-    "api/images.py": "98ab03506d5cc9ecaf5344491124de7c2b82d6c0faf4b5012fa50d5e049b7e76",
-    "api/maps.py": "66227a4a6d9298d5887fc88f7345e63845ae507a2366f0470f468b8020ccaf3a",
-    "api/spine.py": "49b08fdf44ec60579c9cfef7f63f8d6fd78aca38bceb924be4dd1f009bc262d1",
+    "api/images.py": "25e29a92870875baac54e6b53db20ff614a2a95520cb4874bde21a038eb3bca5",
+    "api/maps.py": "55f101fd2469db1fcf2a4a0924097ca2c850d262fc021e0eaf7fc2b45c52ee29",
+    "api/spine.py": "be07b0c9a27f0daf3affc5d348ab37876a395b87fcacc8d65c2be63a4e911823",
     "api/tools.py": "af3b7a303872560f34b8e208b8b23fb5af5c8b6e40de307c88805c6f18e57030",
     "api/ui.py": "262959b0880eacce6b4067744bd6d1e66c34165dfac9550f9780a030d9056c08",
     "api/workspace.py": "b80784d0287f2969dd059c4cf6197610c688103add5596a45921a1d351794a03",
@@ -38,7 +38,7 @@
     "scripts/normal-map.py": "41dd8d85bdb439885dcf9eb5f35d1c1f4598d2d91922b56c0a7a484af4cb51f5",
     "scripts/palette-remap.py": "eaa623e3161ea64d2ecd4d59c869dd5f350cb4318c47e33bcb384050e972f07e",
     "scripts/split-components.py": "1a2f7d80e291abad0562efe4c5aeeb0b49d4dbf14a8cdb1273966cda2d31ff1b",
-    "sfx/README.md": "93fb4b31df535982d844bcc7c3abf5fd30b9274d5588bf6a6f855fbd2a7ae27a",
+    "sfx/README.md": "1bedf5ad591843cf82b196b603845a17583d2af774e9d899447ab61643be546a",
     "sfx/THIRD-PARTY.md": "e7283382866eb7a57424db7ec885b7c455b88ffd21b8b86477b28ae0c529a44f",
     "sfx/catalog.json": "19cb98e747110f4291c9dd718667d6a2be411ffeeae537a30e972f8b3d9a704a",
     "sfx/cli.mjs": "ab5dacf43911dc470c3e81a1b797aaadaebe9533c4ddbdf2ec5cd32a56fc387b",
@@ -66,6 +66,6 @@
     "vfx/cli.cjs": "1c1581a112969b0ffdca8e754abe4c1301b2decdf38f016643080c8f337ed4f4",
     "vfx/decode_image.py": "e83087559b3e6c1cf0153f496559f9023dbcaab6ac65eac01c4419940ef2b10b",
     "vfx/godot-sources.zip": "eda651fc67efeca7641e73f9e9bbbbcf9339e28e884979f8db0041f18c49275c",
-    "web_parameter_contract.json": "d656612a053a47f3364a5094da4ca3ae48c46ec2911af2cd23feff8b62d3b42e"
+    "web_parameter_contract.json": "82f4c9f63964ead6f0c333ffd5ddfb094ee486422ea49b19c06b7eccddaab124"
   }
 }

@@ -62,6 +62,25 @@ def _fake_json_response(
     return resp
 
 
+def _estimate_or_fallback(operation: str, params: dict) -> dict:
+    """Use live backend v2 pricing when available, else deterministic offline stub."""
+    try:
+        from app.api.routes.v2 import pricing as v2_pricing
+    except ImportError:
+        v2_pricing = None
+    if v2_pricing is not None:
+        return v2_pricing._estimate_operation_credits(operation, params)
+    if operation == "tools/remove-background":
+        if params.get("media_kind") == "animated-image" and params.get("frame_count"):
+            batch = int(params.get("remove_bg_batch_size") or 16)
+            return {"estimated_credits": ((int(params["frame_count"]) + batch - 1) // batch) * 5}
+        return {"estimated_credits": 1}
+    if operation in ("animations/v2/omni-reference", "animations/omni-ref", "animations/omni-reference"):
+        dur = float(params.get("reference_video_duration_seconds") or 2.0)
+        return {"estimated_credits": 25 if dur > 3.0 else 15}
+    return {"estimated_credits": 1}
+
+
 # =========================================================================
 # Fix 1 [A-1]: tools remove-bg --quote for MP4 maps to animated-image &
 #              requires known positive frame_count before fixed quote
@@ -69,8 +88,6 @@ def _fake_json_response(
 def test_r2_fix1_remove_bg_quote_mp4_maps_animated_image_and_requires_known_frames(
     monkeypatch, tmp_path, capsys,
 ):
-    from app.api.routes.v2 import pricing as v2_pricing
-
     mp4_path = tmp_path / "walk.mp4"
     mp4_path.write_bytes(b"\x00\x00\x00\x18ftypmp42")
 
@@ -79,8 +96,8 @@ def test_r2_fix1_remove_bg_quote_mp4_maps_animated_image_and_requires_known_fram
     def fake_send(session, request, **kwargs):
         body = json.loads(request.body.decode("utf-8"))
         captured.append(body)
-        # Validate directly against the live V2 pricing calculator!
-        est = v2_pricing._estimate_operation_credits(body["operation"], body.get("params") or {})
+        # Validate directly against live V2 pricing when backend app is present, or offline stub standalone.
+        est = _estimate_or_fallback(body["operation"], body.get("params") or {})
         return _fake_json_response(200, est, url=request.url)
 
     monkeypatch.setattr(requests.sessions.Session, "send", fake_send)
@@ -132,7 +149,6 @@ def test_r2_fix2_animated_webp_probing_reports_true_duration_and_omni_ref_quote(
     monkeypatch, tmp_path, capsys,
 ):
     from PIL import Image
-    from app.api.routes.v2 import pricing as v2_pricing
 
     webp_path = tmp_path / "anim4s.webp"
     frames = [Image.new("RGBA", (32, 32), (i * 60, 80, 140, 255)) for i in range(4)]
@@ -155,7 +171,7 @@ def test_r2_fix2_animated_webp_probing_reports_true_duration_and_omni_ref_quote(
     def fake_send(session, request, **kwargs):
         body = json.loads(request.body.decode("utf-8"))
         captured.append(body)
-        est = v2_pricing._estimate_operation_credits(body["operation"], body.get("params") or {})
+        est = _estimate_or_fallback(body["operation"], body.get("params") or {})
         return _fake_json_response(200, est, url=request.url)
 
     monkeypatch.setattr(requests.sessions.Session, "send", fake_send)
@@ -1136,7 +1152,10 @@ def test_r3_fix8_env_dev_api_key_takes_precedence_over_dotenv_api_key(tmp_path, 
     monkeypatch.delenv("MEOWA_API_KEY", raising=False)
     monkeypatch.delenv("MEOWART_API_KEY", raising=False)
     monkeypatch.setenv("DEV_API_KEY", "local_dev_env_key")
-    assert api_client.resolve_auth_token() == "x-dev-key:local_dev_env_key"
+    # Default (production api.meowa.ai): NEVER read generic DEV_API_KEY; fall back to MEOWART_API_KEY in .env
+    assert api_client.resolve_auth_token() == "dotenv_online_key"
+    # Loopback (allow_dev_key=True): env DEV_API_KEY takes precedence over .env
+    assert api_client.resolve_auth_token(allow_dev_key=True) == "x-dev-key:local_dev_env_key"
 
 
 def test_r3_fix9_no_drain_session_send_prepared_merges_proxy_and_ca_env(tmp_path, monkeypatch):

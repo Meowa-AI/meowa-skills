@@ -23,6 +23,20 @@ _EXPAND_DEFAULT_BASE_PROMPT = (
 _HD_SIDE_ART_STYLES = ("2d_hd", "2d_cartoon", "2d_ink", "clay", "low_poly_3d", "steampunk", "anime_hd")
 
 
+class _TrackExplicit(argparse.Action):
+    """Store value while recording that the user explicitly supplied this flag."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
+        setattr(namespace, self.dest, values)
+        explicit: set[str] = getattr(namespace, "_explicit_args", None) or set()
+        explicit.add(self.dest)
+        setattr(namespace, "_explicit_args", explicit)
+
+
+def _was_explicit(args: argparse.Namespace, name: str) -> bool:
+    return name in (getattr(args, "_explicit_args", None) or set())
+
+
 def register(subparsers: argparse._SubParsersAction) -> None:
     p = subparsers.add_parser("maps", help="Map tile/texture libraries, seamless textures, tilesets, iso/hex tiles, side-scrolling, map expand.")
     sp = p.add_subparsers(dest="action", required=True, metavar="<action>")
@@ -92,7 +106,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ft = sp.add_parser("flat-tileset", help="Generate 32/64px flat Dual-Grid, blueprint, or side-view platform tilesets.")
     ft.add_argument("--prompt", default="", help="Terrain/tileset description.")
     ft.add_argument("--tile-size", type=int, choices=(32, 64), default=64, help="Target tile size 32|64 (default: 64).")
-    ft.add_argument("--template", default="dual_grid_15", help="Tileset template (dual_grid_15|tile-15|dual_grid_pro; default: dual_grid_15).")
+    ft.add_argument("--template", action=_TrackExplicit, default="dual_grid_15", help="Tileset template (dual_grid_15|dual_grid_15_32px|tile-15|dual_grid_pro; default: dual_grid_15 for 64px, dual_grid_15_32px for 32px).")
     ft.add_argument("--tileset-mode", default="dual-grid-15", help="Tileset mode (default: dual-grid-15).")
     ft.add_argument("--terrain-mode", choices=("dual", "single"), default="dual", help="Dual or single terrain (default: dual).")
     ft.add_argument("--single-terrain-region", choices=("", "foreground", "background"), default="", help="Region for single terrain mode.")
@@ -303,23 +317,65 @@ def _handle_tile_library(client: MeowaClient, args: argparse.Namespace) -> dict[
     return payload
 
 
+def _collect_wanted_catalog_items(
+    client: MeowaClient,
+    path: str,
+    *,
+    base_params: dict[str, Any],
+    wanted: set[str],
+) -> list[dict[str, Any]]:
+    """Paginate through a public catalog endpoint until every wanted ID is resolved."""
+    selected: list[dict[str, Any]] = []
+    found_ids: set[str] = set()
+    offset = 0
+    page_size = 500
+    while True:
+        params = {**base_params, "limit": page_size, "offset": offset}
+        _, catalog = client.request_json("GET", path, params=params, auth_required=False)
+        items = [it for it in (catalog.get("items") if isinstance(catalog, dict) else None) or [] if isinstance(it, dict)]
+        if not items:
+            break
+        for it in items:
+            item_id = str(it.get("id") or "")
+            if item_id in wanted and item_id not in found_ids:
+                selected.append(it)
+                found_ids.add(item_id)
+        if found_ids >= wanted:
+            break
+        total = int(catalog.get("total") or 0) if isinstance(catalog, dict) else 0
+        offset += len(items)
+        if (total > 0 and offset >= total) or len(items) < page_size:
+            break
+    return selected
+
+
 def _handle_tile_download(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     wanted = {s.strip() for s in args.preset_id if s.strip()}
-    params = {
+    base_params = {
         "q": "" if wanted else args.q,
         "catalog_id": args.catalog_id,
         "template_id": args.template,
         "group": args.group,
-        "limit": 500 if wanted else args.limit,
-        "offset": 0,
     }
-    _, catalog = client.request_json("GET", "/api/v2/maps/tile-library", params=params, auth_required=False)
-    items = [it for it in catalog.get("items") or [] if isinstance(it, dict)]
-    selected = [it for it in items if str(it.get("id") or "") in wanted] if wanted else items[: args.limit]
     if wanted:
+        selected = _collect_wanted_catalog_items(
+            client,
+            "/api/v2/maps/tile-library",
+            base_params=base_params,
+            wanted=wanted,
+        )
         missing = wanted - {str(it.get("id") or "") for it in selected}
         if missing:
             raise ValueError(f"unknown tile preset id(s): {', '.join(sorted(missing))}")
+    else:
+        _, catalog = client.request_json(
+            "GET",
+            "/api/v2/maps/tile-library",
+            params={**base_params, "limit": args.limit, "offset": 0},
+            auth_required=False,
+        )
+        items = [it for it in catalog.get("items") or [] if isinstance(it, dict)]
+        selected = items[: args.limit]
     out_dir = Path(getattr(args, "output_dir", None) or getattr(args, "out", None) or "./outputs/tiles").expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
     downloaded = []
@@ -347,21 +403,31 @@ def _handle_texture_library(client: MeowaClient, args: argparse.Namespace) -> di
 
 def _handle_texture_download(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     wanted = {s.strip() for s in args.texture_ids if s.strip()}
-    params: dict[str, Any] = {
+    base_params: dict[str, Any] = {
         "category": args.category,
         "q": "" if wanted else args.q,
-        "limit": 500 if wanted else args.limit,
-        "offset": 0,
     }
     if args.tile_size is not None:
-        params["tile_size"] = args.tile_size
-    _, catalog = client.request_json("GET", "/api/v2/maps/texture-library", params=params, auth_required=False)
-    items = [it for it in catalog.get("items") or [] if isinstance(it, dict)]
-    selected = [it for it in items if str(it.get("id") or "") in wanted] if wanted else items[: args.limit]
+        base_params["tile_size"] = args.tile_size
     if wanted:
+        selected = _collect_wanted_catalog_items(
+            client,
+            "/api/v2/maps/texture-library",
+            base_params=base_params,
+            wanted=wanted,
+        )
         missing = wanted - {str(it.get("id") or "") for it in selected}
         if missing:
             raise ValueError(f"unknown texture id(s): {', '.join(sorted(missing))}")
+    else:
+        _, catalog = client.request_json(
+            "GET",
+            "/api/v2/maps/texture-library",
+            params={**base_params, "limit": args.limit, "offset": 0},
+            auth_required=False,
+        )
+        items = [it for it in catalog.get("items") or [] if isinstance(it, dict)]
+        selected = items[: args.limit]
     out_dir = Path(getattr(args, "output_dir", None) or getattr(args, "out", None) or "./outputs/textures").expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
     downloaded = []
@@ -416,11 +482,16 @@ def _handle_flat_tileset(client: MeowaClient, args: argparse.Namespace) -> dict[
     project_id = getattr(args, "project_id", None)
     fg_id = None if (quote_only or not args.foreground_texture) else client.ensure_asset_id(args.foreground_texture, kind="image", project_id=project_id)
     bg_id = None if (quote_only or not args.background_texture) else client.ensure_asset_id(args.background_texture, kind="image", project_id=project_id)
+    template_id = (
+        args.template
+        if _was_explicit(args, "template")
+        else ("dual_grid_15_32px" if args.tile_size == 32 else args.template)
+    )
     body: dict[str, Any] = {
         **build_common_job_fields(args),
         "prompt": args.prompt,
         "tile_size": args.tile_size,
-        "template_id": args.template,
+        "template_id": template_id,
         "tileset_mode": args.tileset_mode,
         "terrain_mode": args.terrain_mode,
         "single_terrain_region": args.single_terrain_region,

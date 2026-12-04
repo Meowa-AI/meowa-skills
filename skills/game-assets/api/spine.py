@@ -52,7 +52,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     # 2. generate
     gen = sp.add_parser("generate", help="Generate a reskinned Spine character package from a built-in template.")
     gen.add_argument("--prompt", required=True, help="Character appearance description.")
-    gen.add_argument("--template", default="character_template_2head_celestial_librarian", choices=_SPINE_TEMPLATES, help="Spine template ID (default: character_template_2head_celestial_librarian).")
+    gen.add_argument("--template", default="character_template_2head_celestial_librarian", help="Spine template ID from `spine templates` (default: character_template_2head_celestial_librarian).")
     gen.add_argument("--model", type=_MODEL_ALL, default="image-2.5", help="Model (2-head: image-2.5|image-2.6; 4-head slim: image-2.5|nano-banana; default: image-2.5).")
     gen.add_argument("--resolution", choices=("1K", "2K", "4K"), default="2K", help="Export resolution tier (default: 2K).")
     gen.add_argument("--quality", choices=("standard", "detailed", "ultimate"), default="detailed", help="Package quality tier (default: detailed).")

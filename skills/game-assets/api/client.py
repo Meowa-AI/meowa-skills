@@ -40,7 +40,8 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.03.1"
+MEOWA_CLI_VERSION = "2026.12.04.1"
+GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 DEFAULT_API_BASE = "https://api.meowa.ai"
 AUTH_HEADER_HOST = "api.meowa.ai"
@@ -412,22 +413,28 @@ def _read_dotenv_value(key: str) -> str:
     return ""
 
 
-def resolve_auth_token() -> str:
-    """Resolve auth credential from env first, then local .env (never CLI args, never printed)."""
+def resolve_auth_token(*, allow_dev_key: bool = False) -> str:
+    """Resolve auth credential from env first, then local .env (never CLI args, never printed).
+
+    Generic ``DEV_API_KEY`` is only permitted for explicit loopback targets so unrelated local
+    project keys are never transmitted to production ``api.meowa.ai``.
+    """
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = os.getenv(env_name, "").strip()
         if val:
             return val
-    dev_env_val = os.getenv("DEV_API_KEY", "").strip()
-    if dev_env_val:
-        return f"{_DEV_AUTH_PREFIX}{dev_env_val}"
+    if allow_dev_key:
+        dev_env_val = os.getenv("DEV_API_KEY", "").strip()
+        if dev_env_val:
+            return f"{_DEV_AUTH_PREFIX}{dev_env_val}"
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = _read_dotenv_value(env_name).strip()
         if val:
             return val
-    dev_dotenv_val = _read_dotenv_value("DEV_API_KEY").strip()
-    if dev_dotenv_val:
-        return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}"
+    if allow_dev_key:
+        dev_dotenv_val = _read_dotenv_value("DEV_API_KEY").strip()
+        if dev_dotenv_val:
+            return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}"
     raise ValueError(
         "Meowa authentication is not configured. Set MEOWA_API_KEY (or MEOWART_API_KEY) "
         "in the environment or a Git-ignored .env file."
@@ -464,7 +471,10 @@ def normalize_api_base(api_base: str) -> str:
 
 
 def base_headers(api_key: str) -> dict[str, str]:
-    headers: dict[str, str] = {"X-Meowa-Skill-Version": MEOWA_CLI_VERSION}
+    headers: dict[str, str] = {
+        "X-Meowa-Skill-Name": GAME_ASSETS_SKILL_NAME,
+        "X-Meowa-Skill-Version": MEOWA_CLI_VERSION,
+    }
     token = str(api_key or "").strip()
     if not token:
         return headers
@@ -538,6 +548,10 @@ def add_common_execution_args(
     allow_quote = bool(with_job_controls) if supports_quote is None else bool(supports_quote)
     parser.set_defaults(_supports_quote=allow_quote)
     existing = set(parser._option_string_actions.keys())
+    if "--api-base" not in existing:
+        parser.add_argument("--api-base", default=argparse.SUPPRESS, help=f"API base URL (env MEOWA_API_BASE / MEOWART_API_BASE, default: {DEFAULT_API_BASE}).")
+    if "--timeout" not in existing:
+        parser.add_argument("--timeout", type=int, default=argparse.SUPPRESS, help=f"HTTP request timeout seconds (default: {DEFAULT_TIMEOUT}).")
     if "--output-dir" not in existing:
         parser.add_argument("--output-dir", default=argparse.SUPPRESS, help="Output directory for downloaded deliverables.")
     if "--out" not in existing:
@@ -807,14 +821,14 @@ class MeowaClient:
 
     def ensure_auth(self) -> str:
         if not self.api_key:
-            self.api_key = resolve_auth_token()
+            self.api_key = resolve_auth_token(allow_dev_key=self.api_origin[1] in _LOOPBACK_API_HOSTS)
         return self.api_key
 
     def try_ensure_auth(self) -> str:
         """Load configured credentials if available, returning '' cleanly when unconfigured."""
         if not self.api_key:
             try:
-                self.api_key = resolve_auth_token()
+                self.api_key = resolve_auth_token(allow_dev_key=self.api_origin[1] in _LOOPBACK_API_HOSTS)
             except ValueError:
                 return ""
         return self.api_key
@@ -935,7 +949,7 @@ class MeowaClient:
         """
         url = self.build_url(path)
         token = self.ensure_auth() if auth_required else self.api_key
-        headers = base_headers(token) if token else {"X-Meowa-Skill-Version": MEOWA_CLI_VERSION}
+        headers = base_headers(token)
         headers["Accept"] = "application/json"
         if extra_headers:
             headers.update(extra_headers)

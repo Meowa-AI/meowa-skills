@@ -5,8 +5,8 @@
 ## Find and render
 
 ```sh
-python3 <skill-dir>/meowart_api.py sfx-library-search --query "金币" --kind synth
-python3 <skill-dir>/meowart_api.py sfx-library-download --id pf_coin --id "ok_rw_coin_pickup/P/1" --output-dir ./sfx
+python3 <skill-dir>/meowa.py audio sfx-search --q "金币" --kind synth
+python3 <skill-dir>/meowa.py audio sfx-download --id pf_coin --id "ok_rw_coin_pickup/P/1" --output-dir ./sfx
 ```
 
 The same catalog is available straight from Node.js:
@@ -18,7 +18,7 @@ node "<skill-dir>/sfx/cli.mjs" render pf_coin --out ./sfx/coin.wav
 
 Searches match ids, names and tags; every word must match. Names and tags are mostly Chinese, PlinkFX entries also carry English ids and descriptions. Each sound renders to a 44.1 kHz 16-bit stereo WAV, and the same id always renders the same audio. `loop: true` marks sounds designed to loop.
 
-`sfx-library-search` also lists model-generated library sounds (`kind: model`) when the Meowa service is reachable; those are downloaded with an account, see [Audio](../references/audio.md#ready-made-sound-library).
+`audio sfx-search` also lists model-generated library sounds (`kind: model`) when the Meowa service is reachable; those are downloaded with an account, see [Audio](../references/audio.md#ready-made-sound-library).
 
 ## Files
 

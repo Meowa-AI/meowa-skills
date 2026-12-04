@@ -46,7 +46,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     tg.add_argument("--direction", default="", help="Optional preset direction value.")
     tg.add_argument("--resolution", default="", choices=("", "1K", "2K", "4K"), help="Optional resolution tier.")
     tg.add_argument("--aspect-ratio", default="1:1", help="Target aspect ratio (default: 1:1).")
-    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="advanced", help="Background removal method (default: advanced; pass none for large scenes).")
+    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default=None, help="Background removal override (omit to use template default: advanced for sprites, none for large scenes).")
     tg.add_argument("--model", type=_MODEL_ALL, default=None, help="Optional model override (image-2.5|image-2.6|nano-banana).")
     tg.add_argument("--template-config", default="", help="Optional JSON object or @file for template_config.")
     tg.add_argument("--job-name", default="", help="Optional display label.")
@@ -145,9 +145,10 @@ def _handle_pixel_template_generate(client: MeowaClient, args: argparse.Namespac
         "prompt": args.prompt,
         "template_config": tpl_cfg,
         "aspect_ratio": args.aspect_ratio,
-        "remove_bg_method": args.remove_bg,
         "reference_asset_ids": ref_ids,
     }
+    if args.remove_bg is not None:
+        body["remove_bg_method"] = args.remove_bg
     if args.direction:
         body["direction"] = args.direction
     if args.resolution:

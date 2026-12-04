@@ -186,14 +186,14 @@
       }
     },
     "sfx_synth": {
-      "script": "sfx/sfx_synth.py",
+      "script": "sfx/cli.mjs",
       "catalog": "sfx/catalog.json",
       "web_sources": [
         "services/sfxSynth.ts"
       ]
     },
     "vfx_studio": {
-      "script": "vfx/vfx_studio.py",
+      "script": "vfx/cli.cjs",
       "web_sources": [
         "components/vfx/"
       ]
@@ -211,8 +211,13 @@
         "tileset_template": {
           "flag": "--template",
           "default": "dual_grid_15",
+          "default_by_tile_size": {
+            "32": "dual_grid_15_32px",
+            "64": "dual_grid_15"
+          },
           "choices": [
             "dual_grid_15",
+            "dual_grid_15_32px",
             "tile-15",
             "dual_grid_pro"
           ],
@@ -982,7 +987,11 @@
         },
         "remove_bg_method": {
           "flag": "--remove-bg",
-          "default": "advanced",
+          "default": null,
+          "template_default": {
+            "standard": "advanced",
+            "large": "none"
+          },
           "choices": [
             "none",
             "standard",
@@ -2359,7 +2368,7 @@
       ],
       "parameters": {
         "art_style": {
-          "flag": "--template",
+          "flag": "--art-style",
           "default": "2d_hd",
           "choices": [
             "2d_hd",

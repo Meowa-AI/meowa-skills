@@ -84,7 +84,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p", help="Resolution tier (default: 480p).")
     v2.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha edge mode (pixel default: sharp; hd default: soft).")
     v2.add_argument("--frames", action=_TrackExplicit, type=int, choices=(8, 16, 24, 32), default=16, help="Output frames (default: 16; with --last-frame default: 24).")
-    v2.add_argument("--duration", action=_TrackExplicit, type=int, default=None, help="Optional explicit duration in seconds (1..4; overrides --frames).")
+    v2.add_argument("--duration", action=_TrackExplicit, type=int, choices=(1, 2, 3, 4), default=None, help="Optional explicit duration in seconds (1..4; overrides --frames).")
     v2.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium", help="Animation quality (pixel default: medium; hd default: standard).")
     v2.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop", help="Loop mode (default: loop).")
     v2.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
@@ -112,7 +112,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2p.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p")
     v2p.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp")
     v2p.add_argument("--frames", action=_TrackExplicit, type=int, choices=(8, 16, 24, 32), default=16)
-    v2p.add_argument("--duration", action=_TrackExplicit, type=int, default=None)
+    v2p.add_argument("--duration", action=_TrackExplicit, type=int, choices=(1, 2, 3, 4), default=None)
     v2p.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium")
     v2p.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop")
     v2p.add_argument("--remove-bg", choices=("none", "standard"), default="none")
@@ -134,7 +134,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     om.add_argument("--prompt", required=True, help="Edit intent / motion instruction.")
     om.add_argument("--video-description", default="", help="Optional reference video description.")
     om.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (omitted with video matches source duration).")
-    om.add_argument("--bg-color", default="#00b140", help="Background hex color (default: #00b140).")
+    om.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; standard removal default: #c6c6c6).")
     om.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
     om.add_argument("--resolution", choices=("480p", "720p"), default="480p", help="Resolution tier (default: 480p).")
     om.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
@@ -157,7 +157,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     omp.add_argument("--prompt", required=True, help="Edit intent.")
     omp.add_argument("--video-description", default="")
     omp.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2)
-    omp.add_argument("--bg-color", default="#00b140")
+    omp.add_argument("--bg-color", action=_TrackExplicit, default="#00b140")
     omp.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel")
     omp.add_argument("--resolution", choices=("480p", "720p"), default="480p")
     omp.add_argument("--remove-bg", choices=("none", "standard"), default="none")
@@ -386,6 +386,7 @@ def _omni_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fie
     vid_ids = [] if quote_only else client.ensure_asset_ids(args.ref_video, project_id=project_id)
     img_ids = [] if quote_only else client.ensure_asset_ids(args.ref_image, kind="image", project_id=project_id)
     alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
+    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg == "standard" else "#00b140")
     duration = args.duration if (_was_explicit(args, "duration") or not args.ref_video) else None
 
     body: dict[str, Any] = {
@@ -394,7 +395,7 @@ def _omni_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fie
         "reference_image_asset_ids": img_ids,
         "prompt": args.prompt,
         "video_description": args.video_description,
-        "background_color": args.bg_color,
+        "background_color": bg_color,
         "style_mode": args.style_mode,
         "resolution": args.resolution,
         "remove_bg_method": args.remove_bg,

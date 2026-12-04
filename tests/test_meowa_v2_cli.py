@@ -506,6 +506,7 @@ def test_markdown_relative_links_resolve():
     link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
     md_files = [
         SKILL_DIR / "SKILL.md",
+        SKILL_DIR / "sfx" / "README.md",
         *sorted((SKILL_DIR / "references").glob("*.md")),
         *sorted((SKILL_DIR / "tutorials").rglob("*.md")),
     ]
@@ -523,3 +524,144 @@ def test_markdown_relative_links_resolve():
             if not resolved.exists():
                 broken.append((str(md.relative_to(SKILL_DIR)), clean))
     assert not broken, f"Broken markdown links in skill docs: {broken}"
+
+
+def test_review_fixes_headers_and_dev_api_key_isolation(monkeypatch, tmp_path):
+    """Requests always send X-Meowa-Skill-Name + Version, and DEV_API_KEY never leaks to production."""
+    from api import client as api_client
+
+    hdrs = api_client.base_headers("ma_live_abc")
+    assert hdrs["X-Meowa-Skill-Name"] == "game-assets"
+    assert hdrs["X-Meowa-Skill-Version"] == api_client.MEOWA_CLI_VERSION
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MEOWA_API_KEY", raising=False)
+    monkeypatch.delenv("MEOWART_API_KEY", raising=False)
+    monkeypatch.setenv("DEV_API_KEY", "unrelated_local_secret")
+
+    prod_client = MeowaClient(api_base="https://api.meowa.ai")
+    with pytest.raises(ValueError, match="Meowa authentication is not configured"):
+        prod_client.ensure_auth()
+    assert prod_client.try_ensure_auth() == ""
+
+    local_client = MeowaClient(api_base="http://127.0.0.1:9901")
+    assert local_client.ensure_auth() == "x-dev-key:unrelated_local_secret"
+
+
+def test_review_fixes_flat_tileset_32px_template_default():
+    """maps flat-tileset --tile-size 32 defaults template_id to dual_grid_15_32px unless explicit."""
+    captured: list[dict] = []
+
+    def fake_submit(self, path, body, **kwargs):
+        captured.append(body)
+        return {"job_id": "job_1", "status": "queued"}
+
+    with patch.object(MeowaClient, "submit_and_run", fake_submit):
+        assert meowa.main(["maps", "flat-tileset", "--tile-size", "32", "--prompt", "stone", "--no-wait"]) == 0
+        assert captured[-1]["template_id"] == "dual_grid_15_32px"
+
+        assert meowa.main(["maps", "flat-tileset", "--tile-size", "64", "--prompt", "stone", "--no-wait"]) == 0
+        assert captured[-1]["template_id"] == "dual_grid_15"
+
+        assert meowa.main(["maps", "flat-tileset", "--tile-size", "32", "--template", "dual_grid_pro", "--prompt", "stone", "--no-wait"]) == 0
+        assert captured[-1]["template_id"] == "dual_grid_pro"
+
+
+def test_review_fixes_catalog_download_paginates_past_500(tmp_path):
+    """maps tile-download paginates past page 1 when preset_id is beyond offset 500."""
+    pages_seen: list[int] = []
+
+    def fake_req(self, method, path, *, params=None, **kwargs):
+        assert method == "GET" and path == "/api/v2/maps/tile-library"
+        offset = int((params or {}).get("offset") or 0)
+        pages_seen.append(offset)
+        if offset == 0:
+            items = [{"id": f"p_{i}", "url": f"https://media.meowa.ai/p_{i}.png"} for i in range(500)]
+            return 200, {"items": items, "total": 600}
+        return 200, {
+            "items": [{"id": "p_555", "url": "https://media.meowa.ai/p_555.png"}],
+            "total": 600,
+        }
+
+    def fake_download(self, urls, dest, **kwargs):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return "image/png"
+
+    with patch.object(MeowaClient, "request_json", fake_req), patch.object(MeowaClient, "download_public_media", fake_download):
+        rc = meowa.main(["maps", "tile-download", "--preset-id", "p_555", "--output-dir", str(tmp_path)])
+    assert rc == 0
+    assert pages_seen == [0, 500]
+    assert (tmp_path / "01_p_555.png").is_file()
+
+    # texture-download also paginates past offset 500
+    tex_pages: list[int] = []
+    tex_dir = tmp_path / "tex"
+
+    def fake_tex_req(self, method, path, *, params=None, **kwargs):
+        assert method == "GET" and path == "/api/v2/maps/texture-library"
+        offset = int((params or {}).get("offset") or 0)
+        tex_pages.append(offset)
+        if offset == 0:
+            items = [{"id": f"tex_{i}", "url": f"https://media.meowa.ai/tex_{i}.png"} for i in range(500)]
+            return 200, {"items": items, "total": 600}
+        return 200, {
+            "items": [{"id": "tex_555", "url": "https://media.meowa.ai/tex_555.png"}],
+            "total": 600,
+        }
+
+    with patch.object(MeowaClient, "request_json", fake_tex_req), patch.object(MeowaClient, "download_public_media", fake_download):
+        rc_tex = meowa.main(["maps", "texture-download", "--id", "tex_555", "--output-dir", str(tex_dir)])
+    assert rc_tex == 0
+    assert tex_pages == [0, 500]
+    assert (tex_dir / "01_tex_555.png").is_file()
+
+
+def test_review_fixes_omni_ref_bg_color_and_v2_duration_choices():
+    """omni-ref switches default bg-color to #c6c6c6 under --remove-bg standard; anim v2 constrains duration 1..4."""
+    captured: list[dict] = []
+
+    def fake_submit(self, path, body, **kwargs):
+        captured.append(body)
+        return {"job_id": "job_omni", "status": "queued"}
+
+    with patch.object(MeowaClient, "submit_and_run", fake_submit), patch.object(MeowaClient, "ensure_asset_id", lambda self, s, **kw: s):
+        assert meowa.main([
+            "anim", "omni-ref", "--ref-image", "pfile_1", "--prompt", "jump",
+            "--remove-bg", "standard", "--no-wait",
+        ]) == 0
+        assert captured[-1]["background_color"] == "#c6c6c6"
+
+        assert meowa.main([
+            "anim", "omni-ref", "--ref-image", "pfile_1", "--prompt", "jump",
+            "--remove-bg", "standard", "--bg-color", "#00b140", "--no-wait",
+        ]) == 0
+        assert captured[-1]["background_color"] == "#00b140"
+
+    parser = meowa.build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["anim", "v2", "--first-frame", "pfile_1", "--prompt", "slash", "--duration", "9"])
+
+
+def test_review_fixes_dynamic_spine_template_pixel_remove_bg_and_post_subcommand_flags():
+    """spine generate accepts dynamic templates; pixel template-generate omits remove_bg_method by default; --timeout/--api-base work after subcommand."""
+    parser = meowa.build_parser()
+    ns_spine = parser.parse_args(["spine", "generate", "--template", "brand_new_template", "--prompt", "hero"])
+    assert ns_spine.template == "brand_new_template"
+
+    ns_post = parser.parse_args(["account", "credits", "--api-base", "http://127.0.0.1:9901", "--timeout", "12"])
+    assert ns_post.api_base == "http://127.0.0.1:9901"
+    assert ns_post.timeout == 12.0
+
+    captured: list[dict] = []
+
+    def fake_submit(self, path, body, **kwargs):
+        captured.append(body)
+        return {"job_id": "job_px", "status": "queued"}
+
+    with patch.object(MeowaClient, "submit_and_run", fake_submit):
+        assert meowa.main(["pixel", "template-generate", "--template", "large_scene_1", "--prompt", "forest", "--no-wait"]) == 0
+        assert "remove_bg_method" not in captured[-1]
+
+        assert meowa.main(["pixel", "template-generate", "--template", "large_scene_1", "--prompt", "forest", "--remove-bg", "none", "--no-wait"]) == 0
+        assert captured[-1]["remove_bg_method"] == "none"
