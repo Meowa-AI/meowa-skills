@@ -34,6 +34,20 @@ def _was_explicit(args: argparse.Namespace, name: str) -> bool:
     return name in (getattr(args, "_explicit_args", None) or set())
 
 
+def _parse_remove_bg_batch_size(value: str) -> int:
+    normalized = str(value).strip()
+    if normalized == "1":
+        return 2
+    if normalized == "all":
+        return 16
+    try:
+        return int(normalized)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"invalid choice: {value!r} (choose from 2, 4, 8, 16)"
+        ) from exc
+
+
 def _add_padding_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--padding", type=int, default=0, help="Uniform source canvas padding pixels (default: 0).")
     parser.add_argument("--padding-alignment", choices=_PADDING_ALIGNMENTS, default="center", help="Padding anchor alignment (default: center).")
@@ -87,9 +101,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2.add_argument("--duration", action=_TrackExplicit, type=int, choices=(1, 2, 3, 4), default=None, help="Optional explicit duration in seconds (1..4; overrides --frames).")
     v2.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium", help="Animation quality (pixel default: medium; hd default: standard).")
     v2.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop", help="Loop mode (default: loop).")
-    v2.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
-    v2.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (default: 16).")
-    v2.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; standard removal default: #c6c6c6).")
+    v2.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (unified for pixel and hd; default: none).")
+    v2.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
+    v2.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; removal default: #c6c6c6).")
     v2.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=None, help="Enable high frame rate (default: false; local-region default: true).")
     v2.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale final animation back to input dimensions (default: false).")
     v2.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False, help="Generate synchronized WAV audio (default: false).")
@@ -115,8 +129,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2p.add_argument("--duration", action=_TrackExplicit, type=int, choices=(1, 2, 3, 4), default=None)
     v2p.add_argument("--quality", action=_TrackExplicit, choices=("standard", "medium"), default="medium")
     v2p.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop")
-    v2p.add_argument("--remove-bg", choices=("none", "standard"), default="none")
-    v2p.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16)
+    v2p.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none")
+    v2p.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16)
     v2p.add_argument("--bg-color", action=_TrackExplicit, default="#00b140")
     v2p.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=None)
     v2p.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False)
@@ -134,11 +148,11 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     om.add_argument("--prompt", required=True, help="Edit intent / motion instruction.")
     om.add_argument("--video-description", default="", help="Optional reference video description.")
     om.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (omitted with video matches source duration).")
-    om.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; standard removal default: #c6c6c6).")
+    om.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; removal default: #c6c6c6).")
     om.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
     om.add_argument("--resolution", choices=("480p", "720p"), default="480p", help="Resolution tier (default: 480p).")
-    om.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
-    om.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16, help="Removal batch size (default: 16).")
+    om.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (default: none).")
+    om.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
     om.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha mode (pixel default: sharp; hd default: soft).")
     om.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=False, help="Enable high frame rate (default: false).")
     om.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale back to input size (default: false).")
@@ -160,8 +174,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     omp.add_argument("--bg-color", action=_TrackExplicit, default="#00b140")
     omp.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel")
     omp.add_argument("--resolution", choices=("480p", "720p"), default="480p")
-    omp.add_argument("--remove-bg", choices=("none", "standard"), default="none")
-    omp.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16)
+    omp.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none")
+    omp.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16)
     omp.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp")
     omp.add_argument("--output-size-reference", choices=("auto", "custom", "video:1", "image:1", "image:2", "image:3"), default="auto")
     omp.add_argument("--width", type=int, default=None)
@@ -247,7 +261,7 @@ def _v2_body(client: MeowaClient, args: argparse.Namespace, *, include_job_field
 
     alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
     quality = args.quality if _was_explicit(args, "quality") else ("standard" if args.style_mode == "hd" else "medium")
-    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg == "standard" else "#00b140")
+    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg != "none" else "#00b140")
     high_frame_rate = (
         bool(args.high_frame_rate)
         if args.high_frame_rate is not None
@@ -277,10 +291,11 @@ def _v2_body(client: MeowaClient, args: argparse.Namespace, *, include_job_field
         "quality": quality,
         "animation_mode": args.animation_mode,
         "remove_bg_method": args.remove_bg,
-        "remove_bg_batch_size": args.remove_bg_batch_size,
         "background_color": bg_color,
         "high_frame_rate": high_frame_rate,
     }
+    if args.remove_bg == "standard":
+        body["remove_bg_batch_size"] = args.remove_bg_batch_size
     if last_id:
         body["last_frame_asset_id"] = last_id
     padding = _build_source_padding(args)
@@ -386,7 +401,7 @@ def _omni_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fie
     vid_ids = [] if quote_only else client.ensure_asset_ids(args.ref_video, project_id=project_id)
     img_ids = [] if quote_only else client.ensure_asset_ids(args.ref_image, kind="image", project_id=project_id)
     alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
-    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg == "standard" else "#00b140")
+    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg != "none" else "#00b140")
     duration = args.duration if (_was_explicit(args, "duration") or not args.ref_video) else None
 
     body: dict[str, Any] = {
@@ -399,10 +414,11 @@ def _omni_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fie
         "style_mode": args.style_mode,
         "resolution": args.resolution,
         "remove_bg_method": args.remove_bg,
-        "remove_bg_batch_size": args.remove_bg_batch_size,
         "alpha_mode": alpha_mode,
         "output_size_reference": args.output_size_reference,
     }
+    if args.remove_bg == "standard":
+        body["remove_bg_batch_size"] = args.remove_bg_batch_size
     if duration is not None:
         body["duration_seconds"] = duration
     if args.width is not None:

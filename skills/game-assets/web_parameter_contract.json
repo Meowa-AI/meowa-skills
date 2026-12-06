@@ -624,7 +624,9 @@
           "default": "advanced",
           "conditional_default": {
             "pixel": "standard",
-            "hd": "advanced"
+            "hd": "advanced",
+            "animated_pixel": "advanced",
+            "animated_hd": "advanced"
           },
           "choices": [
             "standard",
@@ -635,7 +637,8 @@
         "source_background_color": {
           "flag": "--bg-color",
           "default": "#ffffff",
-          "request_field": "background_color"
+          "request_field": "background_color",
+          "available_when": "static Pixel advanced"
         },
         "remove_bg_batch_size": {
           "flag": "--remove-bg-batch-size",
@@ -647,7 +650,7 @@
             16
           ],
           "request_field": "remove_bg_batch_size",
-          "available_when": "animated input except Pixel advanced"
+          "available_when": "animated input with remove_bg_method=standard"
         }
       },
       "endpoint": "/api/v2/tools/remove-background"
@@ -1945,16 +1948,9 @@
           "default": "none",
           "choices": [
             "none",
-            "standard"
+            "standard",
+            "advanced"
           ],
-          "unavailable_choices": {
-            "pixel": [
-              "advanced"
-            ],
-            "hd": [
-              "advanced"
-            ]
-          },
           "request_field": "remove_bg_method"
         },
         "remove_bg_batch_size": {
@@ -1983,7 +1979,8 @@
           "default": "#00b140",
           "conditional_default": {
             "none": "#00b140",
-            "standard": "#c6c6c6"
+            "standard": "#c6c6c6",
+            "advanced": "#c6c6c6"
           },
           "pattern": "^#[0-9a-fA-F]{6}$",
           "request_field": "background_color"
@@ -2467,7 +2464,8 @@
           "default": "none",
           "choices": [
             "none",
-            "standard"
+            "standard",
+            "advanced"
           ],
           "request_field": "remove_bg_method"
         },
@@ -2480,6 +2478,11 @@
             8,
             16
           ],
+          "available_when": {
+            "remove_bg_method": [
+              "standard"
+            ]
+          },
           "request_field": "remove_bg_batch_size"
         },
         "high_frame_rate": {
@@ -2633,7 +2636,8 @@
           "default": "none",
           "choices": [
             "none",
-            "standard"
+            "standard",
+            "advanced"
           ],
           "request_field": "remove_bg_method"
         },
@@ -2646,6 +2650,11 @@
             8,
             16
           ],
+          "available_when": {
+            "remove_bg_method": [
+              "standard"
+            ]
+          },
           "request_field": "remove_bg_batch_size"
         },
         "output_size_reference": {

@@ -665,3 +665,92 @@ def test_review_fixes_dynamic_spine_template_pixel_remove_bg_and_post_subcommand
 
         assert meowa.main(["pixel", "template-generate", "--template", "large_scene_1", "--prompt", "forest", "--remove-bg", "none", "--no-wait"]) == 0
         assert captured[-1]["remove_bg_method"] == "none"
+
+
+@pytest.mark.parametrize(("legacy_raw", "expected"), [("1", 2), ("all", 16)])
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        ["anim", "v2", "--first-frame", "pfile_1", "--prompt", "walk"],
+        ["anim", "v2-prompt", "--first-frame", "pfile_1", "--prompt", "walk"],
+        ["anim", "omni-ref", "--ref-image", "pfile_1", "--prompt", "walk"],
+        ["anim", "omni-ref-prompt", "--ref-image", "pfile_1", "--prompt", "walk"],
+    ],
+)
+def test_anim_cli_normalizes_legacy_remove_bg_batch_size_and_accepts_advanced(cmd, legacy_raw, expected):
+    parser = meowa.build_parser()
+    ns = parser.parse_args([*cmd, "--remove-bg-batch-size", legacy_raw])
+    assert ns.remove_bg_batch_size == expected
+    ns_adv = parser.parse_args([*cmd, "--remove-bg", "advanced"])
+    assert ns_adv.remove_bg == "advanced"
+
+
+def test_anim_cli_remove_bg_batch_size_help_shows_2_4_8_16_and_rejects_invalid():
+    parser = meowa.build_parser()
+    v2_parser = next(
+        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+    ).choices["anim"]
+    v2_sub = next(
+        a for a in v2_parser._actions if isinstance(a, argparse._SubParsersAction)
+    ).choices["v2"]
+    help_text = v2_sub.format_help()
+    assert "{2,4,8,16}" in help_text
+    assert "{none,standard,advanced}" in help_text
+    for bad in ("3", "32", "ALL"):
+        with pytest.raises(SystemExit):
+            parser.parse_args([
+                "anim", "v2", "--first-frame", "pfile_1", "--prompt", "walk",
+                "--remove-bg-batch-size", bad,
+            ])
+
+
+def test_anim_cli_omits_remove_bg_batch_size_unless_standard(monkeypatch):
+    """P2 #2: anim v2 & omni-ref only send remove_bg_batch_size when --remove-bg standard."""
+    from api import animations as anim_cli
+
+    captured: list[tuple[str, dict]] = []
+
+    def fake_submit(self, path, body, **kwargs):
+        captured.append((path, dict(body)))
+        return {"job_id": "job_cli_test", "status": "queued"}
+
+    monkeypatch.setenv("MEOWA_API_KEY", "test_key")
+    monkeypatch.setattr(meowa.MeowaClient, "submit_and_run", fake_submit)
+
+    assert meowa.main([
+        "anim", "v2", "--first-frame", "pfile_1", "--prompt", "walk",
+        "--remove-bg", "advanced", "--no-optimize-prompt", "--no-wait",
+    ]) == 0
+    assert captured[-1][0] == "/api/v2/animations/v2/generate"
+    assert captured[-1][1]["remove_bg_method"] == "advanced"
+    assert "remove_bg_batch_size" not in captured[-1][1]
+
+    assert meowa.main([
+        "anim", "v2", "--first-frame", "pfile_1", "--prompt", "walk",
+        "--remove-bg", "none", "--no-optimize-prompt", "--no-wait",
+    ]) == 0
+    assert "remove_bg_batch_size" not in captured[-1][1]
+
+    assert meowa.main([
+        "anim", "v2", "--first-frame", "pfile_1", "--prompt", "walk",
+        "--remove-bg", "standard", "--remove-bg-batch-size", "4",
+        "--no-optimize-prompt", "--no-wait",
+    ]) == 0
+    assert captured[-1][1]["remove_bg_method"] == "standard"
+    assert captured[-1][1]["remove_bg_batch_size"] == 4
+
+    assert meowa.main([
+        "anim", "omni-ref", "--ref-image", "pfile_1", "--prompt", "walk",
+        "--remove-bg", "advanced", "--no-wait",
+    ]) == 0
+    assert captured[-1][0] == "/api/v2/animations/v2/omni-reference"
+    assert captured[-1][1]["remove_bg_method"] == "advanced"
+    assert "remove_bg_batch_size" not in captured[-1][1]
+
+    assert meowa.main([
+        "anim", "omni-ref", "--ref-image", "pfile_1", "--prompt", "walk",
+        "--remove-bg", "standard", "--remove-bg-batch-size", "8", "--no-wait",
+    ]) == 0
+    assert captured[-1][1]["remove_bg_method"] == "standard"
+    assert captured[-1][1]["remove_bg_batch_size"] == 8
+    assert anim_cli is not None
