@@ -754,3 +754,24 @@ def test_anim_cli_omits_remove_bg_batch_size_unless_standard(monkeypatch):
     assert captured[-1][1]["remove_bg_method"] == "standard"
     assert captured[-1][1]["remove_bg_batch_size"] == 8
     assert anim_cli is not None
+
+
+def test_tools_remove_bg_omits_remove_bg_method_unless_explicit(monkeypatch):
+    """Static HD/pixel default standard & animated default advanced are resolved server-side when omitted."""
+    captured: list[tuple[str, dict]] = []
+
+    def fake_submit(self, path, body, **kwargs):
+        captured.append((path, dict(body)))
+        return {"job_id": "job_cli_rb", "status": "queued"}
+
+    monkeypatch.setenv("MEOWA_API_KEY", "test_key")
+    monkeypatch.setattr(meowa.MeowaClient, "submit_and_run", fake_submit)
+
+    assert meowa.main(["tools", "remove-bg", "--source", "pfile_1", "--style-mode", "hd", "--no-wait"]) == 0
+    assert captured[-1][0] == "/api/v2/tools/remove-background"
+    assert "remove_bg_method" not in captured[-1][1]
+
+    assert meowa.main([
+        "tools", "remove-bg", "--source", "pfile_1", "--style-mode", "hd", "--remove-bg", "advanced", "--no-wait",
+    ]) == 0
+    assert captured[-1][1]["remove_bg_method"] == "advanced"

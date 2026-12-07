@@ -123,7 +123,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     rb = sp.add_parser("remove-bg", help="Remove background from a static image, GIF/WebP animation, or MP4 video.")
     rb.add_argument("--source", required=True, help="Input image, GIF/WebP, or MP4 path or V2 asset_id.")
     rb.add_argument("--style-mode", choices=("pixel", "hd"), default="hd", help="Style mode (default: hd).")
-    rb.add_argument("--remove-bg", action=_TrackExplicit, choices=("standard", "advanced"), default="advanced", help="Removal quality (hd default: advanced; pixel default: standard).")
+    rb.add_argument("--remove-bg", action=_TrackExplicit, choices=("standard", "advanced"), default="standard", help="Removal quality (static hd/pixel default: standard; animated/video default: advanced).")
     rb.add_argument("--remove-bg-batch-size", type=int, choices=(2, 4, 8, 16), default=16, help="Batch size for animated inputs (default: 16).")
     rb.add_argument("--preserve-translucency", action=argparse.BooleanOptionalAction, default=False, help="Preserve soft alpha in pixel mode (default: false).")
     rb.add_argument("--bg-color", default="#ffffff", help="Source background color hex (default: #ffffff).")
@@ -393,17 +393,17 @@ def _handle_multi_view(client: MeowaClient, args: argparse.Namespace) -> dict[st
 def _handle_remove_bg(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
-    method = args.remove_bg if _was_explicit(args, "remove_bg") else ("standard" if args.style_mode == "pixel" else "advanced")
     source_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.source, project_id=project_id)
     body: dict[str, Any] = {
         **build_common_job_fields(args),
         "source_asset_id": source_id,
         "style_mode": args.style_mode,
-        "remove_bg_method": method,
         "remove_bg_batch_size": args.remove_bg_batch_size,
         "preserve_translucency": args.preserve_translucency,
         "background_color": args.bg_color,
     }
+    if _was_explicit(args, "remove_bg"):
+        body["remove_bg_method"] = args.remove_bg
     if args.usage_context:
         body["usage_context"] = args.usage_context
 

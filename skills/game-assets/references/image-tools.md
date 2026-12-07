@@ -82,8 +82,8 @@ python3 skills/game-assets/meowa.py tools remove-bg \
   --output-dir ./outputs/cutout
 ```
 
-- **Static images:** `hd` defaults to `--remove-bg advanced` (General, 5 cr; `standard` Budget 2 cr). `pixel` defaults to `--remove-bg standard` (General, 5 cr); `advanced` (Complex, 10 cr) requires a solid `--bg-color #RRGGBB`.
-- **Animated GIF/WebP & MP4 videos (up to 120 frames, pixel ≤ 256×256/frame):** Both `pixel` and `hd` use the same two tiers as Frame Animation and default to `--remove-bg advanced` (frame-by-frame, no batch size or `--bg-color` needed, priced by frame count and resolution: `5*ceil(N/16) + 5*floor(N*frame_mp/40)`). Use `--remove-bg standard` for batched removal (5 cr/batch, `--remove-bg-batch-size 2|4|8|16`, default `16`).
+- **Static images:** `hd` defaults to `--remove-bg standard` (Self-developed matting model, 2 cr; `advanced` General, 5 cr). `pixel` defaults to `--remove-bg standard` (Self-developed matting model, 5 cr); `advanced` (Complex, 10 cr) requires a solid `--bg-color #RRGGBB`.
+- **Animated GIF/WebP & MP4 videos (up to 120 frames, pixel ≤ 256×256/frame):** Both `pixel` and `hd` use the same two tiers as Frame Animation and default to `--remove-bg advanced` (Self-developed matting model, frame-by-frame, no batch size or `--bg-color` needed, flat `5*ceil(N/16)` credits regardless of resolution). Use `--remove-bg standard` (General) for batched removal (5 cr/batch, `--remove-bg-batch-size 2|4|8|16`, default `16`).
 - `--preserve-translucency` (default false) preserves soft alpha in pixel mode at no extra cost (HD always preserves soft alpha).
 - Animated GIF, WebP, and MP4 upload directly and return lossless WebP (MP4 audio omitted).
 

@@ -621,10 +621,10 @@
         },
         "quality": {
           "flag": "--remove-bg",
-          "default": "advanced",
+          "default": "standard",
           "conditional_default": {
             "pixel": "standard",
-            "hd": "advanced",
+            "hd": "standard",
             "animated_pixel": "advanced",
             "animated_hd": "advanced"
           },
