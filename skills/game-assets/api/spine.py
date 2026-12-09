@@ -147,7 +147,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     exr.add_argument("--source", required=True, help="Spine ZIP path or V2 asset_id.")
     exr.add_argument("--display-name", default="Spine", help="Bundle display name (default: Spine).")
     exr.add_argument("--export-version", choices=("4.2", "3.8.99", "3.8.75"), default="4.2", help="Spine runtime version (default: 4.2).")
-    exr.add_argument("--skeleton-format", choices=("source", "json", "skel"), default="source", help="Skeleton format (default: source).")
+    exr.add_argument("--skeleton-format", choices=("source", "json"), default="source", help="Skeleton format (default: source).")
     add_common_execution_args(exr, with_job_controls=False)
     exr.set_defaults(handler=_handle_editor_export_runtime)
 

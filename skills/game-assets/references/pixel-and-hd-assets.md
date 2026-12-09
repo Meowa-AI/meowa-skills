@@ -9,7 +9,7 @@ Use this module to create base still assets (`meowa.py pixel`, `hd`, `image`): p
 | Discover pixel templates | `meowa.py pixel templates [--category standard\|large]` | Lists template IDs, output size, count, and preview URLs |
 | Pixel template generation | `meowa.py pixel template-generate` | Fixed preset contract; highest pixel fidelity |
 | Exact-size pixel object | `meowa.py pixel exact-size --width W --height H` | One object or single-source redraw (not for packs) |
-| General 4:3 pixel canvas | `meowa.py pixel general` | Freer pixel canvas (`standard` or `top-down` view) |
+| General 4:3 pixel canvas | `meowa.py pixel general` | Freer pixel canvas (`standard`, `top-down`, or `isometric` view; optional `--model`) |
 | Themed pixel asset pack | `meowa.py pixel asset-pack` | Top-down or isometric pack (`1K\|2K`) |
 | Pixel character template reskin | `meowa.py pixel reskin-templates`, `pixel reskin` | 4-direction walk/run reskin (`wuxia_01` 42×42 frames) |
 | Standalone pixelation | `meowa.py pixel pixelate` | Converts existing artwork to a clean pixel grid |
@@ -116,6 +116,8 @@ python3 skills/game-assets/meowa.py pixel asset-pack \
   --prompt "Medieval tavern props and furniture" \
   --view isometric --resolution 1K --remove-bg none --output-dir ./outputs/tavern-pack
 ```
+
+`pixel general` supports `--view standard|top-down|isometric` and optional `--model nano-banana|image-2.5|image-2.6` (omit for template default; quote with `--quote`).
 
 ## Pixel Character Template Reskin
 

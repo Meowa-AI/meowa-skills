@@ -13,7 +13,7 @@ Use `meowa.py spine <action>` to generate rigged Spine 2D characters from built-
 | Replace 1 part statically | `meowa.py spine part-replace` | 0 credits (`--remove-bg standard` adds 5 credits) |
 | Clean editor helper artifacts | `meowa.py spine atlas-cleanup` | Removes helper frames/labels from atlas |
 | Estimate & run full reskin | `meowa.py spine full-reskin-estimate`, `full-reskin` | Quotes eligible parts & exact cost before reskinning |
-| Export runtime / project ZIP | `meowa.py spine editor-export-runtime`, `editor-export-project` | Exports Spine `4.2`, `3.8.99` (Cocos), or `3.8.75` (legacy) |
+| Export runtime / project ZIP | `meowa.py spine editor-export-runtime`, `editor-export-project` | Exports Spine `4.2`, `3.8.99` (Cocos), or `3.8.75` (legacy); runtime `--skeleton-format source\|json` |
 | Rebind joints / open workbench | `meowa.py spine editor-rebind`, `editor-open` | Programmatic rebind or browser Spine editor URL |
 
 ## Built-In Template Generation
@@ -59,9 +59,9 @@ python3 skills/game-assets/meowa.py spine full-reskin \
   --source ./hero.zip --prompt "Cyberpunk neon ninja" \
   --output-dir ./outputs/spine-reskin
 
-# Export runtime (4.2, 3.8.99 for Cocos, or 3.8.75 legacy) or editable project ZIP
+# Export runtime (4.2, 3.8.99 for Cocos, or 3.8.75 legacy; --skeleton-format source|json) or editable project ZIP
 python3 skills/game-assets/meowa.py spine editor-export-runtime \
-  --source ./hero.zip --export-version 3.8.99 --out ./outputs/hero-38.zip
+  --source ./hero.zip --export-version 3.8.99 --skeleton-format json --out ./outputs/hero-38.zip
 python3 skills/game-assets/meowa.py spine editor-export-project \
   --source ./hero.zip --export-version 4.2 --out ./outputs/hero-proj.zip
 

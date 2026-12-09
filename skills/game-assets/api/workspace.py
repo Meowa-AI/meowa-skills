@@ -222,12 +222,17 @@ def _handle_cw_generate(client: MeowaClient, args: argparse.Namespace) -> dict[s
     }
     if args.schema_version:
         body["schema_version"] = args.schema_version
+    quote_params: dict[str, Any] | None = None
+    if quote_only:
+        quote_params = {"workflow_id": args.workflow_id, "template_id": args.template}
+        if raw_values:
+            quote_params["values"] = raw_values
     return client.submit_and_run(
         "/api/v2/custom-workflows/template-generate",
         body,
         args=args,
         operation="custom-workflows/template-generate",
-        quote_params={"workflow_id": args.workflow_id, "template_id": args.template} if quote_only else None,
+        quote_params=quote_params,
         quote_auth_required=True,
         slug_seed=f"{args.workflow_id}-{args.template}",
     )
@@ -255,18 +260,18 @@ def _register_game_designer(subparsers: argparse._SubParsersAction) -> None:
     run.add_argument("--free-text", default=None, help="Free-text answer for ask_user_submission.")
     run.add_argument("--context-doc", default=None, help="Optional focused document path.")
     run.add_argument("--supersede", action=argparse.BooleanOptionalAction, default=False, help="Supersede active run.")
-    run.add_argument("--language", default="zh", help="Response language ISO code (default: zh).")
-    run.add_argument("--quality", choices=("quick", "standard", "thorough"), default="standard", help="Planning depth (default: standard).")
-    run.add_argument("--budget-cap", type=int, choices=(50, 100, 200, 500), default=200, help="Tool budget cap credits (default: 200).")
-    run.add_argument("--auto-execute-tools", action=argparse.BooleanOptionalAction, default=True)
-    run.add_argument("--confirm-paid-tools", action=argparse.BooleanOptionalAction, default=True)
+    run.add_argument("--language", default=None, help="Response language ISO code (zh|en; omit on follow-up turns to keep thread setting).")
+    run.add_argument("--quality", choices=("quick", "standard", "thorough"), default=None, help="Planning depth (quick|standard|thorough; omit on follow-up turns to keep thread setting).")
+    run.add_argument("--budget-cap", type=int, choices=(50, 100, 200, 500), default=None, help="Tool budget cap credits (50|100|200|500; omit on follow-up turns to keep thread setting).")
+    run.add_argument("--auto-execute-tools", action=argparse.BooleanOptionalAction, default=None, help="Auto-execute tools (omit on follow-up turns to keep thread setting).")
+    run.add_argument("--confirm-paid-tools", action=argparse.BooleanOptionalAction, default=None, help="Confirm paid tools before execution (omit on follow-up turns to keep thread setting).")
     add_common_execution_args(run)
     run.set_defaults(handler=_handle_gd_run)
 
     rep = sp.add_parser("replace", help="Replace a previous user message and re-run from that point.")
     rep.add_argument("--message-id", required=True, help="Message ID to replace.")
     rep.add_argument("--prompt", required=True, help="Replacement message prompt.")
-    rep.add_argument("--language", default="zh")
+    rep.add_argument("--language", default=None, help="Optional response language override (zh|en; omit to keep thread setting).")
     add_common_execution_args(rep, supports_quote=False)
     rep.set_defaults(handler=_handle_gd_replace)
 
@@ -329,23 +334,25 @@ def _handle_gd_active_run(client: MeowaClient, args: argparse.Namespace) -> dict
 
 
 def _handle_gd_run(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
-    lang = normalize_language(args.language, default="zh")
     body: dict[str, Any] = {
         **build_common_job_fields(args),
         "kind": args.kind,
         "selected_option_ids": list(args.selected_option),
         "supersede": args.supersede,
-        "language": lang,
-        "agent_settings": {
-            "agent_profile": "game_designer",
-            "quality": args.quality,
-            "budget_cap_credits": args.budget_cap,
-            "auto_execute_tools": args.auto_execute_tools,
-            "confirm_paid_tools": args.confirm_paid_tools,
-            "generation_speed": "normal",
-            "language": lang,
-        },
     }
+    if args.language is not None:
+        body["language"] = normalize_language(args.language, default="zh")
+    agent_settings: dict[str, Any] = {}
+    if args.quality is not None:
+        agent_settings["quality"] = args.quality
+    if args.budget_cap is not None:
+        agent_settings["budget_cap_credits"] = args.budget_cap
+    if args.auto_execute_tools is not None:
+        agent_settings["auto_execute_tools"] = args.auto_execute_tools
+    if args.confirm_paid_tools is not None:
+        agent_settings["confirm_paid_tools"] = args.confirm_paid_tools
+    if agent_settings:
+        body["agent_settings"] = agent_settings
     if args.prompt is not None:
         body["prompt"] = args.prompt
     if args.free_text is not None:
@@ -367,8 +374,9 @@ def _handle_gd_replace(client: MeowaClient, args: argparse.Namespace) -> dict[st
     pid = _require_project_id(args)
     body: dict[str, Any] = {
         "prompt": args.prompt,
-        "language": normalize_language(args.language, default="zh"),
     }
+    if args.language is not None:
+        body["language"] = normalize_language(args.language, default="zh")
     if getattr(args, "thread_id", None):
         body["thread_id"] = str(args.thread_id).strip()
     if getattr(args, "idempotency_key", None):

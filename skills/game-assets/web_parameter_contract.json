@@ -966,9 +966,20 @@
           "default": "standard",
           "choices": [
             "standard",
-            "top-down"
+            "top-down",
+            "isometric"
           ],
           "request_field": "view"
+        },
+        "generation_model": {
+          "flag": "--model",
+          "default": null,
+          "choices": [
+            "nano-banana",
+            "image-2.5",
+            "image-2.6"
+          ],
+          "request_field": "model"
         },
         "remove_bg_method": {
           "flag": "--remove-bg",
@@ -2452,10 +2463,12 @@
           "default": "480p",
           "choices": [
             "480p",
-            "720p"
+            "720p",
+            "1080p",
+            "1080p_full"
           ],
           "request_field": "resolution",
-          "notes": "Both Pixel and HD support 480p and 720p; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
+          "notes": "Both Pixel and HD support 480p, 720p, 1080p, and 1080p_full; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
         },
         "alpha_mode": {
           "flag": "--alpha-mode",
@@ -2624,10 +2637,12 @@
           "default": "480p",
           "choices": [
             "480p",
-            "720p"
+            "720p",
+            "1080p",
+            "1080p_full"
           ],
           "request_field": "resolution",
-          "notes": "Both Pixel and HD support 480p and 720p; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
+          "notes": "Both Pixel and HD support 480p, 720p, 1080p, and 1080p_full; in Pixel mode resolution only affects generation canvas clarity, not final logical pixel output size."
         },
         "alpha_mode": {
           "flag": "--alpha-mode",
@@ -2714,6 +2729,128 @@
         }
       },
       "endpoint": "/api/v2/animations/v2/omni-reference/polish-prompt"
+    },
+    "skeleton_animation": {
+      "command": "anim skeleton",
+      "templates_command": "anim skeleton-catalog",
+      "recovery_command": "poll",
+      "recovery_workflow_id": "meowa_animation",
+      "endpoint": "/api/v2/animations/v2/omni-reference",
+      "parameters": {
+        "image_file": {
+          "flag": "--image",
+          "required": true,
+          "request_field": "reference_image_asset_ids"
+        },
+        "motion_id": {
+          "flag": "--motion",
+          "required": true,
+          "request_field": "skeleton_ref_config.motion_id"
+        },
+        "direction_mode": {
+          "flag": "--direction",
+          "default": "4dir",
+          "choices": [
+            "single",
+            "4dir",
+            "8dir"
+          ],
+          "request_field": "skeleton_ref_config.direction_mode"
+        },
+        "prompt": {
+          "flag": "--prompt",
+          "default": "",
+          "request_field": "prompt"
+        },
+        "style_mode": {
+          "flag": "--style-mode",
+          "default": "pixel",
+          "choices": [
+            "pixel",
+            "hd"
+          ],
+          "request_field": "style_mode"
+        },
+        "resolution": {
+          "flag": "--resolution",
+          "default": "1080p",
+          "choices": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "request_field": "resolution"
+        },
+        "duration_seconds": {
+          "flag": "--duration",
+          "default": 2,
+          "choices": [
+            2,
+            3,
+            4
+          ],
+          "request_field": "duration_seconds"
+        },
+        "remove_bg_method": {
+          "flag": "--remove-bg",
+          "default": "none",
+          "choices": [
+            "none",
+            "standard",
+            "advanced"
+          ],
+          "request_field": "remove_bg_method"
+        },
+        "remove_bg_batch_size": {
+          "flag": "--remove-bg-batch-size",
+          "default": 16,
+          "choices": [
+            2,
+            4,
+            8,
+            16
+          ],
+          "available_when": {
+            "remove_bg_method": [
+              "standard"
+            ]
+          },
+          "request_field": "remove_bg_batch_size"
+        },
+        "background_color": {
+          "flag": "--bg-color",
+          "default": "#00b140",
+          "request_field": "background_color"
+        },
+        "alpha_mode": {
+          "flag": "--alpha-mode",
+          "default": "sharp",
+          "choices": [
+            "sharp",
+            "soft"
+          ],
+          "request_field": "alpha_mode",
+          "default_by_style_mode": {
+            "pixel": "sharp",
+            "hd": "soft"
+          }
+        },
+        "high_frame_rate": {
+          "flag": "--high-frame-rate",
+          "default": false,
+          "request_field": "high_frame_rate"
+        },
+        "auto_scale_to_input": {
+          "flag": "--auto-scale-to-input",
+          "default": false,
+          "request_field": "auto_scale_to_input"
+        },
+        "skeleton_ref_config": {
+          "flag": "--config",
+          "default": "",
+          "request_field": "skeleton_ref_config"
+        }
+      }
     },
     "free_credits": {
       "command": "account free-credits",
@@ -3038,6 +3175,41 @@
       },
       "endpoint": "/api/v2/spine/editor-rebind"
     },
+    "spine_editor_export_runtime": {
+      "command": "spine editor-export-runtime",
+      "endpoint": "/api/v2/spine/editor-rebind/export-runtime",
+      "parameters": {
+        "source_spine_package": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "display_name": {
+          "flag": "--display-name",
+          "default": "Spine",
+          "request_field": "display_name"
+        },
+        "export_version": {
+          "flag": "--export-version",
+          "default": "4.2",
+          "choices": [
+            "4.2",
+            "3.8.99",
+            "3.8.75"
+          ],
+          "request_field": "export_version"
+        },
+        "skeleton_format": {
+          "flag": "--skeleton-format",
+          "default": "source",
+          "choices": [
+            "source",
+            "json"
+          ],
+          "request_field": "skeleton_format"
+        }
+      }
+    },
     "general_image2_6": {
       "command": "image generate",
       "command_args": [
@@ -3339,29 +3511,32 @@
         },
         "quality": {
           "flag": "--quality",
-          "default": "standard",
+          "default": null,
           "choices": [
             "quick",
             "standard",
             "thorough"
           ],
-          "request_field": "agent_settings.quality"
+          "request_field": "agent_settings.quality",
+          "note": "Omit on follow-up turns to preserve existing thread settings (new threads default to standard)."
         },
         "budget_cap": {
           "flag": "--budget-cap",
-          "default": 200,
+          "default": null,
           "choices": [
             50,
             100,
             200,
             500
           ],
-          "request_field": "agent_settings.budget_cap_credits"
+          "request_field": "agent_settings.budget_cap_credits",
+          "note": "Omit on follow-up turns to preserve existing thread settings (new threads default to 200)."
         },
         "language": {
           "flag": "--language",
-          "default": "zh",
-          "request_field": "language"
+          "default": null,
+          "request_field": "language",
+          "note": "Omit on follow-up turns to preserve existing thread language."
         }
       }
     }

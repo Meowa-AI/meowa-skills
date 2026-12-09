@@ -6,7 +6,7 @@ Use `meowa.py anim <action>` only after the source still asset is visually stabl
 
 1. Default to **Frame Animation V2** (`meowa.py anim v2`), matching the web main panel (16 frames, Pixel, 480p, green screen `#00b140`, no background removal). Pass `--style-mode hd` for HD art.
 2. Use **V1 Pixel** (`meowa.py anim v1 --engine pixel-engine-v1.1`) for very simple pixel idles or as a fallback for basic walk/run cycles; use `meowa.py anim keyframes` for two or more controlled poses.
-3. Use **Omni-Reference** (`meowa.py anim omni-ref-prompt` → `meowa.py anim omni-ref`) for reference-video/image motion transfer and editing (0–1 video + 0–3 images).
+3. Use **Omni-Reference** (`meowa.py anim omni-ref-prompt` → `meowa.py anim omni-ref`) for reference-video/image motion transfer and editing (0–1 video + 0–3 images), or **3D Skeleton** (`meowa.py anim skeleton-catalog` → `meowa.py anim skeleton`) for preset single-, 4-, or 8-direction animations from one character image.
 4. Use **Animated-Frame Editing** (`meowa.py anim frame-edit`) to reskin an existing GIF/WebP while preserving its frame timing.
 5. For deterministic VFX, blade trails, afterimages, or glow on existing frames, use the offline [VFX Workshop](../vfx/README.md). For seamless background loops, see [Image tools](image-tools.md).
 
@@ -75,7 +75,25 @@ python3 skills/game-assets/meowa.py anim omni-ref \
 ```
 
 - When `--duration` is omitted with a reference video, duration tier auto-selects (≤2s → 16 frames, ≤3s → 24, ≤4.5s → 32) and final lossless WebP timing matches Video 1 without dropping frames. Pass `--duration 2|3|4` to override explicitly.
-- Supports `--resolution 480p|720p`, `--output-size-reference auto|custom|video:1|image:1|image:2|image:3` (with `--width`/`--height` when `custom`), `--high-frame-rate`, `--auto-scale-to-input` (HD only), and `--quote` / `--dry-run`.
+- Supports `--resolution 480p|720p|1080p|1080p_full`, `--output-size-reference auto|custom|video:1|image:1|image:2|image:3` (with `--width`/`--height` when `custom`), `--high-frame-rate`, `--auto-scale-to-input` (HD only), and `--quote` / `--dry-run`.
+
+## 3D Skeleton Animation (`meowa.py anim skeleton`)
+
+Generates single-direction (`single`), 4-direction (`4dir`, default), or 8-direction (`8dir`) loops from one character image using built-in 3D motion presets.
+
+```bash
+# Discover motion IDs, camera presets, and pose-tweak specs (no auth required)
+python3 skills/game-assets/meowa.py anim skeleton-catalog
+
+# Quote or generate
+python3 skills/game-assets/meowa.py anim skeleton \
+  --image ./hero.png --motion walk --direction 4dir \
+  --style-mode pixel --resolution 1080p --duration 2 \
+  --output-dir ./outputs/hero-walk-4dir
+```
+
+- Defaults: `--direction 4dir`, `--style-mode pixel`, `--resolution 1080p` (`480p|720p|1080p`; `4dir` requires `720p|1080p`, `8dir` requires `1080p`), `--duration 2` (`2|3|4`), `--remove-bg none`, `--bg-color '#00b140'` (switches to `#c6c6c6` under removal), `--alpha-mode sharp` (pixel) / `soft` (hd).
+- Pass `--config '{"camera_preset":"side","mirror":false}'` (or `@file`) for advanced camera, elevation, custom direction, motion profile, or global pose-tweak overrides. Supports `--quote` and `--dry-run`.
 
 ## Frame Animation V1 & Keyframes
 

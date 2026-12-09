@@ -72,8 +72,9 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     gen.add_argument("--prompt", required=True, help="Natural-language description.")
     gen.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
     gen.add_argument("--aspect-ratio", choices=("4:3", "3:4", "1:2", "2:1", "2:3", "3:2"), default="4:3", help="Canvas aspect ratio (default: 4:3).")
-    gen.add_argument("--view", choices=("standard", "top-down"), default="standard", help="Viewpoint (default: standard).")
+    gen.add_argument("--view", choices=("standard", "top-down", "isometric"), default="standard", help="Viewpoint (default: standard).")
     gen.add_argument("--template", default=None, help="Optional pixel-general template ID.")
+    gen.add_argument("--model", type=_MODEL_ALL, default=None, help="Optional model override (image-2.5|image-2.6|nano-banana).")
     gen.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal method (default: none).")
     gen.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(gen)
@@ -208,6 +209,8 @@ def _handle_pixel_general(client: MeowaClient, args: argparse.Namespace) -> dict
     }
     if args.template:
         body["template_id"] = args.template
+    if args.model:
+        body["model"] = args.model
     if args.job_name:
         body["job_name"] = args.job_name
     return client.submit_and_run(

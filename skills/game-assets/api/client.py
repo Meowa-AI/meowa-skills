@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.09.1"
+MEOWA_CLI_VERSION = "2026.12.10.1"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 DEFAULT_API_BASE = "https://api.meowa.ai"
@@ -104,13 +104,13 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "ui/generate": frozenset({"model", "quality", "resolution", "generation_speed", "remove_bg_method", "generation_mode", "source_asset_id", "reference_asset_ids", "style_reference_asset_id", "reference_image_count", "has_canvas_reference"}),
     "ui/smart-split": frozenset({"model", "quality", "resolution", "max_calls", "call_count"}),
     "pixel/template-generate": frozenset({"template_id", "template_config", "direction", "resolution", "remove_bg_method", "generation_speed", "model"}),
-    "pixel/general-generate": frozenset({"template_id", "aspect_ratio", "view", "remove_bg_method", "generation_speed"}),
+    "pixel/general-generate": frozenset({"template_id", "aspect_ratio", "view", "model", "remove_bg_method", "generation_speed"}),
     "pixel/asset-pack": frozenset({"view", "resolution", "remove_bg_method"}),
     "pixel/exact-size-generate": frozenset({"width", "height", "resolution", "content_mode", "strong_mode", "remove_bg_method", "model", "generation_speed"}),
     "pixel/pixelate": frozenset(),
     "pixel/character-reskin/template-generate": frozenset({"template_id", "resolution", "remove_bg_method"}),
     "pixel/pindou": frozenset({"style_mode", "resolution", "generation_speed", "model"}),
-    "hd/template-generate": frozenset({"template_id", "template_config", "hd_mode", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "reference_asset_ids", "reference_image_count"}),
+    "hd/template-generate": frozenset({"template_id", "template_config", "direction", "hd_mode", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "reference_asset_ids", "reference_image_count"}),
     "tools/image-edit": frozenset({"style_mode", "strict", "pixelation_method", "multi_pixelation", "remove_bg_method", "model", "quality", "generation_speed", "resolution", "source_asset_id", "reference_asset_ids", "reference_image_count", "region_markup", "reference_markups", "markup_layer_count", "width", "height"}),
     "tools/asset-clone": frozenset({"style_mode", "model", "quality", "resolution", "remove_bg_method", "count", "cell_width", "cell_height", "width", "height"}),
     "tools/asset-upgrade": frozenset({"style_mode", "count", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "width", "height"}),
@@ -131,7 +131,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "maps/hd-side-scrolling": frozenset({"mode", "target_layers", "only_mid_depth", "layers", "layer_sources", "input_assets", "generation_speed", "loop_midground", "loop_background", "loop_foreground", "loop_only", "layer"}),
     "maps/image-expand": frozenset({"style_mode", "model", "quality", "resolution", "generation_speed"}),
     "animations/v2/generate": frozenset({"duration_seconds", "quality", "style_mode", "resolution", "remove_bg_method", "remove_bg_batch_size", "high_frame_rate", "local_region", "frame_count", "width", "height"}),
-    "animations/v2/omni-reference": frozenset({"duration_seconds", "reference_video_duration_seconds", "style_mode", "resolution", "remove_bg_method", "remove_bg_batch_size", "alpha_mode", "high_frame_rate", "reference_video_count", "reference_image_count", "reference_video_asset_ids", "reference_image_asset_ids", "frame_count"}),
+    "animations/v2/omni-reference": frozenset({"duration_seconds", "reference_video_duration_seconds", "style_mode", "resolution", "remove_bg_method", "remove_bg_batch_size", "alpha_mode", "high_frame_rate", "reference_video_count", "reference_image_count", "reference_video_asset_ids", "reference_image_asset_ids", "skeleton_ref_config", "frame_count"}),
     "animations/frame-edit": frozenset({"style_mode", "remove_bg_method", "generation_speed", "resolution", "frame_count", "width", "height"}),
     "animations/v1/generate": frozenset({"engine", "style_mode", "intelligence", "remove_bg_method", "frame_count", "width", "height"}),
     "animations/v1/keyframes": frozenset({"engine", "style_mode", "remove_bg_method", "frame_count", "width", "height"}),
@@ -146,7 +146,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "music/remix": frozenset({"duration_seconds", "source_duration_seconds", "remix_mode"}),
     "tts/generate": frozenset({"text", "text_length", "word_count", "language"}),
     "tts/voice-clone": frozenset({"text", "text_length", "word_count", "language"}),
-    "custom-workflows/template-generate": frozenset({"workflow_id", "template_id"}),
+    "custom-workflows/template-generate": frozenset({"workflow_id", "template_id", "values"}),
     "custom-workflows/spine-reskin": frozenset(),
     "game-designer/runs": frozenset(),
 }

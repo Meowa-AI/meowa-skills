@@ -35,7 +35,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 | Image tools & post-processing | `tools` (`edit`, `clone`, `upgrade`, `multi-view`, `remove-bg`, `seamless-loop`, `normal-map`, `analyze`) | [image-tools.md](references/image-tools.md) |
 | UI sheets & Smart UI Split | `ui` | [ui.md](references/ui.md) |
 | Spine 2D rigged characters | `spine` | [spine.md](references/spine.md) |
-| Frame animation | `anim` (`v2`, `omni-ref`, `v1`, `keyframes`, `frame-edit`) | [animation-and-video.md](references/animation-and-video.md) |
+| Frame animation | `anim` (`v2`, `omni-ref`, `skeleton`, `v1`, `keyframes`, `frame-edit`) | [animation-and-video.md](references/animation-and-video.md) |
 | Maps, textures, tilesets, expansion | `maps`, `scripts/map-preview.py` | [maps-tiles-and-textures.md](references/maps-tiles-and-textures.md) |
 | Sound effects, music, remix, TTS | `audio`, bundled `sfx/` | [audio.md](references/audio.md) |
 | Local offline tools | `scripts/{split-components,palette-remap,normal-map,map-preview}.py`, `vfx/`, `sfx/` | [local-tools.md](references/local-tools.md) |

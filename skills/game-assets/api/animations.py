@@ -1,4 +1,4 @@
-"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
+"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, skeleton-catalog, skeleton, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
 from __future__ import annotations
 
 import argparse
@@ -150,7 +150,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     om.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (omitted with video matches source duration).")
     om.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; removal default: #c6c6c6).")
     om.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
-    om.add_argument("--resolution", choices=("480p", "720p"), default="480p", help="Resolution tier (default: 480p).")
+    om.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p", help="Resolution tier (default: 480p).")
     om.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (default: none).")
     om.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
     om.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha mode (pixel default: sharp; hd default: soft).")
@@ -173,7 +173,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     omp.add_argument("--duration", action=_TrackExplicit, type=int, choices=(2, 3, 4), default=2)
     omp.add_argument("--bg-color", action=_TrackExplicit, default="#00b140")
     omp.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel")
-    omp.add_argument("--resolution", choices=("480p", "720p"), default="480p")
+    omp.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="480p")
     omp.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none")
     omp.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16)
     omp.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp")
@@ -185,7 +185,32 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(omp, with_job_controls=False)
     omp.set_defaults(handler=_handle_omni_ref_prompt)
 
-    # 5. v1
+    # 5. skeleton-catalog
+    sc = sp.add_parser("skeleton-catalog", help="List 3D skeleton motion presets, camera presets, layouts, and pose-tweak specs.")
+    add_common_execution_args(sc, with_job_controls=False)
+    sc.set_defaults(handler=_handle_skeleton_catalog)
+
+    # 6. skeleton
+    sk = sp.add_parser("skeleton", help="Generate single- or multi-direction Frame Animation V2 driven by a 3D skeleton motion preset.")
+    sk.add_argument("--image", required=True, help="Single character image path or V2 asset_id.")
+    sk.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-catalog`.")
+    sk.add_argument("--direction", action=_TrackExplicit, choices=("single", "4dir", "8dir"), default="4dir", help="Direction layout mode (default: 4dir).")
+    sk.add_argument("--prompt", default="", help="Optional extra style/action instruction.")
+    sk.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
+    sk.add_argument("--resolution", choices=("480p", "720p", "1080p"), default="1080p", help="Resolution tier (default: 1080p; 4dir requires 720p|1080p, 8dir requires 1080p).")
+    sk.add_argument("--duration", type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (default: 2).")
+    sk.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (default: none).")
+    sk.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
+    sk.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; removal default: #c6c6c6).")
+    sk.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha mode (pixel default: sharp; hd default: soft).")
+    sk.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=False, help="Enable high frame rate (default: false).")
+    sk.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale back to input size (default: false).")
+    sk.add_argument("--config", default="", help="Optional JSON object or @file merged into skeleton_ref_config (camera_preset, elevation_deg, mirror, single_direction, custom_directions, motion_profile, pose_tweaks).")
+    sk.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging.")
+    add_common_execution_args(sk)
+    sk.set_defaults(handler=_handle_skeleton)
+
+    # 7. v1
     v1 = sp.add_parser("v1", help="Generate classic Frame Animation V1 from a single still sprite.")
     v1.add_argument("--source", required=True, help="Source sprite path or asset_id.")
     v1.add_argument("--prompt", default="", help="Motion description.")
@@ -203,7 +228,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(v1)
     v1.set_defaults(handler=_handle_v1)
 
-    # 6. v1-prompt
+    # 8. v1-prompt
     v1p = sp.add_parser("v1-prompt", help="Polish a classic Frame Animation V1 motion prompt.")
     v1p.add_argument("--source", required=True, help="Source sprite path or asset_id.")
     v1p.add_argument("--prompt", default="", help="Initial prompt.")
@@ -214,7 +239,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(v1p, with_job_controls=False)
     v1p.set_defaults(handler=_handle_v1_prompt)
 
-    # 7. keyframes
+    # 9. keyframes
     kf = sp.add_parser("keyframes", help="Generate V1 controlled animation from multiple explicit keyframes.")
     kf.add_argument("--keyframe", action="append", default=[], help="Keyframe spec FRAME_INDEX=PATH_OR_ID[:STRENGTH] (repeatable).")
     kf.add_argument("--keyframes-json", default="", help="Alternative JSON array or @file of [{frame_index, asset_id|path, strength?}].")
@@ -232,14 +257,14 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(kf)
     kf.set_defaults(handler=_handle_keyframes)
 
-    # 8. v1-remove-bg
+    # 10. v1-remove-bg
     v1rb = sp.add_parser("v1-remove-bg", help="Run post-hoc background removal on a finished V1 animation job.")
     v1rb.add_argument("job_id", help="Completed V1 animation job ID.")
     v1rb.add_argument("--remove-bg", choices=("standard", "advanced"), default="advanced", help="Removal method (default: advanced).")
     add_common_execution_args(v1rb)
     v1rb.set_defaults(handler=_handle_v1_remove_bg)
 
-    # 9. frame-edit
+    # 11. frame-edit
     fe = sp.add_parser("frame-edit", help="Reskin an existing GIF/WebP animation frame-by-frame while preserving timing.")
     fe.add_argument("--source", required=True, help="Animated GIF/WebP path or asset_id.")
     fe.add_argument("--ref", action="append", default=[], help="Optional style/appearance reference images (repeatable).")
@@ -494,6 +519,70 @@ def _handle_omni_ref_prompt(client: MeowaClient, args: argparse.Namespace) -> di
         auth_required=True,
     )
     return payload
+
+
+def _handle_skeleton_catalog(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    _, payload = client.request_json(
+        "GET",
+        "/api/v2/animations/v2/skeleton/catalog",
+        auth_required=False,
+    )
+    return payload
+
+
+def _handle_skeleton(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    quote_only = bool(getattr(args, "quote", False))
+    project_id = getattr(args, "project_id", None)
+    skeleton_ref_config: dict[str, Any] = {}
+    if args.config:
+        extra_cfg = parse_json_arg(args.config, label="config")
+        if extra_cfg is not None:
+            if not isinstance(extra_cfg, dict):
+                raise ValueError("--config must be a JSON object")
+            skeleton_ref_config.update(extra_cfg)
+    skeleton_ref_config["motion_id"] = str(args.motion).strip()
+    if _was_explicit(args, "direction") or "direction_mode" not in skeleton_ref_config:
+        skeleton_ref_config["direction_mode"] = args.direction
+
+    img_ids = [] if quote_only else [client.ensure_asset_id(args.image, kind="image", project_id=project_id)]
+    alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
+    bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg != "none" else "#00b140")
+
+    body: dict[str, Any] = {
+        **build_common_job_fields(args),
+        "reference_image_asset_ids": img_ids,
+        "prompt": args.prompt,
+        "duration_seconds": args.duration,
+        "background_color": bg_color,
+        "style_mode": args.style_mode,
+        "resolution": args.resolution,
+        "remove_bg_method": args.remove_bg,
+        "alpha_mode": alpha_mode,
+        "high_frame_rate": args.high_frame_rate,
+        "auto_scale_to_input": args.auto_scale_to_input,
+        "skeleton_ref_config": skeleton_ref_config,
+        "dry_run": args.dry_run,
+    }
+    if args.remove_bg == "standard":
+        body["remove_bg_batch_size"] = args.remove_bg_batch_size
+
+    quote_params: dict[str, Any] | None = None
+    if quote_only:
+        quote_params = {
+            **body,
+            "reference_image_count": 1,
+            "reference_video_count": 0,
+        }
+
+    return client.submit_and_run(
+        "/api/v2/animations/v2/omni-reference",
+        body,
+        args=args,
+        operation="animations/v2/omni-reference",
+        quote_params=quote_params,
+        slug_seed=f"anim-skeleton-{args.motion}",
+        is_paid_submission=not args.dry_run,
+    )
 
 
 def _handle_v1(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
