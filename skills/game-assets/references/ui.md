@@ -22,7 +22,7 @@ python3 skills/game-assets/meowa.py ui generate \
 
 - **Modes:** `--mode generate` (default), `--mode extract` (requires `--source <image>`), `--mode precise` (accepts `--layout @layout.json` and optional `--precise-prompt-override`).
 - **Defaults:** `--model image-2.5`, `--quality standard`, `--resolution 2K`, `--aspect-ratio 1:1`, `--bg-color '#cccccc'`, `--remove-bg standard`, `--split-components` enabled (`--no-split-components` disables).
-- Image 2.5 and Image 2.6 offer free native `--remove-bg standard` (`advanced` is unavailable on Image 2.5/2.6).
+- Image 2.5, Image 2.6, and `nano-banana-3` offer free native `--remove-bg standard` (`advanced` is unavailable on these models). Smart UI Split does not support `nano-banana-3`.
 
 ## Smart UI Split (`ui smart-split`)
 

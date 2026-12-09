@@ -16,7 +16,7 @@ Use this module to create base still assets (`meowa.py pixel`, `hd`, `image`): p
 | Pindou bead art | `meowa.py pixel pindou` | Pixel or HD bead pattern (`source\|52\|78\|104\|custom`) |
 | Discover HD templates | `meowa.py hd templates` | Lists HD character (2×2) and asset-pack (4×4) presets |
 | HD template generation | `meowa.py hd template-generate` | Defaults to `image-2.5`, `standard`, `1K`, `--hd-mode v2` |
-| Freeform general image & GIF | `meowa.py image generate` | `image-2.5` (default), `image-2.6` (supports `--output-format gif`), `nano-banana` |
+| Freeform general image & GIF | `meowa.py image generate` | `image-2.5` (default), `image-2.6` (supports `--output-format gif`), `nano-banana`, `nano-banana-3` |
 
 ## Preset-Driven Pixel & HD Generation
 
@@ -53,11 +53,11 @@ python3 skills/game-assets/meowa.py hd template-generate \
 
 - Repeat `--ref <path-or-asset-id>` for visual references.
 - `--hd-mode v2` (default) regenerates every cell of the 2×2 or 4×4 sheet and returns individual assets plus the pack preview; `--hd-mode v1` uses the classic grid-fill path.
-- Image 2.5 and Image 2.6 native background removal (`--remove-bg standard`) is free (`advanced` is unavailable on Image 2.5/2.6).
+- Image 2.5, Image 2.6, and `nano-banana-3` native background removal (`--remove-bg standard`) is free (`advanced` is unavailable on these models).
 
 ## General Generation (HD or Pixel Style) & Image 2.6 GIFs
 
-`meowa.py image generate` imposes no preset contract and supports `image-2.5` (default), `image-2.6`, and `nano-banana` (legacy `image-2` maps to `image-2.5`):
+`meowa.py image generate` imposes no preset contract and supports `image-2.5` (default), `image-2.6`, `nano-banana`, and `nano-banana-3` (legacy `image-2` maps to `image-2.5`):
 
 ```bash
 python3 skills/game-assets/meowa.py image generate \
@@ -70,7 +70,7 @@ python3 skills/game-assets/meowa.py image generate \
   --output-dir ./outputs/props
 ```
 
-- **Models & aspect ratios:** Image 2.5 / 2.6 support `1K|2K|4K`, `--quality standard|detailed|ultimate`, `--remove-bg none|standard` (free native transparency), and `1:1|3:4|4:3|9:16|16:9`. Nano Banana supports `1K|2K|4K`, 13 aspect ratios (excluding `21:9` / `9:21`), and first 3 reference images free (+1 credit per extra reference).
+- **Models & aspect ratios:** Image 2.5 / 2.6 support `1K|2K|4K`, `--quality standard|detailed|ultimate`, `--remove-bg none|standard` (free native transparency), and `1:1|3:4|4:3|9:16|16:9`. Nano Banana supports `1K|2K|4K`, 13 aspect ratios (excluding `21:9` / `9:21`), and first 3 reference images free (+1 credit per extra reference). Nano Banana 3 (`nano-banana-3`, early-access price, same credits as Nano Banana) uses the same aspect ratios and reference rule, supports `1K|2K|4K` (`512px` is rejected), and offers free native `--remove-bg standard`.
 - **Pricing check:** Run with `--quote` before submitting (`meowa.py image generate --quote ...`).
 - **Image 2.6 animated GIFs:**
 
@@ -86,7 +86,7 @@ python3 skills/game-assets/meowa.py image generate \
 
 Default GIF frame size is `256x256` (edges multiples of 16 from 256 to 512), default `--frames 16`, minimum `ceil(655360 / (width * height))`, maximum `16`.
 
-### Image 2.5 / 2.6 Native Transparency Tips
+### Image 2.5 / 2.6 / Nano Banana 3 Native Transparency Tips
 
 Request free native transparency with `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` when producing isolated objects (add e.g. `透明背景，不要投影` to the prompt). Native transparency is best effort; if opaque, no removal charge is added. Inspect alpha before promising transparency.
 

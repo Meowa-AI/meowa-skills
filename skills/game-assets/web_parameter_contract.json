@@ -379,7 +379,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model"
         },
@@ -433,7 +434,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model"
         },
@@ -506,7 +508,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model",
           "defaults_by_mode": {
@@ -565,6 +568,9 @@
               "advanced"
             ],
             "image-2.6": [
+              "advanced"
+            ],
+            "nano-banana-3": [
               "advanced"
             ]
           },
@@ -740,7 +746,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model",
           "defaults_by_mode": {
@@ -782,7 +789,8 @@
           "defaults_by_model": {
             "nano-banana": "none",
             "image-2.5": "standard",
-            "image-2.6": "standard"
+            "image-2.6": "standard",
+            "nano-banana-3": "standard"
           }
         },
         "cell_width": {
@@ -1136,7 +1144,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model"
         },
@@ -1168,7 +1177,7 @@
             "advanced"
           ],
           "request_field": "remove_bg_method",
-          "available_when": "image-2.5: none or standard (free); other models: none, standard, advanced"
+          "available_when": "image-2.5/image-2.6/nano-banana-3: none or standard (free); nano-banana: none, standard, advanced"
         },
         "resolution": {
           "flag": "--resolution",
@@ -1261,7 +1270,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model"
         },
@@ -1271,7 +1281,8 @@
           "conditional_default": {
             "nano-banana": "detailed",
             "image-2.5": "standard",
-            "image-2.6": "standard"
+            "image-2.6": "standard",
+            "nano-banana-3": "detailed"
           },
           "choices": [
             "standard",
@@ -3045,7 +3056,8 @@
           "choices": [
             "nano-banana",
             "image-2.5",
-            "image-2.6"
+            "image-2.6",
+            "nano-banana-3"
           ],
           "request_field": "model"
         },

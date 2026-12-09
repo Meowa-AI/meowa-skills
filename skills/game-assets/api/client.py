@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.08.1"
+MEOWA_CLI_VERSION = "2026.12.09.1"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 DEFAULT_API_BASE = "https://api.meowa.ai"
@@ -78,6 +78,10 @@ _MODEL_ALIASES: dict[str, str] = {
     "nano-banana": "nano-banana",
     "nanobanana": "nano-banana",
     "nano_banana": "nano-banana",
+    # Nano Banana 3 (the legacy web label "nano-banana-3.1-flash" is 2.1 and is not accepted here)
+    "nano-banana-3": "nano-banana-3",
+    "nanobanana3": "nano-banana-3",
+    "nano_banana_3": "nano-banana-3",
 }
 
 _LANGUAGE_ALIASES: dict[str, str] = {

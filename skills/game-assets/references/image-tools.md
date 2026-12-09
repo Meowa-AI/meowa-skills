@@ -26,7 +26,7 @@ python3 skills/game-assets/meowa.py tools edit \
 ```
 
 - **Mode defaults:** `--style-mode pixel` → `nano-banana` / `1K`; `--style-mode hd` → `image-2.5` / `2K`.
-- **Background removal:** defaults to `standard` (pass `none` to keep background; Image 2.5/2.6 support `none|standard` free; `advanced` is Nano Banana only).
+- **Background removal:** defaults to `standard` (pass `none` to keep background; Image 2.5/2.6 and `nano-banana-3` support `none|standard` free; `advanced` is `nano-banana` only).
 - **Pixel flags:** `--strict` (exact structure preservation), `--regional-pixelation` (per-region pixel sizing, mutually exclusive with `--strict`), `--multi-pixelation` / `--no-multi-pixelation` (3 candidates at no extra cost).
 - **Region markup:** `--region-markup @markup.json` and `--reference-markups @refs.json` (max 7).
 - **Mask-guided edit:** For a user-supplied binary mask, call `meowa.py image generate --model nano-banana --ref ./original.png --ref ./mask.png --prompt "..."`.
@@ -43,7 +43,7 @@ python3 skills/game-assets/meowa.py tools clone \
 
 - `--count`: `1, 4, 9, 16, 25, 36` grid cells (use `--count 1` for a single composite sheet containing N objects).
 - `--skip-prompt-optimization` defaults to **true** (pass `--no-skip-prompt-optimization` or call `tools clone-prompt` explicitly).
-- Defaults: `image-2.5`, `1K`, `detailed`, `--remove-bg standard` (`nano-banana` defaults `--remove-bg` to `none`). For mismatched input dimensions, set `--cell-width`, `--cell-height`, and `--fit-mode pad|crop`.
+- Defaults: `image-2.5`, `1K`, `detailed`, `--remove-bg standard` (`nano-banana` defaults `--remove-bg` to `none`; `nano-banana` and `nano-banana-3` accept only `--quality standard`). For mismatched input dimensions, set `--cell-width`, `--cell-height`, and `--fit-mode pad|crop`.
 
 ## Consistent Upgrades & Variants (`tools upgrade`)
 

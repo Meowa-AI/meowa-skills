@@ -13,7 +13,8 @@ from api.client import (
     parse_json_arg,
 )
 
-_MODEL_ALL = make_model_type(("image-2.5", "image-2.6", "nano-banana"))
+_MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-banana-3"))
+_NANO_BANANA_MODELS = frozenset({"nano-banana", "nano-banana-3"})
 _MODEL_NB_25 = make_model_type(("nano-banana", "image-2.5"))
 _MODEL_NB_ONLY = make_model_type(("nano-banana",))
 _EDIT_RATIOS = ("auto", "1:1", "3:4", "4:3", "9:16", "16:9")
@@ -43,11 +44,11 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ed.add_argument("--prompt", default="", help="Natural-language edit instruction.")
     ed.add_argument("--ref", action="append", default=[], help="Additional reference images / asset_ids (repeatable).")
     ed.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Output style mode (default: pixel).")
-    ed.add_argument("--model", action=_TrackExplicit, type=_MODEL_ALL, default="nano-banana", help="Model (pixel default: nano-banana; hd default: image-2.5).")
+    ed.add_argument("--model", action=_TrackExplicit, type=_MODEL_NATIVE, default="nano-banana", help="Model (image-2.5|image-2.6|nano-banana|nano-banana-3; pixel default: nano-banana; hd default: image-2.5).")
     ed.add_argument("--quality", choices=("standard", "detailed", "ultimate"), default="standard", help="Quality tier (default: standard).")
     ed.add_argument("--resolution", action=_TrackExplicit, choices=("1K", "2K"), default="1K", help="Resolution tier (pixel default: 1K; hd default: 2K).")
     ed.add_argument("--aspect-ratio", choices=_EDIT_RATIOS, default="auto", help="Generation canvas aspect ratio (default: auto).")
-    ed.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="standard", help="Background removal (default: standard; image-2.5/2.6: none|standard).")
+    ed.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="standard", help="Background removal (default: standard; image-2.5/2.6/nano-banana-3: none|standard).")
     ed.add_argument("--strict", action=argparse.BooleanOptionalAction, default=False, help="Enable strict preservation mode (default: false).")
     ed.add_argument("--regional-pixelation", action=argparse.BooleanOptionalAction, default=False, help="Pixelate edited region only (default: false).")
     ed.add_argument("--multi-pixelation", action=argparse.BooleanOptionalAction, default=None, help="Return 3 pixelation candidates (default: auto with regional pixelation).")
@@ -64,10 +65,10 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     cl.add_argument("--count", type=int, choices=(1, 4, 9, 16, 25, 36), default=1, help="Number of grid cells (default: 1).")
     cl.add_argument("--skip-prompt-optimization", action=argparse.BooleanOptionalAction, default=True, help="Use prompt verbatim without optimization (default: true).")
     cl.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
-    cl.add_argument("--model", type=_MODEL_ALL, default="image-2.5", help="Generation model (default: image-2.5).")
-    cl.add_argument("--quality", action=_TrackExplicit, choices=("standard", "detailed", "ultimate"), default="detailed", help="Quality tier (image-2.5/2.6 default: detailed; nano-banana default: standard).")
+    cl.add_argument("--model", type=_MODEL_NATIVE, default="image-2.5", help="Generation model (image-2.5|image-2.6|nano-banana|nano-banana-3; default: image-2.5).")
+    cl.add_argument("--quality", action=_TrackExplicit, choices=("standard", "detailed", "ultimate"), default="detailed", help="Quality tier (image-2.5/2.6 default: detailed; nano-banana/nano-banana-3: standard only).")
     cl.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
-    cl.add_argument("--remove-bg", action=_TrackExplicit, choices=("none", "standard"), default="standard", help="Background removal (image-2.5/2.6 default: standard; nano-banana default: none).")
+    cl.add_argument("--remove-bg", action=_TrackExplicit, choices=("none", "standard"), default="standard", help="Background removal (image-2.5/2.6/nano-banana-3 default: standard; nano-banana default: none).")
     cl.add_argument("--cell-width", type=int, default=None, help="Optional target cell width.")
     cl.add_argument("--cell-height", type=int, default=None, help="Optional target cell height.")
     cl.add_argument("--fit-mode", choices=("pad", "crop"), default="pad", help="Cell fit mode (default: pad).")
@@ -229,12 +230,12 @@ def _handle_clone(client: MeowaClient, args: argparse.Namespace) -> dict[str, An
     quality = (
         args.quality
         if _was_explicit(args, "quality")
-        else ("standard" if args.model == "nano-banana" else "detailed")
+        else ("standard" if args.model in _NANO_BANANA_MODELS else "detailed")
     )
-    if args.model == "nano-banana" and quality != "standard":
+    if args.model in _NANO_BANANA_MODELS and quality != "standard":
         raise ValueError(
             "--quality detailed/ultimate requires --model image-2.5 or image-2.6 "
-            "(omit --quality or pass --quality standard for nano-banana)"
+            f"(omit --quality or pass --quality standard for {args.model})"
         )
     remove_bg = args.remove_bg if _was_explicit(args, "remove_bg") else ("none" if args.model == "nano-banana" else "standard")
     prompt = args.prompt or f"参考图 1 的布局，生成{args.count} 个不同外观的美术资产，保持美术风格一致。"

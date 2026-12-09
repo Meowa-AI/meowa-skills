@@ -13,6 +13,8 @@ from api.client import (
 )
 
 _MODEL_ALL = make_model_type(("image-2.5", "image-2.6", "nano-banana"))
+# Smart UI Split stays on _MODEL_ALL; only `ui generate` accepts Nano Banana 3.
+_MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-banana-3"))
 
 
 def _smart_split_model(value: str) -> str:
@@ -31,7 +33,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     gen.add_argument("--prompt", default="", help="UI description or extraction instructions.")
     gen.add_argument("--mode", choices=("generate", "extract", "precise"), default="generate", help="UI mode (default: generate).")
     gen.add_argument("--template", default="", help="Optional UI template ID.")
-    gen.add_argument("--model", type=_MODEL_ALL, default="image-2.5", help="Model (default: image-2.5).")
+    gen.add_argument("--model", type=_MODEL_NATIVE, default="image-2.5", help="Model (image-2.5|image-2.6|nano-banana|nano-banana-3; default: image-2.5).")
     gen.add_argument("--quality", choices=("standard", "detailed", "ultimate"), default="standard", help="Quality tier (default: standard).")
     gen.add_argument("--resolution", choices=("1K", "2K"), default="2K", help="Resolution tier (default: 2K).")
     gen.add_argument("--aspect-ratio", choices=("1:1", "4:3", "3:4", "16:9", "9:16"), default="1:1", help="Aspect ratio (default: 1:1).")
