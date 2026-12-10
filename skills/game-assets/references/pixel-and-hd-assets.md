@@ -88,7 +88,7 @@ Default GIF frame size is `256x256` (edges multiples of 16 from 256 to 512), def
 
 ### Image 2.5 / 2.6 / Nano Banana 3 Native Transparency Tips
 
-Request free native transparency with `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` when producing isolated objects (add e.g. `透明背景，不要投影` to the prompt). Native transparency is best effort; if opaque, no removal charge is added. Inspect alpha before promising transparency.
+Request free native transparency with `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, `ui generate`, and `pixel exact-size` (when using `nano-banana-3`) when producing isolated objects (add e.g. `透明背景，不要投影` to the prompt). Native transparency is best effort; if opaque, no removal charge is added. Inspect alpha before promising transparency.
 
 ## Exact-Size, General & Pack Pixel Generation
 
@@ -103,7 +103,7 @@ python3 skills/game-assets/meowa.py pixel exact-size \
   --output-dir ./outputs/ranger-48x80
 ```
 
-Add `--ref <image>` and `--strong-mode` when redrawing an existing pixelated source. Use `--no-fill-canvas` to preserve margins. Keep `--remove-bg none` during prompt iteration, then run `tools remove-bg` on the approved result.
+Add `--ref <image>` and `--strong-mode` when redrawing an existing pixelated source. Use `--no-fill-canvas` to preserve margins. Supported models: `nano-banana`, `nano-banana-3` (recommended for areas `> 96×96`; `--remove-bg standard` uses free native transparency and `advanced` is not supported), and `image-2.5`. Keep `--remove-bg none` during prompt iteration, then run `tools remove-bg` on the approved result.
 
 - **General 4:3 pixel canvas & asset packs:**
 

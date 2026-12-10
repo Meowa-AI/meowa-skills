@@ -14,6 +14,7 @@ from api.client import (
 
 _MODEL_ALL = make_model_type(("image-2.5", "image-2.6", "nano-banana"))
 _MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-banana-3"))
+_MODEL_EXACT_SIZE = make_model_type(("nano-banana", "nano-banana-3", "image-2.5"))
 _MODEL_NB_25 = make_model_type(("nano-banana", "image-2.5"))
 _MODEL_NB_ONLY = make_model_type(("nano-banana",))
 _ASPECT_RATIOS = (
@@ -60,8 +61,8 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     es.add_argument("--prompt", default="", help="Natural-language description (optional when --ref is given).")
     es.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
     es.add_argument("--content-mode", choices=("portrait", "illustration", "asset_pack", "other"), default="portrait", help="Content framing mode (default: portrait).")
-    es.add_argument("--model", type=_MODEL_NB_25, default="nano-banana", help="Generation model (default: nano-banana).")
-    es.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal method (default: none).")
+    es.add_argument("--model", type=_MODEL_EXACT_SIZE, default="nano-banana", help="Generation model: nano-banana, nano-banana-3 (recommended for >96x96; free native --remove-bg standard), or image-2.5 (default: nano-banana).")
+    es.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal method (default: none; nano-banana-3 supports none or free native standard only).")
     es.add_argument("--fill-canvas", action=argparse.BooleanOptionalAction, default=True, help="Fill the target canvas (default: true).")
     es.add_argument("--strong-mode", action=argparse.BooleanOptionalAction, default=False, help="Enable strong pixelation mode (default: false).")
     es.add_argument("--job-name", default="", help="Optional display label.")
@@ -169,6 +170,8 @@ def _handle_pixel_template_generate(client: MeowaClient, args: argparse.Namespac
 
 
 def _handle_pixel_exact_size(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    if args.model == "nano-banana-3" and args.remove_bg == "advanced":
+        raise ValueError("nano-banana-3 does not support --remove-bg advanced (use none or standard)")
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
     ref_ids = [] if quote_only else client.ensure_asset_ids(args.ref, kind="image", project_id=project_id)

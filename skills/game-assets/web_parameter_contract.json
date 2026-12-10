@@ -913,6 +913,7 @@
           "default": "nano-banana",
           "choices": [
             "nano-banana",
+            "nano-banana-3",
             "image-2.5"
           ],
           "request_field": "model"
@@ -925,6 +926,11 @@
             "standard",
             "advanced"
           ],
+          "unavailable_choices": {
+            "nano-banana-3": [
+              "advanced"
+            ]
+          },
           "request_field": "remove_bg_method"
         },
         "fill_canvas": {

@@ -107,7 +107,7 @@ python3 skills/game-assets/meowa.py tools normal-map \
   --source ./sprite.png --style-mode pixel --output-dir ./outputs/normal-maps
 ```
 
-- `--style-mode pixel` (default) pairs AI depth with pixel-aligned silhouette rounding; `hd` produces smooth painted normals. If silhouette alignment fails, credits refund automatically — fall back to local mode.
+- `--style-mode pixel` (default) pairs AI depth with pixel-aligned silhouette rounding; `hd` produces smooth painted normals. AI mode uses Nano Banana 3 (fixed model, 10 credits per job). If silhouette alignment fails, credits refund automatically — fall back to local mode.
 
 ## Image Analysis (`tools analyze`)
 
