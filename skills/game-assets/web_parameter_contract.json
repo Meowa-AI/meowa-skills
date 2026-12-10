@@ -2933,6 +2933,7 @@
           "request_field": "model",
           "choices": [
             "nano-banana",
+            "nano-banana-3",
             "image-2.5"
           ]
         },
@@ -3088,6 +3089,7 @@
           "request_field": "model",
           "choices": [
             "nano-banana",
+            "nano-banana-3",
             "image-2.5"
           ]
         },

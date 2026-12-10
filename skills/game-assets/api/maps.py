@@ -16,7 +16,7 @@ from api.client import (
 )
 from api.download import safe_slug
 
-_MODEL_NB_25 = make_model_type(("nano-banana", "image-2.5"))
+_MODEL_EXPAND = make_model_type(("nano-banana", "nano-banana-3", "image-2.5"))
 _EXPAND_DEFAULT_BASE_PROMPT = (
     "俯视角场景，建筑必须水平或者垂直，拒绝 45° 倾斜。同时排除任何人物、文字、远景与天空相关的描述。"
 )
@@ -251,7 +251,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ex.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
     ex.add_argument("--aspect-ratio", choices=("auto", "16:9", "9:16", "4:3", "3:4", "1:1"), default="auto", help="Aspect ratio (default: auto).")
     ex.add_argument("--view", choices=("isometric", "side-view", "top-down-60", "top-down-90"), default="top-down-60", help="View preset (default: top-down-60).")
-    ex.add_argument("--model", type=_MODEL_NB_25, default="nano-banana", help="Model (default: nano-banana).")
+    ex.add_argument("--model", type=_MODEL_EXPAND, default="nano-banana", help="Model: nano-banana, nano-banana-3, or image-2.5 (default: nano-banana).")
     ex.add_argument("--quality", choices=("standard", "detailed", "ultimate"), default="detailed", help="Quality tier when model=image-2.5 (default: detailed).")
     ex.add_argument("--overlap-percent", type=int, default=20, help="Tile overlap percent (default: 20).")
     ex.add_argument("--feather-percent", type=int, default=None, help="Tile feather blend percent (default: min(10, overlap-1), must be < overlap).")
@@ -274,7 +274,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     exe.add_argument("--aspect-ratio", choices=("16:9", "9:16", "4:3", "3:4", "1:1"), required=True, help="Tile aspect ratio.")
     exe.add_argument("--style-mode", choices=("pixel", "hd"), default="hd", help="Style mode (default: hd).")
     exe.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
-    exe.add_argument("--model", type=_MODEL_NB_25, default="nano-banana", help="Model used during generation (default: nano-banana).")
+    exe.add_argument("--model", type=_MODEL_EXPAND, default="nano-banana", help="Model used during generation: nano-banana, nano-banana-3, or image-2.5 (default: nano-banana).")
     exe.add_argument("--overlap-percent", type=int, default=20, help="Tile overlap percent (default: 20).")
     exe.add_argument("--export-kind", choices=("assembled", "split", "godot"), default="assembled", help="Export artifact format (default: assembled).")
     add_common_execution_args(exe, with_job_controls=False)

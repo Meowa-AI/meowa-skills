@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.10.3",
+  "version": "2026.12.11.1",
   "artifact_policy_version": 2,
   "runner": "meowa.py",
   "files": {
@@ -8,10 +8,10 @@
     "api/__init__.py": "77bdae31d6edd43b3c96fc7cc8b10b041d787d0470f0872674369c98eee15a0c",
     "api/animations.py": "6b4a1762a2fc032b2592feffc70d9f93cce2fbae3345f08d00f9352bbbc0e230",
     "api/audio.py": "53eb94ce129214b19681f7f25630a62626eea5ae7c6dd4b2eb41ab8f723b32b6",
-    "api/client.py": "54b4896aa760be16de2309f1faa29b824f7c02bf85460c4da9ca0567172549a2",
+    "api/client.py": "d11d56fbb9b44ca52805428620dee0f9c1627b78e2a8771f3b9ae7154eb4ed72",
     "api/download.py": "f38d173470552c8d3b10f2375421bf47da91aa94a7d62e712e9b54144013f7f3",
     "api/images.py": "b54f188052106662efe070ca57b9cfff7b31b515843752dffea266066617579e",
-    "api/maps.py": "92004e77549426b74b2d12c75a061f2600a918f0bfd74dda05f8e5108e060ffd",
+    "api/maps.py": "ed0b142f7cd10282f1305fcb59bf51e101b8a674562aa307a40cf0070c3ec944",
     "api/spine.py": "dac637d3e6b84ab8fc23d07cd089d8a39d06fda60c79f13c1778be86f2e0ca01",
     "api/tools.py": "7c74352b7b44b4d10b9542d30a44096a48a6ac2f61b3deb07dc8d37c08f65e15",
     "api/ui.py": "858367f92796d62c71ce5d1592bb14cc94983d884f744eaaee91287677a9b916",
@@ -24,9 +24,9 @@
     "references/capability-routing.md": "2ce70cfef7746cfeda43e8cf776ae9d5dd54623dede5d49347a19c7ae5ef4c0b",
     "references/game-design.md": "3ea52d4760cf18d213d5447be3ddb58bd8cbc108ed55947fff155bceb9a85f03",
     "references/game-development.md": "73d9dcde69731f183e33a39ce53ef43df11ebf97db3c01d53713d8e919a68d3c",
-    "references/image-tools.md": "cb858ca661bcde18ba00dc0c99632d4addbb807526220faf4ae555daf1bb923c",
+    "references/image-tools.md": "ea1d0d241ec52f6507c10309c6bb54e6425347329b10fb53f6d521f24fb89780",
     "references/local-tools.md": "dae9b1c7801b6f8c1aa76c597247a746ae409157c53a1af846aee1153860e7d7",
-    "references/maps-tiles-and-textures.md": "8f12168f664c2b1cdcce77a56ca1e626c88644d8a55e15b2112eaf18070e3301",
+    "references/maps-tiles-and-textures.md": "48e4941c39e6e8edaedde8d749bfd93ee98abb97795518cfdc50550b2d04a022",
     "references/pixel-and-hd-assets.md": "9f0b66ac410f1ec6677d9b311ba11b024fffd9e0e7961c330eb32ac452190a2e",
     "references/running-and-outputs.md": "78be4fac21a56393b795c1ea92aeeda5a892678e3c8c6938ef5d019398d09a05",
     "references/spine.md": "0bf96858b0c4b9df76dd39a3f8057cee3318a0cf4c897675021d43ca6d4b7a26",
@@ -66,6 +66,6 @@
     "vfx/cli.cjs": "1c1581a112969b0ffdca8e754abe4c1301b2decdf38f016643080c8f337ed4f4",
     "vfx/decode_image.py": "e83087559b3e6c1cf0153f496559f9023dbcaab6ac65eac01c4419940ef2b10b",
     "vfx/godot-sources.zip": "eda651fc67efeca7641e73f9e9bbbbcf9339e28e884979f8db0041f18c49275c",
-    "web_parameter_contract.json": "41b0e2c78d9c78e9caa41533ad9c8c0c0905577a86b098a9469eabea95562d33"
+    "web_parameter_contract.json": "dd2aa82f79834b27bbb4a1935a31528d3b6639909d7ee849c730e3efe17f46bf"
   }
 }

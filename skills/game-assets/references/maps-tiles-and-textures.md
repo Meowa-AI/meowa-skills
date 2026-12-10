@@ -190,6 +190,7 @@ python3 skills/game-assets/meowa.py maps expand-prompt \
   --direction right --style-mode hd --view top-down-60
 
 # Expand one coordinate tile (-16..16) from neighbor(s) or center --source
+# Supported --model: nano-banana (default), nano-banana-3 (early-access price, same credits as nano-banana), image-2.5
 python3 skills/game-assets/meowa.py maps expand \
   --target-coord 0,1 --neighbor-left ./center.png \
   --prompt "Continue the cobblestone road toward a market square" \
