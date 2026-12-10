@@ -34,6 +34,7 @@ python3 skills/game-assets/meowa.py game-designer docs-tree --project-id <projec
 python3 skills/game-assets/meowa.py game-designer docs-get --project-id <project_id> --path <doc_path>
 python3 skills/game-assets/meowa.py game-designer docs-versions --project-id <project_id> --path <doc_path>
 python3 skills/game-assets/meowa.py game-designer report-refs --project-id <project_id>
+python3 skills/game-assets/meowa.py game-designer project-delete --project-id <project_id>
 python3 skills/game-assets/meowa.py game-designer cancel <job_id>
 ```
 

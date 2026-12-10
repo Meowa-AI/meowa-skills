@@ -308,6 +308,10 @@ def _register_game_designer(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(rr, with_job_controls=False)
     rr.set_defaults(handler=_handle_gd_report_refs)
 
+    pd = sp.add_parser("project-delete", help="Delete one owner-authorized Game Designer project.")
+    add_common_execution_args(pd, with_job_controls=False)
+    pd.set_defaults(handler=_handle_gd_project_delete)
+
     cn = sp.add_parser("cancel", help="Gracefully cancel a Game Designer job.")
     cn.add_argument("job_id", help="Game Designer job ID.")
     add_common_execution_args(cn, with_job_controls=False)
@@ -451,6 +455,16 @@ def _handle_gd_report_refs(client: MeowaClient, args: argparse.Namespace) -> dic
     _, payload = client.request_json(
         "GET",
         f"/api/v2/game-designer/projects/{quote(pid, safe='')}/report-references",
+        auth_required=True,
+    )
+    return payload
+
+
+def _handle_gd_project_delete(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    pid = _require_project_id(args)
+    _, payload = client.request_json(
+        "DELETE",
+        f"/api/v2/game-designer/projects/{quote(pid, safe='')}",
         auth_required=True,
     )
     return payload

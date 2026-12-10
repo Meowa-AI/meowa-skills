@@ -419,6 +419,7 @@ def test_live_fastapi_v2_pydantic_extra_forbid_schema_validation(tmp_path):
         ["game-designer", "docs-put", "--project-id", "proj_1", "--path", "README.md", "--base-revision", "1", "--content-file", str(doc_file)],
         ["game-designer", "docs-versions", "--project-id", "proj_1", "--path", "README.md"],
         ["game-designer", "report-refs", "--project-id", "proj_1"],
+        ["game-designer", "project-delete", "--project-id", "proj_1"],
         ["game-designer", "cancel", "job_123"],
         ["game-dev", "capabilities"],
         ["game-dev", "list"],
