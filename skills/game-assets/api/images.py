@@ -107,8 +107,12 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(rt, with_job_controls=False)
     rt.set_defaults(handler=_handle_pixel_reskin_templates)
 
-    rs = sp.add_parser("reskin", help="Reskin a directional walking/running pixel character template.")
-    rs.add_argument("--source", required=True, help="Character reference image path or V2 asset_id.")
+    rs = sp.add_parser("reskin", help="Reskin a pixel character template or append actions.")
+    source = rs.add_mutually_exclusive_group(required=True)
+    source.add_argument("--source", help="Character reference image path or V2 asset_id.")
+    source.add_argument("--source-job-id", help="Previous reskin job in the same project, template and task scope.")
+    rs.add_argument("--reskin-mode", choices=("stage1", "actions"), help="Generate the base set or append actions.")
+    rs.add_argument("--action-id", action="append", dest="action_ids", help="Action from reskin-templates. Repeat for more.")
     rs.add_argument("--template", default="wuxia_01", help="Reskin template ID (default: wuxia_01).")
     rs.add_argument("--prompt", default="", help="Optional extra visual instruction.")
     rs.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
@@ -282,16 +286,26 @@ def _handle_pixel_reskin_templates(client: MeowaClient, args: argparse.Namespace
 def _handle_pixel_reskin(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
-    source_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.source, kind="image", project_id=project_id)
+    if args.source_job_id and not args.reskin_mode:
+        raise ValueError("--source-job-id requires --reskin-mode")
+    if args.reskin_mode == "actions" and not (args.source_job_id and args.action_ids):
+        raise ValueError("actions requires --source-job-id and at least one --action-id")
     body: dict[str, Any] = {
         **build_common_job_fields(args),
         "template_id": args.template,
-        "source_asset_id": source_id,
         "prompt": args.prompt,
         "resolution": args.resolution,
         "background_color": args.bg_color,
         "remove_bg_method": args.remove_bg,
     }
+    if args.reskin_mode:
+        body["reskin_mode"] = args.reskin_mode
+    if args.action_ids:
+        body["action_ids"] = args.action_ids
+    if args.source_job_id:
+        body["source_job_id"] = args.source_job_id
+    elif not quote_only:
+        body["source_asset_id"] = client.ensure_asset_id(args.source, kind="image", project_id=project_id)
     return client.submit_and_run(
         "/api/v2/pixel/character-reskin/template-generate",
         body,

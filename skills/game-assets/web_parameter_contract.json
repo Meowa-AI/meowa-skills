@@ -1086,6 +1086,22 @@
           "flag": "--source",
           "request_field": "source_asset_id"
         },
+        "source_job_id": {
+          "flag": "--source-job-id",
+          "request_field": "source_job_id"
+        },
+        "reskin_mode": {
+          "flag": "--reskin-mode",
+          "choices": [
+            "stage1",
+            "actions"
+          ],
+          "request_field": "reskin_mode"
+        },
+        "action_ids": {
+          "flag": "--action-id",
+          "request_field": "action_ids"
+        },
         "prompt": {
           "flag": "--prompt",
           "default": "",

@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.11.1"
+MEOWA_CLI_VERSION = "2026.12.12.1"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 DEFAULT_API_BASE = "https://api.meowa.ai"
@@ -108,7 +108,9 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "pixel/asset-pack": frozenset({"view", "resolution", "remove_bg_method"}),
     "pixel/exact-size-generate": frozenset({"width", "height", "resolution", "content_mode", "strong_mode", "remove_bg_method", "model", "generation_speed"}),
     "pixel/pixelate": frozenset(),
-    "pixel/character-reskin/template-generate": frozenset({"template_id", "resolution", "remove_bg_method"}),
+    "pixel/character-reskin/template-generate": frozenset({
+        "template_id", "resolution", "remove_bg_method", "reskin_mode", "action_ids",
+    }),
     "pixel/pindou": frozenset({"style_mode", "resolution", "generation_speed", "model"}),
     "hd/template-generate": frozenset({"template_id", "template_config", "direction", "hd_mode", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "reference_asset_ids", "reference_image_count"}),
     "tools/image-edit": frozenset({"style_mode", "strict", "pixelation_method", "multi_pixelation", "remove_bg_method", "model", "quality", "generation_speed", "resolution", "source_asset_id", "reference_asset_ids", "reference_image_count", "region_markup", "reference_markups", "markup_layer_count", "width", "height"}),

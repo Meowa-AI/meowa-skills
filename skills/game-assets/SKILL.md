@@ -31,7 +31,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 | Module | `meowa.py` Groups / Local Tools | Reference |
 |---|---|---|
 | Capability selection | Decision table & V1 vs V2 animation | [capability-routing.md](references/capability-routing.md) |
-| Base still images & GIFs | `pixel`, `hd`, `image` | [pixel-and-hd-assets.md](references/pixel-and-hd-assets.md) |
+| Base images, GIFs and pixel character reskin actions | `pixel`, `hd`, `image` | [pixel-and-hd-assets.md](references/pixel-and-hd-assets.md) |
 | Image tools & post-processing | `tools` (`edit`, `clone`, `upgrade`, `multi-view`, `remove-bg`, `seamless-loop`, `normal-map`, `analyze`) | [image-tools.md](references/image-tools.md) |
 | UI sheets & Smart UI Split | `ui` | [ui.md](references/ui.md) |
 | Spine 2D rigged characters | `spine` | [spine.md](references/spine.md) |
