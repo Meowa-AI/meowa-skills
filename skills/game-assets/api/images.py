@@ -17,7 +17,8 @@ _MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-
 _MODEL_EXACT_SIZE = make_model_type(("nano-banana", "nano-banana-3", "image-2.5"))
 _MODEL_NB_25 = make_model_type(("nano-banana", "image-2.5"))
 _MODEL_NB_ONLY = make_model_type(("nano-banana",))
-_ASPECT_RATIOS = (
+_IMAGE2_ASPECT_RATIOS = ("1:1", "3:4", "4:3", "9:16", "16:9")
+_NANO_ASPECT_RATIOS = (
     "1:1", "3:4", "4:3", "2:3", "3:2", "4:5", "5:4",
     "9:16", "16:9", "1:4", "4:1", "1:8", "8:1",
 )
@@ -107,8 +108,12 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(rt, with_job_controls=False)
     rt.set_defaults(handler=_handle_pixel_reskin_templates)
 
-    rs = sp.add_parser("reskin", help="Reskin a directional walking/running pixel character template.")
-    rs.add_argument("--source", required=True, help="Character reference image path or V2 asset_id.")
+    rs = sp.add_parser("reskin", help="Reskin a pixel character template or append actions.")
+    source = rs.add_mutually_exclusive_group(required=True)
+    source.add_argument("--source", help="Character reference image path or V2 asset_id.")
+    source.add_argument("--source-job-id", help="Previous reskin job in the same project, template and task scope.")
+    rs.add_argument("--reskin-mode", choices=("stage1", "actions"), help="Generate the base set or append actions.")
+    rs.add_argument("--action-id", action="append", dest="action_ids", help="Action from reskin-templates. Repeat for more.")
     rs.add_argument("--template", default="wuxia_01", help="Reskin template ID (default: wuxia_01).")
     rs.add_argument("--prompt", default="", help="Optional extra visual instruction.")
     rs.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
@@ -282,16 +287,26 @@ def _handle_pixel_reskin_templates(client: MeowaClient, args: argparse.Namespace
 def _handle_pixel_reskin(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
-    source_id = "quote-placeholder" if quote_only else client.ensure_asset_id(args.source, kind="image", project_id=project_id)
+    if args.source_job_id and not args.reskin_mode:
+        raise ValueError("--source-job-id requires --reskin-mode")
+    if args.reskin_mode == "actions" and not (args.source_job_id and args.action_ids):
+        raise ValueError("actions requires --source-job-id and at least one --action-id")
     body: dict[str, Any] = {
         **build_common_job_fields(args),
         "template_id": args.template,
-        "source_asset_id": source_id,
         "prompt": args.prompt,
         "resolution": args.resolution,
         "background_color": args.bg_color,
         "remove_bg_method": args.remove_bg,
     }
+    if args.reskin_mode:
+        body["reskin_mode"] = args.reskin_mode
+    if args.action_ids:
+        body["action_ids"] = args.action_ids
+    if args.source_job_id:
+        body["source_job_id"] = args.source_job_id
+    elif not quote_only:
+        body["source_asset_id"] = client.ensure_asset_id(args.source, kind="image", project_id=project_id)
     return client.submit_and_run(
         "/api/v2/pixel/character-reskin/template-generate",
         body,
@@ -410,7 +425,11 @@ def _register_general_image(subparsers: argparse._SubParsersAction) -> None:
     gen.add_argument("--model", type=_MODEL_NATIVE, default="image-2.5", help="Model (image-2.5|image-2.6|nano-banana|nano-banana-3; default: image-2.5).")
     gen.add_argument("--quality", choices=("standard", "detailed", "ultimate"), default="standard", help="Quality tier (default: standard).")
     gen.add_argument("--resolution", choices=("1K", "2K", "4K"), default="1K", help="Resolution tier (default: 1K).")
-    gen.add_argument("--aspect-ratio", choices=_ASPECT_RATIOS, default="1:1", help="Aspect ratio (default: 1:1).")
+    gen.add_argument(
+        "--aspect-ratio", metavar="RATIO", choices=_NANO_ASPECT_RATIOS, default="1:1",
+        help=f"Default 1:1. image-2.5/image-2.6: {', '.join(_IMAGE2_ASPECT_RATIOS)}. "
+             f"nano-banana/nano-banana-3: {', '.join(_NANO_ASPECT_RATIOS)}.",
+    )
     gen.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Native background removal for image-2.5/2.6/nano-banana-3 (default: none).")
     gen.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
     gen.add_argument("--output-format", choices=("png", "gif"), default="png", help="Output format (png or image-2.6 gif; default: png).")
@@ -423,6 +442,8 @@ def _register_general_image(subparsers: argparse._SubParsersAction) -> None:
 
 
 def _handle_image_generate(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    if args.model in ("image-2.5", "image-2.6") and args.aspect_ratio not in _IMAGE2_ASPECT_RATIOS:
+        raise ValueError(f"--aspect-ratio for {args.model} must be one of {', '.join(_IMAGE2_ASPECT_RATIOS)}")
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
     ref_ids = [] if quote_only else client.ensure_asset_ids(args.ref, kind="image", project_id=project_id)

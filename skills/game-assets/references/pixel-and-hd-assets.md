@@ -11,7 +11,7 @@ Use this module to create base still assets (`meowa.py pixel`, `hd`, `image`): p
 | Exact-size pixel object | `meowa.py pixel exact-size --width W --height H` | One object or single-source redraw (not for packs) |
 | General 4:3 pixel canvas | `meowa.py pixel general` | Freer pixel canvas (`standard`, `top-down`, or `isometric` view; optional `--model`) |
 | Themed pixel asset pack | `meowa.py pixel asset-pack` | Top-down or isometric pack (`1K\|2K`) |
-| Pixel character template reskin | `meowa.py pixel reskin-templates`, `pixel reskin` | 4-direction walk/run reskin (`wuxia_01` 42×42 frames) |
+| Pixel character template reskin | `meowa.py pixel reskin-templates`, `pixel reskin` | Walk/run sheets or selectable character actions |
 | Standalone pixelation | `meowa.py pixel pixelate` | Converts existing artwork to a clean pixel grid |
 | Pindou bead art | `meowa.py pixel pindou` | Pixel or HD bead pattern (`source\|52\|78\|104\|custom`) |
 | Discover HD templates | `meowa.py hd templates` | Lists HD character (2×2) and asset-pack (4×4) presets |
@@ -72,6 +72,7 @@ python3 skills/game-assets/meowa.py image generate \
 
 - **Models & aspect ratios:** Image 2.5 / 2.6 support `1K|2K|4K`, `--quality standard|detailed|ultimate`, `--remove-bg none|standard` (free native transparency), and `1:1|3:4|4:3|9:16|16:9`. Nano Banana supports `1K|2K|4K`, 13 aspect ratios (excluding `21:9` / `9:21`), and first 3 reference images free (+1 credit per extra reference). Nano Banana 3 (`nano-banana-3`, early-access price, same credits as Nano Banana) uses the same aspect ratios and reference rule, supports `1K|2K|4K` (`512px` is rejected), and offers free native `--remove-bg standard`.
 - **Pricing check:** Run with `--quote` before submitting (`meowa.py image generate --quote ...`).
+- `image generate --aspect-ratio` accepts 1:1, 3:4, 4:3, 9:16 and 16:9 for Image 2.5 and 2.6. Only Nano Banana and Nano Banana 3 also accept 2:3, 3:2, 4:5, 5:4, 1:4, 4:1, 1:8 and 8:1.
 - **Image 2.6 animated GIFs:**
 
 ```bash
@@ -133,6 +134,15 @@ python3 skills/game-assets/meowa.py pixel reskin \
 ```
 
 Default `wuxia_01` exports 42×42 4-direction walk and run sheets + WebP clips. Base cost is 20 credits (1K) or 30 credits (2K); `--remove-bg standard` adds 10 credits (1K) or 5 credits (2K).
+
+For templates with `workspace_mode`, read `actions[].id` from `pixel reskin-templates`. Initial generation includes `stage1_action_ids`. Repeat `--action-id` for extras. To append only the selected actions, use the original completed job with the same template, project and task scope while its reference and appearance anchor remain available.
+
+```bash
+python3 skills/game-assets/meowa.py pixel reskin --template modern_01 --source ./character.png --action-id water_front --action-id water_side --quote
+python3 skills/game-assets/meowa.py pixel reskin --template modern_01 --source-job-id JOB_ID --reskin-mode actions --action-id water_back --quote
+```
+
+Quote the exact selection and resolution before submitting. Packing determines the number of sheets charged. After approval, remove `--quote` and set `--max-credits` to the approved limit. To regenerate the base set from the original reference, use `--source-job-id JOB_ID --reskin-mode stage1`.
 
 ## Standalone Pixelation & Pindou Bead Art
 

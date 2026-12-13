@@ -280,6 +280,19 @@ def test_merged_map_preview_export_html_all_8_modes(tmp_path, mode):
     assert len(html) > 500
 
 
+def test_pixel_reskin_action_quote_does_not_upload_or_send_source_id():
+    argv = ["pixel", "reskin", "--template", "modern_01", "--reskin-mode", "actions",
+            "--source-job-id", "job_1", "--action-id", "water_front", "--action-id", "water_side"]
+    with patch.object(MeowaClient, "request_json", return_value=(200, {"estimated_credits": 10})) as request:
+        assert meowa.main(["--json", *argv, "--quote"]) == 0
+    request.assert_called_once()
+    assert request.call_args.args == ("POST", "/api/v2/pricing/estimate")
+    assert request.call_args.kwargs["json_body"]["params"] == {
+        "template_id": "modern_01", "reskin_mode": "actions", "action_ids": ["water_front", "water_side"],
+        "resolution": "1K", "remove_bg_method": "none",
+    }
+
+
 def test_live_fastapi_v2_pydantic_extra_forbid_schema_validation(tmp_path):
     """Validate EVERY CLI domain command against the live FastAPI /api/v2 routes & Pydantic models."""
     os.environ.setdefault("MEOWART_CONTAINER_ROLE", "api")
@@ -323,6 +336,8 @@ def test_live_fastapi_v2_pydantic_extra_forbid_schema_validation(tmp_path):
         ["pixel", "general", "--prompt", "castle", "--aspect-ratio", "4:3", "--view", "standard", "--no-wait"],
         ["pixel", "asset-pack", "--prompt", "potions", "--no-wait"],
         ["pixel", "pixelate", "--source", "pfile_1", "--no-wait"],
+        ["pixel", "reskin", "--source", "pfile_1", "--template", "modern_01", "--action-id", "water_front", "--no-wait"],
+        ["pixel", "reskin", "--source-job-id", "job_1", "--template", "modern_01", "--reskin-mode", "actions", "--action-id", "water_front", "--no-wait"],
         ["pixel", "reskin-templates"],
         ["pixel", "reskin", "--source", "pfile_1", "--template", "tpl_1", "--prompt", "knight", "--no-wait"],
         ["pixel", "pindou", "--source", "pfile_1", "--no-wait"],

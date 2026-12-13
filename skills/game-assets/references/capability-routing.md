@@ -10,7 +10,7 @@ Select one primary `meowa.py` command. Prefer a specialized capability when its 
 | One pixel object at exact width × height (or redraw one source at target size) | `meowa.py pixel exact-size` | `pixel-and-hd-assets.md` |
 | Freeform 4:3 pixel canvas, sprite prototype batch, HD-to-pixel reinterpretation | `meowa.py pixel general` | `pixel-and-hd-assets.md` |
 | Themed top-down or isometric pixel asset pack | `meowa.py pixel asset-pack` | `pixel-and-hd-assets.md` |
-| Reskin a four-direction walking/running pixel character template | `meowa.py pixel reskin-templates`, `pixel reskin` | `pixel-and-hd-assets.md` |
+| Reskin a pixel character template, choose actions or append them to an existing character | `meowa.py pixel reskin-templates`, `pixel reskin` | `pixel-and-hd-assets.md` |
 | Convert existing art into crisp pixel grid | `meowa.py pixel pixelate` | `pixel-and-hd-assets.md` |
 | Convert or generate Pindou bead art | `meowa.py pixel pindou` | `pixel-and-hd-assets.md` |
 | HD character (2×2) or asset pack (4×4) from a template | `meowa.py hd templates`, `hd template-generate` | `pixel-and-hd-assets.md` |
