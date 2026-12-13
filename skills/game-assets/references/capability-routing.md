@@ -20,6 +20,7 @@ Select one primary `meowa.py` command. Prefer a specialized capability when its 
 | Normal map for a sprite or frame sequence | `scripts/normal-map.py` (free local); `meowa.py tools normal-map` (AI static) | `image-tools.md` |
 | Generate UI sheet, precise layout, or extract UI components | `meowa.py ui generate` | `ui.md` |
 | Decompose an approved UI image into editable `.meowa-ui.zip` layers | `meowa.py ui smart-split --quote` → approval → `ui smart-split` | `ui.md` |
+| Split an image into aligned PNG layers | `meowa.py tools layer-split --layers @layers.json` | `image-tools.md`, [worked examples](../tutorials/layer-split/README.md) |
 | Split separated irregular shapes in a PNG locally (free) | `scripts/split-components.py` | `local-tools.md` |
 | Remap pixel art to a game palette locally (free) | `scripts/palette-remap.py` | `local-tools.md` |
 | Edit one still image (pixel/HD, optional `--region-markup`) | `meowa.py tools edit` | `image-tools.md` |

@@ -962,7 +962,7 @@ def test_r2_fix10_loopback_http_api_base_permitted_and_origin_bound(tmp_path, mo
 
 
 # =========================================================================
-# Fix 11: release.json matches all 65 packaged files byte-for-byte
+# Fix 11: release.json matches all packaged files byte-for-byte
 # =========================================================================
 def test_r2_fix11_release_json_exact_packaged_file_digests():
     manifest = json.loads((SKILL_DIR / "release.json").read_text(encoding="utf-8"))
@@ -976,7 +976,7 @@ def test_r2_fix11_release_json_exact_packaged_file_digests():
         and p.suffix != ".pyc"
     }
     assert set(files_map.keys()) == expected_files
-    assert len(files_map) == 64
+    assert len(files_map) == 78
     for rel_str, expected_digest in files_map.items():
         actual_digest = hashlib.sha256((SKILL_DIR / rel_str).read_bytes()).hexdigest()
         assert actual_digest == expected_digest, f"SHA-256 mismatch for {rel_str}"
