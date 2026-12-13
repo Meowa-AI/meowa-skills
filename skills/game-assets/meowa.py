@@ -299,7 +299,7 @@ def _handle_asset_from_output(client: MeowaClient, args: argparse.Namespace) -> 
     )
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, prepare_args=None) -> int:
     _configure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -313,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
+        if prepare_args is not None:
+            prepare_args(args)
         api_base = resolve_api_base(args.api_base)
         client = MeowaClient(
             api_base=api_base,
