@@ -72,6 +72,7 @@ python3 skills/game-assets/meowa.py image generate \
 
 - **Models & aspect ratios:** Image 2.5 / 2.6 support `1K|2K|4K`, `--quality standard|detailed|ultimate`, `--remove-bg none|standard` (free native transparency), and `1:1|3:4|4:3|9:16|16:9`. Nano Banana supports `1K|2K|4K`, 13 aspect ratios (excluding `21:9` / `9:21`), and first 3 reference images free (+1 credit per extra reference). Nano Banana 3 (`nano-banana-3`, early-access price, same credits as Nano Banana) uses the same aspect ratios and reference rule, supports `1K|2K|4K` (`512px` is rejected), and offers free native `--remove-bg standard`.
 - **Pricing check:** Run with `--quote` before submitting (`meowa.py image generate --quote ...`).
+- `image generate --aspect-ratio` accepts 1:1, 3:4, 4:3, 9:16 and 16:9 for Image 2.5 and 2.6. Only Nano Banana and Nano Banana 3 also accept 2:3, 3:2, 4:5, 5:4, 1:4, 4:1, 1:8 and 8:1.
 - **Image 2.6 animated GIFs:**
 
 ```bash

@@ -60,6 +60,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 ### Asset Contract & Prompts
 - Establish runtime asset type, art mode (`pixel` vs `hd`), final dimensions/ratio, transparency, and deliverable structure before choosing a command.
 - **General generation vs templates:** Use `meowa.py image generate --model image-2.5|image-2.6|nano-banana|nano-banana-3` (default `image-2.5`, `1K`, `1:1`, `--quality standard`, `--remove-bg none`) for flexible generation without a preset contract (including Image 2.6 `--output-format gif`). Use `pixel template-generate` or `hd template-generate` when a fixed preset style, size, and output count fit — always discover templates (`pixel templates` / `hd templates`) and let the user choose unless already specified.
+- `image generate --aspect-ratio` accepts 1:1, 3:4, 4:3, 9:16 and 16:9 for Image 2.5 and 2.6. Only Nano Banana and Nano Banana 3 also accept 2:3, 3:2, 4:5, 5:4, 1:4, 4:1, 1:8 and 8:1.
 - Write clear, concise natural-language prompts describing subject, action, viewpoint, material, and layout. Avoid legacy diffusion keyword stacks, token weights, or sampler syntax.
 
 ### Pixel & HD Fundamentals
