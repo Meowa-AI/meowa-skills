@@ -32,7 +32,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 |---|---|---|
 | Capability selection | Decision table & V1 vs V2 animation | [capability-routing.md](references/capability-routing.md) |
 | Base still images & GIFs | `pixel`, `hd`, `image` | [pixel-and-hd-assets.md](references/pixel-and-hd-assets.md) |
-| Image tools & post-processing | `tools` (`edit`, `clone`, `upgrade`, `multi-view`, `remove-bg`, `seamless-loop`, `normal-map`, `analyze`) | [image-tools.md](references/image-tools.md) |
+| Image tools & post-processing | `tools` (`edit`, `clone`, `upgrade`, `multi-view`, `remove-bg`, `seamless-loop`, `layer-split`, `normal-map`, `analyze`) | [image-tools.md](references/image-tools.md) |
 | UI sheets & Smart UI Split | `ui` | [ui.md](references/ui.md) |
 | Spine 2D rigged characters | `spine` | [spine.md](references/spine.md) |
 | Frame animation | `anim` (`v2`, `omni-ref`, `skeleton`, `v1`, `keyframes`, `frame-edit`) | [animation-and-video.md](references/animation-and-video.md) |
@@ -45,6 +45,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 
 ## Tutorials (Load Only When Needed)
 
+- **Universal Split** uses `tools layer-split --source image.png --layers @layers.json` for 2–6 aligned PNG layers. Use `--style-mode pixel` to restore the source pixel grid. See the [pixel harbor, elf outfit and Live2D examples](tutorials/layer-split/README.md) for real prompts and marks.
 - **HD to pixel art:** Read [tutorials/hd-to-pixel.md](tutorials/hd-to-pixel.md) when converting HD artwork to pixel art or choosing among the four pixel paths.
 - **Frame animation:** Load `tutorials/frame-animation/` **only** when creating or processing frame animations (do not preload for static assets):
   - [character-design.md](tutorials/frame-animation/character-design.md) — design prep for Pixel and HD

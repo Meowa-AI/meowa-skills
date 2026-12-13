@@ -12,6 +12,7 @@ Use `meowa.py tools <action>` for image post-processing, editing, cloning, consi
 | Eight-direction turnaround | `meowa.py tools multi-view` | Still 8-direction sheet (mirrored left/right) |
 | Remove background | `meowa.py tools remove-bg` | Static image, GIF/WebP animation, or MP4 video |
 | Seamless loop (1-axis or 4-way) | `meowa.py tools seamless-loop` | `basic`, `full`, or `texture` (optional `--crop-only`) |
+| Universal Split | `meowa.py tools layer-split` | 2–6 aligned layers, optional background |
 | AI normal map (static ≤ 512×512) | `meowa.py tools normal-map` | OpenGL normal PNG; start with free `scripts/normal-map.py` first |
 | Image analysis | `meowa.py tools analyze` | Free-form text or custom JSON schema (`standard\|medium\|advanced`) |
 
@@ -97,6 +98,18 @@ python3 skills/game-assets/meowa.py tools seamless-loop \
 
 - `--mode`: `basic` (single axis, default), `full` (edge crop + loop), or `texture` (four-way seamless). `--direction`: `horizontal` (default) or `vertical`. `--crop-only` performs server-side seam prep without AI generation.
 - Validate by repeating the output at least twice along the loop axis.
+
+## Universal Split (`tools layer-split`)
+
+See [worked examples and placement](../tutorials/layer-split/README.md) for the source image, exact prompts and object coordinates.
+
+```bash
+python3 skills/game-assets/meowa.py tools layer-split --source scene.png \
+  --layers '[{},{"prompt":"cat"},{"prompt":"hat"}]' --style-mode pixel --resolution 1K
+```
+
+Pass 2–6 layer objects in bottom-to-top order as JSON or `@layers.json`. Layer 0 defaults to a background. For transparent character parts, set `"role":"foreground"` on the first layer and omit the backdrop. Each layer accepts a name and prompt. Foregrounds can include a hex color and normalized marks such as `{"type":"rect","bbox":[0.2,0.1,0.8,0.9]}` or `{"type":"brush","points":[[0.3,0.2],[0.4,0.5]],"stroke_width":0.05}` in a `marks` array.
+The defaults are `--style-mode hd` and `--resolution 1K`. Pixel mode enlarges small inputs with nearest-neighbor sampling for 1K or 2K generation, then applies Perfect Pixelation to reduce each layer to the source grid. Both modes use the same pricing.
 
 ## Normal Maps (`tools normal-map` vs Local `scripts/normal-map.py`)
 

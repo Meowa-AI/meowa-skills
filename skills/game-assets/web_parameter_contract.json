@@ -3455,6 +3455,41 @@
         }
       }
     },
+    "image_layer_split": {
+      "command": "tools layer-split",
+      "endpoint": "/api/v2/tools/image-layer-split",
+      "recovery_command": "poll",
+      "parameters": {
+        "source": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "layers": {
+          "flag": "--layers",
+          "required": true,
+          "request_field": "layers"
+        },
+        "resolution": {
+          "flag": "--resolution",
+          "default": "1K",
+          "choices": [
+            "1K",
+            "2K"
+          ],
+          "request_field": "resolution"
+        },
+        "style_mode": {
+          "flag": "--style-mode",
+          "default": "hd",
+          "choices": [
+            "hd",
+            "pixel"
+          ],
+          "request_field": "style_mode"
+        }
+      }
+    },
     "image_analysis": {
       "command": "tools analyze",
       "endpoint": "/api/v2/tools/image-analysis",

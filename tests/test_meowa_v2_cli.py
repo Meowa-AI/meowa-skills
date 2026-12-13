@@ -343,6 +343,7 @@ def test_live_fastapi_v2_pydantic_extra_forbid_schema_validation(tmp_path):
         ["tools", "remove-bg", "--source", "pfile_1", "--style-mode", "hd", "--remove-bg", "advanced", "--no-wait"],
         ["tools", "seamless-loop", "--source", "pfile_1", "--mode", "texture", "--direction", "horizontal", "--crop-only", "--no-wait"],
         ["tools", "normal-map", "--source", "pfile_1", "--no-wait"],
+        ["tools", "layer-split", "--source", "pfile_1", "--layers", '[{},{"prompt":"hat"}]', "--style-mode", "pixel", "--no-wait"],
         ["tools", "analyze", "--source", "pfile_1", "--prompt", "describe"],
         # UI
         ["ui", "generate", "--prompt", "RPG inventory", "--mode", "generate", "--aspect-ratio", "16:9", "--no-wait"],
@@ -776,3 +777,27 @@ def test_tools_remove_bg_omits_remove_bg_method_unless_explicit(monkeypatch):
         "tools", "remove-bg", "--source", "pfile_1", "--style-mode", "hd", "--remove-bg", "advanced", "--no-wait",
     ]) == 0
     assert captured[-1][1]["remove_bg_method"] == "advanced"
+
+
+def test_layer_split_bundled_examples():
+    parser = meowa.build_parser()
+    example = SKILL_DIR / "tutorials/layer-split"
+    client = type("Quote", (), {"submit_and_run": lambda self, path, body, **kw: (body, kw)})()
+    for name, mode, resolution, count in [
+        ("elf", "pixel", "1K", 4), ("elf-first", "pixel", "1K", 4),
+        ("harbor", "pixel", "1K", 2), ("harbor-marked", "pixel", "1K", 2),
+        ("live2d-cat", "pixel", "1K", 5),
+    ]:
+        image = example / ((name if name == "live2d-cat" else name.split("-")[0]) + ".png")
+        assert image.is_file()
+        specs = example / (name + ".json")
+        args = parser.parse_args([
+            "tools", "layer-split", "--source", str(image), "--layers", "@" + str(specs),
+            "--style-mode", mode, "--resolution", resolution, "--quote",
+        ])
+        body, call = args.handler(client, args)
+        assert call["quote_params"] == {"style_mode": mode, "resolution": resolution, "layer_count": count}
+        assert body["layers"] == json.loads(specs.read_text())
+        assert bool(body["layers"][1]["marks"]) == (name == "harbor-marked")
+        if name == "live2d-cat":
+            assert len(body["layers"][3]["marks"]) == 2

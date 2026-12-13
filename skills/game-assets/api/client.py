@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.11.1"
+MEOWA_CLI_VERSION = "2026.12.13.1"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 DEFAULT_API_BASE = "https://api.meowa.ai"
@@ -118,6 +118,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "tools/remove-background": frozenset({"style_mode", "remove_bg_method", "media_kind", "frame_count", "remove_bg_batch_size"}),
     "tools/image-seamless-loop": frozenset({"mode", "resolution"}),
     "tools/normal-map": frozenset({"style_mode"}),
+    "tools/image-layer-split": frozenset({"style_mode", "resolution", "layer_count"}),
     "tools/image-analysis": frozenset({"quality"}),
     "maps/flat-texture": frozenset({"self_loop", "tile_size"}),
     "maps/isometric-texture": frozenset({"self_loop", "tile_size"}),

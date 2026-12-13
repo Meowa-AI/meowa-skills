@@ -1,4 +1,4 @@
-"""Tools domain commands: meowa.py tools {edit, clone, clone-prompt, upgrade, upgrade-prompts, multi-view, remove-bg, seamless-loop, normal-map, analyze}."""
+"""Tools domain commands: meowa.py tools {edit, clone, clone-prompt, upgrade, upgrade-prompts, multi-view, remove-bg, seamless-loop, normal-map, analyze, layer-split}."""
 from __future__ import annotations
 
 import argparse
@@ -164,6 +164,32 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     an.add_argument("--quality", choices=("standard", "medium", "advanced"), default="medium", help="Analysis quality tier (default: medium).")
     add_common_execution_args(an)
     an.set_defaults(handler=_handle_analyze)
+
+    split = sp.add_parser("layer-split", help="Split a static image into 2-6 aligned layers.")
+    split.add_argument("--source", required=True, help="Source image path or V2 asset_id.")
+    split.add_argument("--layers", required=True, help="Bottom-to-top JSON layer specs or @file. Set the first role to foreground to omit the background.")
+    split.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Generation resolution (default: 1K).")
+    split.add_argument("--style-mode", choices=("hd", "pixel"), default="hd", help="Use pixel to restore the source grid (default: hd).")
+    add_common_execution_args(split)
+    split.set_defaults(handler=_handle_layer_split)
+
+
+def _handle_layer_split(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    layers = parse_json_arg(args.layers, label="layers")
+    if not isinstance(layers, list) or not 2 <= len(layers) <= 6 or not all(isinstance(layer, dict) for layer in layers):
+        raise ValueError("--layers requires 2-6 layer objects")
+    source_id = "quote-placeholder" if args.quote else client.ensure_asset_id(
+        args.source, kind="image", project_id=args.project_id,
+    )
+    settings = {"resolution": args.resolution, "style_mode": args.style_mode}
+    return client.submit_and_run(
+        "/api/v2/tools/image-layer-split",
+        {**build_common_job_fields(args), **settings, "source_asset_id": source_id, "layers": layers},
+        args=args,
+        operation="tools/image-layer-split",
+        quote_params={**settings, "layer_count": len(layers)},
+        slug_seed="image-layer-split",
+    )
 
 
 def _handle_edit(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
