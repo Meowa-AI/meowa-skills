@@ -58,6 +58,8 @@ Inspect every V2 animation frame-by-frame and in playback:
 
 ## Omni-Reference Animation (`meowa.py anim omni-ref`)
 
+For motion transfer, [playtest a mannequin in-game](../tutorials/frame-animation/mannequin-motion.md) before generating. Use the video for camera, poses and timing, and the image for character design. Compare events by timestamp, since matching duration allows different frame counts.
+
 Accepts 0–1 reference video (MP4 or animated GIF/WebP, ≤ 4.5s and ≤ 32 MiB) and 0–3 reference images (at least one media input). Reference slots in `--prompt` as `@视频 1` / `@图片 1..3` (or `@Video 1` / `@Image 1..3`).
 
 ```bash

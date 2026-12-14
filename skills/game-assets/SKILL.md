@@ -50,6 +50,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 - **Frame animation:** Load `tutorials/frame-animation/` **only** when creating or processing frame animations (do not preload for static assets):
   - [character-design.md](tutorials/frame-animation/character-design.md) — design prep for Pixel and HD
   - [animation-production.md](tutorials/frame-animation/animation-production.md) — poses, canvases, first/last frames, V2 generation, review
+  - [mannequin-motion.md](tutorials/frame-animation/mannequin-motion.md) — playtest 3D mannequin poses in-game, transfer motion with Omni-Reference, then match footfalls and landings
   - [animation-alignment.md](tutorials/frame-animation/animation-alignment.md) — cross-action anchor alignment before delivering a character set
   - [pixel.md](tutorials/frame-animation/pixel.md) — end-to-end Pixel frame-animation workflow
   - [animation-export.md](tutorials/frame-animation/animation-export.md) — WebP frame duration reading and export

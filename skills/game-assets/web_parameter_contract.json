@@ -1013,6 +1013,37 @@
           "default": "",
           "request_field": "template_config.direction"
         },
+        "model": {
+          "flag": "--model",
+          "default": null,
+          "choices": [
+            "nano-banana",
+            "nano-banana-3",
+            "image-2.5",
+            "image-2.6"
+          ],
+          "request_field": "model"
+        },
+        "resolution": {
+          "flag": "--resolution",
+          "default": "",
+          "choices": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "request_field": "resolution"
+        },
+        "target_count": {
+          "flag": "--target-count",
+          "default": null,
+          "request_field": "target_count"
+        },
+        "optimize_prompt": {
+          "flag": "--optimize-prompt",
+          "default": null,
+          "request_field": "optimize_prompt"
+        },
         "remove_bg_method": {
           "flag": "--remove-bg",
           "default": null,
@@ -1025,7 +1056,8 @@
             "standard",
             "advanced"
           ],
-          "request_field": "template_config.remove_bg_method"
+          "request_field": "template_config.remove_bg_method",
+          "available_when": "nano-banana-3: none or standard (free native); nano-banana: none, standard, advanced"
         }
       },
       "endpoint": "/api/v2/pixel/template-generate"

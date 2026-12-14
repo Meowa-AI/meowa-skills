@@ -7,7 +7,7 @@ Use this module to create base still assets (`meowa.py pixel`, `hd`, `image`): p
 | Capability | Command | Notes |
 |---|---|---|
 | Discover pixel templates | `meowa.py pixel templates [--category standard\|large]` | Lists template IDs, output size, count, and preview URLs |
-| Pixel template generation | `meowa.py pixel template-generate` | Fixed preset contract; highest pixel fidelity |
+| Pixel template generation | `meowa.py pixel template-generate` | Fixed preset contract; `--model nano-banana-3` uses adaptive native-transparent grid (`1K`/`2K`) on `≥48px` templates |
 | Exact-size pixel object | `meowa.py pixel exact-size --width W --height H` | One object or single-source redraw (not for packs) |
 | General 4:3 pixel canvas | `meowa.py pixel general` | Freer pixel canvas (`standard`, `top-down`, or `isometric` view; optional `--model`) |
 | Themed pixel asset pack | `meowa.py pixel asset-pack` | Top-down or isometric pack (`1K\|2K`) |
@@ -52,6 +52,7 @@ python3 skills/game-assets/meowa.py hd template-generate \
 ```
 
 - Repeat `--ref <path-or-asset-id>` for visual references.
+- For `pixel template-generate --model nano-banana-3` (V2 adaptive native-transparent grid, `1K`=10 credits / `2K`=20 credits): check `auto_grid_presets` from `pixel templates`; `128px` / `256px` templates and `building_96_topdown` require `--resolution 2K`.
 - `--hd-mode v2` (default) regenerates every cell of the 2×2 or 4×4 sheet and returns individual assets plus the pack preview; `--hd-mode v1` uses the classic grid-fill path.
 - Image 2.5, Image 2.6, and `nano-banana-3` native background removal (`--remove-bg standard`) is free (`advanced` is unavailable on these models).
 
@@ -89,7 +90,7 @@ Default GIF frame size is `256x256` (edges multiples of 16 from 256 to 512), def
 
 ### Image 2.5 / 2.6 / Nano Banana 3 Native Transparency Tips
 
-Request free native transparency with `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, `ui generate`, and `pixel exact-size` (when using `nano-banana-3`) when producing isolated objects (add e.g. `透明背景，不要投影` to the prompt). Native transparency is best effort; if opaque, no removal charge is added. Inspect alpha before promising transparency.
+Request free native transparency with `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, `pixel template-generate` (with `--model nano-banana-3`), `ui generate`, and `pixel exact-size` (when using `nano-banana-3`) when producing isolated objects (add e.g. `透明背景，不要投影` to the prompt). Native transparency is best effort; if opaque, no removal charge is added. Inspect alpha before promising transparency.
 
 ## Exact-Size, General & Pack Pixel Generation
 

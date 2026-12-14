@@ -49,8 +49,10 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     tg.add_argument("--direction", default="", help="Optional preset direction value.")
     tg.add_argument("--resolution", default="", choices=("", "1K", "2K", "4K"), help="Optional resolution tier.")
     tg.add_argument("--aspect-ratio", default="1:1", help="Target aspect ratio (default: 1:1).")
-    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default=None, help="Background removal override (omit to use template default: advanced for sprites, none for large scenes).")
-    tg.add_argument("--model", type=_MODEL_ALL, default=None, help="Optional model override (image-2.5|image-2.6|nano-banana).")
+    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default=None, help="Background removal override (omit to use template default; nano-banana-3 uses free native standard or none).")
+    tg.add_argument("--model", type=_MODEL_NATIVE, default=None, help="Optional model override (image-2.5|image-2.6|nano-banana|nano-banana-3).")
+    tg.add_argument("--target-count", type=int, default=None, help="Optional sprite count override (within template grid limits).")
+    tg.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=None, help="Toggle creative prompt expansion in nano-banana-3 auto-grid mode.")
     tg.add_argument("--template-config", default="", help="Optional JSON object or @file for template_config.")
     tg.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(tg)
@@ -162,7 +164,13 @@ def _handle_pixel_template_generate(client: MeowaClient, args: argparse.Namespac
     if args.resolution:
         body["resolution"] = args.resolution
     if args.model:
+        if args.model == "nano-banana-3" and args.remove_bg == "advanced":
+            raise ValueError("nano-banana-3 does not support --remove-bg advanced (use none or standard)")
         body["model"] = args.model
+    if args.target_count is not None:
+        body["target_count"] = int(args.target_count)
+    if args.optimize_prompt is not None:
+        body["optimize_prompt"] = bool(args.optimize_prompt)
     if args.job_name:
         body["job_name"] = args.job_name
     return client.submit_and_run(

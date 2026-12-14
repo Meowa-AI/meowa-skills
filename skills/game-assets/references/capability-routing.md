@@ -40,7 +40,7 @@ Select one primary `meowa.py` command. Prefer a specialized capability when its 
 | Coordinate-grid map expansion and export | `meowa.py maps expand`, `expand-prompt`, `expand-export` | `maps-tiles-and-textures.md` |
 | Make an image loop horizontally, vertically, or four-way | `meowa.py tools seamless-loop` | `image-tools.md` |
 | Frame animation V2 (default: first frame, first+last, or `--local-region`) | `meowa.py anim v2` (optional `anim v2-prompt`) | `animation-and-video.md` |
-| Omni-Reference animation (0–1 video + 0–3 images) | `meowa.py anim omni-ref-prompt`, `anim omni-ref` | `animation-and-video.md` |
+| Omni-Reference animation (0–1 video + 0–3 images) | `meowa.py anim omni-ref-prompt`, `anim omni-ref` | `animation-and-video.md`, [mannequin playtest and motion transfer](../tutorials/frame-animation/mannequin-motion.md) |
 | 3D Skeleton single/4/8-direction animation from one character image | `meowa.py anim skeleton-catalog`, `anim skeleton` | `animation-and-video.md` |
 | Frame animation V1 (subtle pixel idle/walk/run or keyframe control) | `meowa.py anim v1`, `anim keyframes` | `animation-and-video.md` |
 | Search/download offline synth SFX (free) or cloud model SFX | `meowa.py audio sfx-search`, `audio sfx-download` | `audio.md` |
@@ -51,7 +51,7 @@ Select one primary `meowa.py` command. Prefer a specialized capability when its 
 
 ## Choose V1 or V2 animation
 
-V2 is `meowa.py anim v2` (default). V1 Pixel is `meowa.py anim v1 --engine pixel-engine-v1.1 --intelligence standard`.
+For a specific gait, jump pose or contact timing, try the motion in-game with a mannequin and use the approved clip with `anim omni-ref`. For still-image inputs, V2 is `meowa.py anim v2` (default). V1 Pixel is `meowa.py anim v1 --engine pixel-engine-v1.1 --intelligence standard`.
 
 | Motion | Recommended route | Practical tradeoff |
 |---|---|---|
