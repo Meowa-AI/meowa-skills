@@ -977,7 +977,7 @@ def test_r2_fix11_release_json_exact_packaged_file_digests():
     }
     assert set(files_map.keys()) == expected_files
     assert len(files_map) == 80
-    assert "tutorials/frame-animation/astra-3-large-pixel-animation.md" in files_map
+    assert "tutorials/frame-animation/large-pixel-animation.md" in files_map
     assert "tutorials/frame-animation/mannequin-motion.md" in files_map
     for rel_str, expected_digest in files_map.items():
         actual_digest = hashlib.sha256((SKILL_DIR / rel_str).read_bytes()).hexdigest()

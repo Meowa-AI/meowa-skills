@@ -48,7 +48,7 @@ Read [Capability routing](references/capability-routing.md) first to choose the 
 - **Universal Split** uses `tools layer-split --source image.png --layers @layers.json` for 2–6 aligned PNG layers. Use `--style-mode pixel` to restore the source pixel grid. See the [pixel harbor, elf outfit and Live2D examples](tutorials/layer-split/README.md) for real prompts and marks.
 - **HD to pixel art:** Read [tutorials/hd-to-pixel.md](tutorials/hd-to-pixel.md) when converting HD artwork to pixel art or choosing among the four pixel paths.
 - **Frame animation:** Load only the matching tutorial when creating or processing frame animations. Never preload the directory.
-  - **Astra 3 only** — [animate a large pixel still by parts](tutorials/frame-animation/astra-3-large-pixel-animation.md). Skip if the active agent model is different or unknown. Prefer Meowa frame animation for small sprites.
+  - [Animate a large pixel still by parts](tutorials/frame-animation/large-pixel-animation.md) — Recommended for agents with strong visual capabilities, such as **Astra 3** or **Fable 5.2**. The workflow requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation.
   - [character-design.md](tutorials/frame-animation/character-design.md) — design prep for Pixel and HD
   - [animation-production.md](tutorials/frame-animation/animation-production.md) — poses, canvases, first/last frames, V2 generation, review
   - [mannequin-motion.md](tutorials/frame-animation/mannequin-motion.md) — playtest 3D mannequin poses in-game, transfer motion with Omni-Reference, then match footfalls and landings

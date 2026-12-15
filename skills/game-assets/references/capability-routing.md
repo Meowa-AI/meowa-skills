@@ -39,7 +39,7 @@ Select one primary `meowa.py` command. Prefer a specialized capability when its 
 | Generate 3-layer parallax side-scrolling map | `meowa.py maps pixel-side-scrolling`, `hd-side-scrolling` | `maps-tiles-and-textures.md` |
 | Coordinate-grid map expansion and export | `meowa.py maps expand`, `expand-prompt`, `expand-export` | `maps-tiles-and-textures.md` |
 | Make an image loop horizontally, vertically, or four-way | `meowa.py tools seamless-loop` | `image-tools.md` |
-| Animate a large, detailed pixel still by moving its parts, **only when the active agent model is confirmed as Astra 3** | Local cutout animation and pixel cleanup | [Astra 3 tutorial](../tutorials/frame-animation/astra-3-large-pixel-animation.md). Skip this tutorial for other or unknown models and for small sprites. |
+| Animate a large, detailed pixel still by moving its parts | Local cutout animation and pixel cleanup | See the [large pixel animation recommendation](../SKILL.md#tutorials-load-only-when-needed) before loading the tutorial. |
 | Frame animation V2 (default: first frame, first+last, or `--local-region`) | `meowa.py anim v2` (optional `anim v2-prompt`) | `animation-and-video.md` |
 | Omni-Reference animation (0–1 video + 0–3 images) | `meowa.py anim omni-ref-prompt`, `anim omni-ref` | `animation-and-video.md`, [mannequin playtest and motion transfer](../tutorials/frame-animation/mannequin-motion.md) |
 | 3D Skeleton single/4/8-direction animation from one character image | `meowa.py anim skeleton-catalog`, `anim skeleton` | `animation-and-video.md` |
