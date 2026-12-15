@@ -16,6 +16,7 @@ from api.client import (
 _MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-banana-3"))
 _NANO_BANANA_MODELS = frozenset({"nano-banana", "nano-banana-3"})
 _MODEL_NB_25 = make_model_type(("nano-banana", "image-2.5"))
+_MODEL_NB_PAIR = make_model_type(("nano-banana", "nano-banana-3"))
 _MODEL_NB_ONLY = make_model_type(("nano-banana",))
 _EDIT_RATIOS = ("auto", "1:1", "3:4", "4:3", "9:16", "16:9")
 
@@ -144,7 +145,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     sl.add_argument("--restore-shifted", action=argparse.BooleanOptionalAction, default=True, help="Restore original shift offset (default: true).")
     sl.add_argument("--crop-only", action=argparse.BooleanOptionalAction, default=False, help="Crop/prepare edges without AI generation (default: false).")
     sl.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
-    sl.add_argument("--model", type=_MODEL_NB_ONLY, default=None, help="Optional model override (nano-banana only).")
+    sl.add_argument("--model", type=_MODEL_NB_PAIR, default=None, help="Optional model override (nano-banana|nano-banana-3).")
     sl.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(sl)
     sl.set_defaults(handler=_handle_seamless_loop)

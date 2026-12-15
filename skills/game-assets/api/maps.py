@@ -271,7 +271,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     # 19. expand-export
     exe = sp.add_parser("expand-export", help="Export expanded map tiles as assembled PNG, split ZIP, or Godot ZIP.")
     exe.add_argument("--tiles-json", required=True, help="JSON array or @file of tiles [{coord:[r,c], asset_id|path, display_feather?}].")
-    exe.add_argument("--aspect-ratio", choices=("16:9", "9:16", "4:3", "3:4", "1:1"), required=True, help="Tile aspect ratio.")
+    exe.add_argument("--aspect-ratio", choices=("auto", "16:9", "9:16", "4:3", "3:4", "1:1"), required=True, help="Tile aspect ratio (use auto for nano-banana-3 pixel auto projects).")
     exe.add_argument("--style-mode", choices=("pixel", "hd"), default="hd", help="Style mode (default: hd).")
     exe.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
     exe.add_argument("--model", type=_MODEL_EXPAND, default="nano-banana", help="Model used during generation: nano-banana, nano-banana-3, or image-2.5 (default: nano-banana).")

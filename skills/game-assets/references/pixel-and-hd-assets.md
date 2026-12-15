@@ -52,7 +52,7 @@ python3 skills/game-assets/meowa.py hd template-generate \
 ```
 
 - Repeat `--ref <path-or-asset-id>` for visual references.
-- For `pixel template-generate --model nano-banana-3` (V2 adaptive native-transparent grid, `1K`=10 credits / `2K`=20 credits): check `auto_grid_presets` from `pixel templates`; `128px` / `256px` templates and `building_96_topdown` require `--resolution 2K`.
+- For `pixel template-generate --model nano-banana-3` (V2 adaptive native-transparent grid, `1K`=10 credits / `2K`=20 credits): check `auto_grid_presets` from `pixel templates`; `128px` / `256px` templates (including `monster_128_*`), `building_96_topdown`, `large_1_1` (`1` sprite per `2K` call), and the 10 rectangular `large_*` / `xlarge_*` templates (`2` sprites per `2K` call) require `--resolution 2K`. Dedicated `monster_64_*` / `monster_128_*` templates are separate from `beast_*` and cover bipedal, serpent, winged, and boss silhouettes.
 - `--hd-mode v2` (default) regenerates every cell of the 2×2 or 4×4 sheet and returns individual assets plus the pack preview; `--hd-mode v1` uses the classic grid-fill path.
 - Image 2.5, Image 2.6, and `nano-banana-3` native background removal (`--remove-bg standard`) is free (`advanced` is unavailable on these models).
 
