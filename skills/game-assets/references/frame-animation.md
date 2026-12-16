@@ -25,7 +25,7 @@ For deterministic blade trails, afterimages, flying swords, or pixel VFX on exis
 ## Source Preparation Checklist
 
 1. **Action-ready first pose:** start from the action's ready pose (e.g. weapon raised for attack, legs split for walk/run), not a neutral standing pose. Refine poses with `meowa.py tools edit` first.
-2. **Compact pixel sprites + directional padding:** keep pixel characters `≤128×128` whenever practical (V2 Pixel input long edge including padding must stay `≤320px`), then add only the margin needed for the motion path.
+2. **Compact pixel sprites + directional padding:** keep pixel characters `≤128×128` whenever practical (V2 Pixel input long edge including padding must stay `≤320px`; uniform `--padding N` expands the image into a square canvas of `max(width, height) + N`, not `N` per side), then add only the margin needed for the motion path.
 3. **Padding mutual exclusion (exit code 2 trap):** use **either** uniform `--padding N` **or** directional `--padding-top/--padding-bottom/--padding-left/--padding-right` (with `--padding-alignment`) — **never combine both in the same command**. Avoid double-padding if you already expanded the canvas locally.
 4. **Prompt optimization vs `--idempotency-key` (exit code 2 trap):** on `anim v2`, passing `--optimize-prompt` together with `--idempotency-key` exits with code 2 (because server-side prompt polishing is non-deterministic across retries). Either omit `--optimize-prompt` (which auto-disables polishing when `--idempotency-key` is supplied) or polish once with `anim v2-prompt` and submit verbatim with `--no-optimize-prompt --idempotency-key <key>`.
 
@@ -41,7 +41,8 @@ python3 <skill-dir>/meowa.py anim v2 \
   --output-dir ./outputs/slash-v2
 ```
 
-- **Defaults:** 16 frames (`--frames 8|16|24|32` or explicit `--duration 1|2|3|4`, which overrides `--frames`; with `--last-frame` or `--local-region` defaults to 3s / 24 frames), `--style-mode pixel`, `--resolution 480p` (`480p|720p|1080p|1080p_full`), `--quality medium` for pixel / `standard` for hd (`standard|medium`), `--alpha-mode sharp` for pixel / `soft` for hd, `--remove-bg none`, `--bg-color '#00b140'` (auto-switches to `#c6c6c6` when `--remove-bg standard|advanced`), `--animation-mode loop` (`loop|non_loop`), `--language zh`.
+- **Defaults:** 16 frames (`--frames 8|16|24|32` or explicit `--duration 1|2|3|4`, which overrides `--frames`; with `--last-frame` or `--local-region` defaults to 3s / 24 frames), `--style-mode pixel`, `--resolution 480p` (`480p|720p|1080p|1080p_full`), `--quality medium` for pixel / `standard` for hd (`standard|medium`), `--alpha-mode sharp` for pixel / `soft` for hd, `--remove-bg none`, `--bg-color '#00b140'` (default chroma-key green screen for easy cutout/keying when `--remove-bg none`; override with any `#RRGGBB` color when another backdrop is needed, and automatically switches to `#c6c6c6` when `--remove-bg standard|advanced` unless explicitly set), `--animation-mode loop` (`loop|non_loop`), `--language zh`.
+- **Large pixel quality note:** for larger pixel sprites (e.g. 256×256), lower resolutions like `480p`/`720p` may show minor pixel deformation; upgrade to `--resolution 1080p` or pair with AI repair / cutout refinement when final-grade fidelity is needed.
 - **First + Last frame:** pass `--last-frame ./end.png` (matching dimensions); backend forces `non_loop` because the last frame is the endpoint. Mutually exclusive with `--local-region`.
 - **Background removal:** unified 3-tier choice for both Pixel and HD (`--remove-bg none|standard|advanced`):
   - `none`: no removal charge.

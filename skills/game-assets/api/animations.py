@@ -103,7 +103,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2.add_argument("--animation-mode", choices=("loop", "non_loop"), default="loop", help="Loop mode (default: loop).")
     v2.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (unified for pixel and hd; default: none).")
     v2.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
-    v2.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Background hex color (default: #00b140; removal default: #c6c6c6).")
+    v2.add_argument("--bg-color", action=_TrackExplicit, default="#00b140", help="Solid backdrop hex color (default: green screen #00b140 for easy chroma-key cutout; set any #RRGGBB for another background; auto-switches to #c6c6c6 when omitted with --remove-bg standard|advanced).")
     v2.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=None, help="Enable high frame rate (default: false; local-region default: true).")
     v2.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale final animation back to input dimensions (default: false).")
     v2.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False, help="Generate synchronized WAV audio (default: false).")
