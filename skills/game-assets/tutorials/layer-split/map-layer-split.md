@@ -2,7 +2,7 @@
 
 本教程面向**将一整张静态游戏地图（俯视、斜视角或横版场景）拆分为可独立摆放的底层地形 + 多类透明前景层 + 独立单个资产 PNG**的完整流程，核心工具为云端 `meowa.py tools layer-split` 与本地免费脚本 `scripts/split-components.py`。
 
-> 角色与换装部件拆分见同目录 [character-layer-split.md](character-layer-split.md)；参数定义见 [../../references/image-tools.md](../../references/image-tools.md#universal-split-tools-layer-split)。
+> 角色与换装部件拆分见同目录 [character-layer-split.md](character-layer-split.md)；基于游戏内实景截图做**地图美化与同风格配套资产批量生成 + 提取**见 [../maps/map-beautification-and-asset-consistency.md](../maps/map-beautification-and-asset-consistency.md)；参数定义见 [../../references/image-tools.md](../../references/image-tools.md#universal-split-tools-layer-split)。
 
 ---
 

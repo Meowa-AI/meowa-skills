@@ -18,8 +18,9 @@ Resolve overlaps below, then follow the `→ Manual` link at the end of each mat
 | Single pixel object at exact custom `W×H` (or redraw one HD/3D reference into exact pixel size) | `pixel exact-size` | Best for custom non-template dimensions (one object, never packs); style stays closer to source. Avoid `nano-banana-3` below `96px`; prefer `nano-banana-3` for `>96×96` (free native transparency). Output is already pixel-aligned. |
 | Freeform pixel canvas or themed top-down / isometric pack | `pixel general` or `pixel asset-pack` | High compositional freedom, less rigid per-sprite dimensions. Output is already pixel-aligned. |
 | Freeform concept/illustration first, then clean pixel grid | `image generate` → `pixel pixelate` | Highest fidelity to a single concept, but grid size is auto-detected (not user-specified). Never re-run `pixel pixelate` on outputs from `pixel template-generate`, `pixel exact-size`, `pixel general`, or `pixel asset-pack`. |
+| Style- & scale-consistent map beautification and matching scene assets (buildings, trees, foliage, props) | Real 1× scene screenshot → `tools edit --style-mode pixel --remove-bg none --strict` → `tools layer-split --style-mode pixel` + `scripts/split-components.py` | **Read [../tutorials/maps/map-beautification-and-asset-consistency.md](../tutorials/maps/map-beautification-and-asset-consistency.md) first** when you need strict art-style, proportion, perspective, and pixel-density consistency across batched scene assets. |
 
-→ Manuals: [pixel-and-hd-assets.md](pixel-and-hd-assets.md) · [model-guide.md](model-guide.md) · [../tutorials/hd-to-pixel.md](../tutorials/hd-to-pixel.md)
+→ Manuals: [pixel-and-hd-assets.md](pixel-and-hd-assets.md) · [model-guide.md](model-guide.md) · [../tutorials/hd-to-pixel.md](../tutorials/hd-to-pixel.md) · [../tutorials/maps/map-beautification-and-asset-consistency.md](../tutorials/maps/map-beautification-and-asset-consistency.md)
 
 ### B. Choosing a Character Animation Route (Recommended Priority)
 
@@ -59,8 +60,9 @@ Resolve overlaps below, then follow the `→ Manual` link at the end of each mat
 | Combat VFX, blade trails, flying swords, Godot 4 VFX | `node <skill-dir>/vfx/cli.cjs` ([../vfx/README.md](../vfx/README.md), free) | Needs bespoke raster frame animation (`anim v2`) |
 | Common UI / retro / combat / pickup SFX | `node <skill-dir>/sfx/cli.mjs` (405 free WAVs, zero deps) | Needs bespoke AI SFX (`audio sfx-generate`), cloud model SFX, BGM, or TTS voiceover ([audio.md](audio.md)) |
 | Building game maps for newcomers | Single base map + `maps expand` / `tools seamless-loop` / `tools layer-split` ([map-layer-split.md](../tutorials/layer-split/map-layer-split.md)), or **HD-2D Blender 3D terrain + 2D sprites** ([maps-tiles-and-textures.md](maps-tiles-and-textures.md)) | Your engine specifically requires structured autotiling tilesets (`maps flat-tileset`, `pixel-iso`, etc.) |
+| Beautifying an existing map or batch-generating style- & scale-consistent scene assets (Pixel or HD) | **Read [../tutorials/maps/map-beautification-and-asset-consistency.md](../tutorials/maps/map-beautification-and-asset-consistency.md) first:** use an in-game scene screenshot as the style/scale anchor (`tools edit` → `tools layer-split` + `scripts/split-components.py`) | No in-game anchor scene exists yet (generate initial base assets or base map first) |
 
-→ Manuals: [local-tools.md](local-tools.md) · [maps-tiles-and-textures.md](maps-tiles-and-textures.md) · [audio.md](audio.md)
+→ Manuals: [local-tools.md](local-tools.md) · [maps-tiles-and-textures.md](maps-tiles-and-textures.md) · [audio.md](audio.md) · [../tutorials/maps/map-beautification-and-asset-consistency.md](../tutorials/maps/map-beautification-and-asset-consistency.md)
 
 ---
 

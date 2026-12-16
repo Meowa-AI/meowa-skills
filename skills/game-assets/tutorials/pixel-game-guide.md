@@ -19,6 +19,7 @@
 | 去背景 / 抠图 | `tools remove-bg --style-mode pixel`（或原生透明 `--remove-bg standard`） | 保留清晰硬边；有半透明光效时加 `--preserve-translucency` |
 | 角色帧动画 | `anim v2 --style-mode pixel`、`anim omni-ref --style-mode pixel`、`anim skeleton --style-mode pixel`、`anim frame-edit --style-mode pixel`、`pixel reskin` | 全链路按像素规则稳定轮廓与边缘 |
 | 地图、瓦片与纹理 | `maps flat-texture`、`maps iso-texture`、`maps flat-tileset`、`maps pixel-iso`、`maps pixel-hex`、`maps pixel-side-scrolling`、`maps expand` | 支持视差分层、瓦片拼接与 Godot 导出 |
+| 地图美化 / 同风格场景资产扩展 | `tools edit --style-mode pixel --remove-bg none --strict` + `tools layer-split --style-mode pixel` + `scripts/split-components.py` | 用原生 1× 完美像素场景截图做画风与比例锚点，批量补绘并提取配套资产；详见 [地图美化与资产风格一致性指南](maps/map-beautification-and-asset-consistency.md) |
 | 调色盘 / 拆分 / 法线 / 特效 | `scripts/palette-remap.py`、`scripts/split-components.py`、`scripts/normal-map.py`、`vfx/` | 免费离线工具，天然契合像素资产 |
 
 ---
@@ -32,6 +33,7 @@
    - 例如主角高度 `48px` 时：基础地砖 `16×16` 或 `32×32`、图标/小道具 `16–32px`、普通小怪 `32–48px`、精英/Boss `64–128px`、灌木/植物 `32–64px`、树木 `64–128px`、建筑 `96–256px`。
 3. **游戏逻辑分辨率远小于显示器分辨率：** 因为像素图播放时会做**最近邻整数倍放大**，即使面向 1080p 或 2K 显示器，游戏逻辑画布通常也只需要 `320×180`、`480×270`、`640×360`（约 0.5K～1K 级别）即可呈现锐利耐看的画面，**千万不要按 2K 真实像素去画像素场景**。
 4. **帧动画尺寸提醒：** `anim v2 --style-mode pixel` 要求最终输入最长边（含留白）`≤320px`，可动画主角本体尽量控制在 `≤128×128` 内；留白必须用整数补边，禁止平滑缩小。若需为超精细大像素静帧做动画，另见 [大像素拆件动画](frame-animation/large-pixel-animation.md)。
+5. **地图美化与配套场景资产比例锁定：** 像素游戏要做地图美化，或批量产出与现有场景画风、比例、描边和视角完全一致的建筑、树木与道具时，不要只靠孤立单图盲抽——请按 [地图美化与资产风格一致性指南](maps/map-beautification-and-asset-consistency.md) 执行（截取原生 1× 完美像素场景图作为锚点 → `tools edit --style-mode pixel --remove-bg none --strict` 补绘 → `tools layer-split --style-mode pixel` 万能拆分 + `scripts/split-components.py` 提取）。
 
 ---
 
@@ -184,6 +186,7 @@ python3 <skill-dir>/meowa.py pixel pixelate \
 ## 延伸阅读
 
 - [高清图像转像素](hd-to-pixel.md) — 3D 中间图技巧与四种像素生成路线对比
+- [地图美化与资产风格一致性指南](maps/map-beautification-and-asset-consistency.md) — 用原生 1× 场景截图锁定画风、比例与视角，批量补绘并拆分提取配套地图资产
 - [端到端：像素风格帧动画](frame-animation/pixel.md) — 像素母版验收、留白规范与像素动画全流程
 - [帧动画接入游戏](game-integration/frame-animation.md) — 锚点对齐、打击感与像素渲染验收
 - [本地免费离线工具](../references/local-tools.md) — 调色盘重映射、组件拆分、法线贴图、地图预览与 VFX/SFX
