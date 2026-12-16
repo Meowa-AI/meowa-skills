@@ -166,26 +166,67 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(an)
     an.set_defaults(handler=_handle_analyze)
 
-    split = sp.add_parser("layer-split", help="Split a static image into 2-6 aligned layers.")
+    split = sp.add_parser("layer-split", help="Split a static image into 2-6 aligned layers (repeat passes for >6 parts).")
     split.add_argument("--source", required=True, help="Source image path or V2 asset_id.")
-    split.add_argument("--layers", required=True, help="Bottom-to-top JSON layer specs or @file. Set the first role to foreground to omit the background.")
+    split.add_argument("--layers", required=True, help="Bottom-to-top JSON layer specs or @file (2-6 layers). Set the first role to foreground to omit the background.")
+    split.add_argument(
+        "--region",
+        default=None,
+        help="Optional non-destructive local crop/mask region: normalized 'x1,y1,x2,y2', JSON object/array, or @file.",
+    )
     split.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Generation resolution (default: 1K).")
     split.add_argument("--style-mode", choices=("hd", "pixel"), default="hd", help="Use pixel to restore the source grid (default: hd).")
     add_common_execution_args(split)
     split.set_defaults(handler=_handle_layer_split)
 
 
+def _parse_layer_split_region(raw: str | None) -> dict[str, Any] | list[dict[str, Any]] | None:
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if text.startswith(("@", "{", "[")):
+        parsed = parse_json_arg(text, label="region")
+        if not isinstance(parsed, (dict, list)):
+            raise ValueError("--region JSON must be an object or a list of mark objects")
+        return parsed
+    parts = [segment.strip() for segment in text.split(",")]
+    if len(parts) != 4:
+        raise ValueError("--region expects normalized 'x1,y1,x2,y2', JSON object/array, or @file")
+    try:
+        x1, y1, x2, y2 = (float(part) for part in parts)
+    except ValueError as exc:
+        raise ValueError("--region coordinates must be numbers in [0, 1]") from exc
+    if any(v != v or v < 0.0 or v > 1.0 for v in (x1, y1, x2, y2)):
+        raise ValueError("--region coordinates must be normalized between 0 and 1")
+    left, right = (x1, x2) if x1 <= x2 else (x2, x1)
+    top, bottom = (y1, y2) if y1 <= y2 else (y2, y1)
+    if right - left < 0.002 or bottom - top < 0.002:
+        raise ValueError("--region area is too small")
+    return {"bbox": [round(left, 5), round(top, 5), round(right, 5), round(bottom, 5)]}
+
+
 def _handle_layer_split(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     layers = parse_json_arg(args.layers, label="layers")
     if not isinstance(layers, list) or not 2 <= len(layers) <= 6 or not all(isinstance(layer, dict) for layer in layers):
         raise ValueError("--layers requires 2-6 layer objects")
+    source_region = _parse_layer_split_region(getattr(args, "region", None))
     source_id = "quote-placeholder" if args.quote else client.ensure_asset_id(
         args.source, kind="image", project_id=args.project_id,
     )
     settings = {"resolution": args.resolution, "style_mode": args.style_mode}
+    body: dict[str, Any] = {
+        **build_common_job_fields(args),
+        **settings,
+        "source_asset_id": source_id,
+        "layers": layers,
+    }
+    if source_region is not None:
+        body["source_region"] = source_region
     return client.submit_and_run(
         "/api/v2/tools/image-layer-split",
-        {**build_common_job_fields(args), **settings, "source_asset_id": source_id, "layers": layers},
+        body,
         args=args,
         operation="tools/image-layer-split",
         quote_params={**settings, "layer_count": len(layers)},

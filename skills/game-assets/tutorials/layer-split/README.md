@@ -91,3 +91,21 @@ python3 scripts/split-components.py objects.png --output-dir map-objects
 Each record in `map-objects/final_outputs.json` has a PNG filename and a `bbox` in source pixels. Coordinates are `[left, top, right, bottom]` with right and bottom excluded. Place each crop at its top-left corner over the base map. To move a 16 × 12 prop five pixels to the right, change `[10,20,26,32]` to `[15,20,31,32]` and keep its PNG unchanged. In the web layer editor, use **Split and move** on the objects layer, inspect the boxes and refine any touching groups by dragging a rectangle inside a box. Create movable layers and drag them on the image, use arrow keys or type X and Y. The layer ZIP records the updated boxes.
 
 Inspect tiny details separately. The local splitter ignores islands smaller than 16 pixels by default. Use `--min-component-area 1` for isolated pixel details. If objects touch, use separate foreground prompts or marks for those objects.
+
+## Multi-pass & Localized Region Splitting (>6 Parts)
+
+Each Universal Split call outputs **2–6 layers**. For complex assets that need more than 6 parts (such as Live2D heads, hair strands, eyes, arms, and accessories), split in multiple passes from either the pristine original image or any previously split sub-layer.
+
+Use `--region` to focus a pass on a local area without modifying the source image. Only the cropped/masked region is sent to generation, focusing the full 1K/2K resolution budget on small details (such as a character's head or eyes):
+
+```bash
+# Crop/mask to the head region (normalized x1,y1,x2,y2) and split into 4 transparent layers
+python3 meowa.py tools layer-split --source character.png \
+  --region 0.25,0.05,0.75,0.45 \
+  --layers '[{"role":"foreground","name":"face","prompt":"base face"},{"role":"foreground","name":"eyes","prompt":"both eyes"},{"role":"foreground","name":"bangs","prompt":"front bangs"},{"role":"foreground","name":"hair_acc","prompt":"hair clip"}]' \
+  --style-mode hd --resolution 1K --quote
+```
+
+- `--region` accepts normalized `x1,y1,x2,y2`, a JSON object `{"bbox":[...],"marks":[...]}` (supporting `rect`, `brush`, and `erase` cutouts), or `@region.json`.
+- Output metadata returns `source_size: [W, H]` and `output_bbox: [left, top, right, bottom]` (right/bottom exclusive) so downstream tools place cropped layers back at their exact pixel position.
+- Layered ZIP packages exported from the web Layer Editor contain `layers/*.png`, `source.png` (pristine original), and `manifest.json` (with `sourceFile` and per-layer `bbox`) ready for direct local consumption.

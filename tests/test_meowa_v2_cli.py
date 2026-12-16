@@ -816,3 +816,95 @@ def test_layer_split_bundled_examples():
         assert bool(body["layers"][1]["marks"]) == (name == "harbor-marked")
         if name == "live2d-cat":
             assert len(body["layers"][3]["marks"]) == 2
+
+
+def test_layer_split_region_flag_shorthand_json_and_validation():
+    parser = meowa.build_parser()
+    client = type(
+        "Quote",
+        (),
+        {
+            "ensure_asset_id": lambda self, *a, **kw: "pfile_1",
+            "submit_and_run": lambda self, path, body, **kw: (path, body, kw),
+        },
+    )()
+    layers_json = '[{"role":"foreground","prompt":"face"},{"role":"foreground","prompt":"bangs"}]'
+
+    # Normalized CSV shorthand x1,y1,x2,y2
+    args_csv = parser.parse_args([
+        "tools", "layer-split", "--source", "pfile_1", "--layers", layers_json,
+        "--region", "0.75,0.1,0.25,0.5", "--quote",
+    ])
+    path, body, kw = args_csv.handler(client, args_csv)
+    assert path == "/api/v2/tools/image-layer-split"
+    assert body["source_region"] == {"bbox": [0.25, 0.1, 0.75, 0.5]}
+    assert kw["quote_params"] == {"resolution": "1K", "style_mode": "hd", "layer_count": 2}
+
+    # JSON mask object with rect + erase cutout
+    mask_json = '{"marks":[{"type":"rect","bbox":[0.2,0.1,0.8,0.5]},{"type":"erase","points":[[0.25,0.45]],"stroke_width":0.06}]}'
+    args_mask = parser.parse_args([
+        "tools", "layer-split", "--source", "pfile_1", "--layers", layers_json,
+        "--region", mask_json, "--no-wait",
+    ])
+    _, body_mask, _ = args_mask.handler(client, args_mask)
+    assert body_mask["source_region"] == json.loads(mask_json)
+
+    # Omitted --region omits source_region from body
+    args_plain = parser.parse_args([
+        "tools", "layer-split", "--source", "pfile_1", "--layers", layers_json, "--quote",
+    ])
+    _, body_plain, _ = args_plain.handler(client, args_plain)
+    assert "source_region" not in body_plain
+
+    # Invalid region raises ValueError
+    args_bad = parser.parse_args([
+        "tools", "layer-split", "--source", "pfile_1", "--layers", layers_json,
+        "--region", "0.1,0.2,1.5,0.5", "--quote",
+    ])
+    with pytest.raises(ValueError, match="normalized between 0 and 1"):
+        args_bad.handler(client, args_bad)
+
+
+def test_layer_split_safe_manifest_preserves_source_size_and_output_bbox(tmp_path):
+    from api.download import _build_sanitized_manifest
+
+    manifest = _build_sanitized_manifest(
+        job_id="job_split_region_1",
+        status_val="success",
+        workflow_name="image_layer_split",
+        saved_outputs=[{"output_key": "output:0", "local_path": str(tmp_path / "l0.png")}],
+        job_payload={
+            "result": {
+                "prepared_source_path": "/secret/prepared.png",
+                "metadata": {
+                    "source_size": [1000, 800],
+                    "output_size": [400, 300],
+                    "output_bbox": [200, 100, 600, 400],
+                    "run_dir": "/secret/run",
+                    "prompt": "do not leak",
+                },
+            }
+        },
+    )
+    assert manifest["metadata"] == {
+        "source_size": [1000, 800],
+        "output_size": [400, 300],
+        "output_bbox": [200, 100, 600, 400],
+    }
+
+    # Invalid/out-of-bounds output_bbox is silently dropped rather than persisted.
+    bad_manifest = _build_sanitized_manifest(
+        job_id="job_split_region_2",
+        status_val="success",
+        workflow_name="image_layer_split",
+        saved_outputs=[],
+        job_payload={
+            "result": {
+                "metadata": {
+                    "source_size": [400, 300],
+                    "output_bbox": [0, 0, 999, 300],
+                },
+            }
+        },
+    )
+    assert bad_manifest["metadata"] == {"source_size": [400, 300]}

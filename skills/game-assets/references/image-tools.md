@@ -108,8 +108,10 @@ python3 skills/game-assets/meowa.py tools layer-split --source scene.png \
   --layers '[{},{"prompt":"cat"},{"prompt":"hat"}]' --style-mode pixel --resolution 1K
 ```
 
-Pass 2–6 layer objects in bottom-to-top order as JSON or `@layers.json`. Layer 0 defaults to a background. For transparent character parts, set `"role":"foreground"` on the first layer and omit the backdrop. Each layer accepts a name and prompt. Foregrounds can include a hex color and normalized marks such as `{"type":"rect","bbox":[0.2,0.1,0.8,0.9]}` or `{"type":"brush","points":[[0.3,0.2],[0.4,0.5]],"stroke_width":0.05}` in a `marks` array.
-The defaults are `--style-mode hd` and `--resolution 1K`. Pixel mode enlarges small inputs with nearest-neighbor sampling for 1K or 2K generation, then applies Perfect Pixelation to reduce each layer to the source grid. Both modes use the same pricing.
+- Pass **2–6 layer objects** per run in bottom-to-top order as JSON or `@layers.json`. For >6 parts (e.g. Live2D characters), split iteratively across multiple passes from the original image or from individual sub-layers.
+- Layer 0 defaults to a background. For transparent character parts, set `"role":"foreground"` on the first layer and omit the backdrop. Each layer accepts a name and prompt. Foregrounds can include a hex color and normalized marks such as `{"type":"rect","bbox":[0.2,0.1,0.8,0.9]}` or `{"type":"brush","points":[[0.3,0.2],[0.4,0.5]],"stroke_width":0.05}` in a `marks` array.
+- **Localized focus/mask split (`--region`):** Pass `--region x1,y1,x2,y2` (normalized `[0,1]`), a JSON region (`{"bbox":[...],"marks":[...]}` or marks list supporting `rect`/`brush`/`erase`), or `@region.json` to crop/mask the input non-destructively before splitting (concentrating 1K/2K resolution on small regions such as a head or eyes). Job metadata returns `source_size` and `output_bbox` (`[left, top, right, bottom]` in source pixels) for exact canvas placement.
+- The defaults are `--style-mode hd` and `--resolution 1K`. Pixel mode enlarges small inputs with nearest-neighbor sampling for 1K or 2K generation, then applies Perfect Pixelation to reduce each layer to the source grid. Both modes use the same pricing.
 
 ## Normal Maps (`tools normal-map` vs Local `scripts/normal-map.py`)
 

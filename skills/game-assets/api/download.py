@@ -2060,6 +2060,34 @@ def _build_sanitized_manifest(
             val = result.get(text_key)
             if isinstance(val, str) and val.strip():
                 safe_extra[text_key] = sanitize_text_preserving_newlines(val, limit=16000)
+        if str(workflow_name or "").strip() == "image_layer_split":
+            raw_meta = result.get("metadata")
+            if isinstance(raw_meta, dict):
+                def _clean_pos_pair(val: Any) -> list[int] | None:
+                    if (
+                        isinstance(val, list)
+                        and len(val) == 2
+                        and all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in val)
+                    ):
+                        return [int(val[0]), int(val[1])]
+                    return None
+
+                src_size = _clean_pos_pair(raw_meta.get("source_size"))
+                out_size = _clean_pos_pair(raw_meta.get("output_size"))
+                if src_size is not None:
+                    safe_extra["source_size"] = src_size
+                if out_size is not None:
+                    safe_extra["output_size"] = out_size
+                raw_out_bbox = raw_meta.get("output_bbox")
+                if (
+                    isinstance(raw_out_bbox, list)
+                    and len(raw_out_bbox) == 4
+                    and all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in raw_out_bbox)
+                    and raw_out_bbox[0] < raw_out_bbox[2]
+                    and raw_out_bbox[1] < raw_out_bbox[3]
+                    and (src_size is None or (raw_out_bbox[2] <= src_size[0] and raw_out_bbox[3] <= src_size[1]))
+                ):
+                    safe_extra["output_bbox"] = [int(n) for n in raw_out_bbox]
         if safe_extra:
             manifest["metadata"] = safe_extra
     return manifest
