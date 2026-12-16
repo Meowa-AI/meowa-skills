@@ -44,11 +44,11 @@ Resolve overlaps below, then follow the `→ Manual` link at the end of each mat
 |---|---|---|
 | Generating a new isolated sprite/object with free native transparency | `--remove-bg standard` on `image-2.5`/`image-2.6`/`nano-banana-3` (`image generate`, `tools edit`, `tools clone`, `hd template-generate`, `ui generate`) or `nano-banana-3` only on `pixel template-generate` / `pixel exact-size` | Free native alpha during generation (fallback to opaque charges 0 removal credits; note `pixel exact-size --model image-2.5 --remove-bg standard` charges matting credits — verify with `--quote` and always inspect alpha). |
 | Removing background from an existing image, GIF/WebP, or MP4 | `tools remove-bg` | Self-developed matting (`standard` on static, `advanced` on animated/video); supports `--preserve-translucency`. |
-| **Highest-fidelity UI or scene splitting** (2–6 layers per pass, "peel the onion") | **`tools layer-split`** (supports `--region` & `marks`) | Best visual quality: iteratively peel 2–6 layers per pass using `marks`/`--region` to keep original art intact; `--style-mode pixel` restores source pixel grids. |
+| **Highest-fidelity UI or scene splitting** (2–6 layers per pass, "peel the onion") | **`tools layer-split`** (supports `--region` & `marks`) | Best visual quality: extract 2–6 layers per pass from the pristine original image using `marks`/`--region` (at most one sub-layer pass for character/Live2D sub-parts; avoid multi-hop serial chains); `--style-mode pixel` restores source pixel grids. |
 | **Fast, simple automatic UI splitting** into `.meowa-ui.zip` | `ui smart-split --quote` → user approval → `ui smart-split` | Cheaper & one-shot editable UI hierarchy (currently defaults to `image-2.5`, slight art-fidelity shift possible; `nano-banana-3` not yet integrated). |
 | Splitting already-separated non-overlapping PNG shapes | `scripts/split-components.py` (free, offline) | Deterministic local connected-component cropper (Python stdlib only); zero credits. |
 
-→ Manuals: [image-tools.md](image-tools.md) · [ui.md](ui.md) · [local-tools.md](local-tools.md) · [../tutorials/layer-split/README.md](../tutorials/layer-split/README.md)
+→ Manuals: [image-tools.md](image-tools.md) · [ui.md](ui.md) · [local-tools.md](local-tools.md) · [../tutorials/layer-split/character-layer-split.md](../tutorials/layer-split/character-layer-split.md) · [../tutorials/layer-split/map-layer-split.md](../tutorials/layer-split/map-layer-split.md)
 
 ### D. Prefer Free Local Offline Tools & Modern Map Shortcuts
 
@@ -58,7 +58,7 @@ Resolve overlaps below, then follow the `→ Manual` link at the end of each mat
 | Recolor pixel art / local normal maps / map preview | `scripts/palette-remap.py`, `scripts/normal-map.py`, `scripts/map-preview.py` (free) | Needs full visual redraw (`tools edit`) or static AI 3D normal volume (`tools normal-map`) |
 | Combat VFX, blade trails, flying swords, Godot 4 VFX | `node <skill-dir>/vfx/cli.cjs` ([../vfx/README.md](../vfx/README.md), free) | Needs bespoke raster frame animation (`anim v2`) |
 | Common UI / retro / combat / pickup SFX | `node <skill-dir>/sfx/cli.mjs` (405 free WAVs, zero deps) | Needs bespoke AI SFX (`audio sfx-generate`), cloud model SFX, BGM, or TTS voiceover ([audio.md](audio.md)) |
-| Building game maps for newcomers | Single base map + `maps expand` / `tools seamless-loop` / `tools layer-split`, or **HD-2D Blender 3D terrain + 2D sprites** ([maps-tiles-and-textures.md](maps-tiles-and-textures.md)) | Your engine specifically requires structured autotiling tilesets (`maps flat-tileset`, `pixel-iso`, etc.) |
+| Building game maps for newcomers | Single base map + `maps expand` / `tools seamless-loop` / `tools layer-split` ([map-layer-split.md](../tutorials/layer-split/map-layer-split.md)), or **HD-2D Blender 3D terrain + 2D sprites** ([maps-tiles-and-textures.md](maps-tiles-and-textures.md)) | Your engine specifically requires structured autotiling tilesets (`maps flat-tileset`, `pixel-iso`, etc.) |
 
 → Manuals: [local-tools.md](local-tools.md) · [maps-tiles-and-textures.md](maps-tiles-and-textures.md) · [audio.md](audio.md)
 

@@ -8,7 +8,8 @@ This directory contains end-to-end production workflows, worked examples, and ga
 |---|---|---|
 | [pixel-game-guide.md](pixel-game-guide.md) | ZH | **Required first read for pixel-art games:** end-to-end pixel mode, sizing hierarchy, palette unification, Godot/engine nearest-neighbor setup, demo-first pacing, `<project-root>/pixel-spec/` style-bible directory, Pixel V2 perspective templates, and external pseudo-pixel cleanup |
 | [hd-to-pixel.md](hd-to-pixel.md) | ZH | Converting HD art to pixel art (including 3D intermediate redraw + `pixel exact-size`) or comparing the 4 pixel generation paths |
-| [layer-split/README.md](layer-split/README.md) | EN / ZH | Worked examples (`tools layer-split` + `scripts/split-components.py`) for pixel harbor, elf outfit, and Live2D character splitting with real prompts and marks |
+| [layer-split/character-layer-split.md](layer-split/character-layer-split.md) | ZH | **Character & outfit layer splitting:** foreground-only layers (`role: "foreground"`), pixel outline preservation, `marks` / `--region` localized focus, and multi-pass boundaries |
+| [layer-split/map-layer-split.md](layer-split/map-layer-split.md) | ZH | **Map & scene layer splitting:** HD vs pixel-art rules, batching non-overlapping categories (buildings/trees/foliage/props) + local component slicing to save credits, mask guidance, and avoiding serial-split degradation |
 
 ## Character Frame Animation Pipeline
 
@@ -32,3 +33,4 @@ Start from [frame-animation/README.md](frame-animation/README.md) to pick only t
 | Tutorial | Language | When to Read |
 |---|---|---|
 | [maps/cliff-tall-tileset.md](maps/cliff-tall-tileset.md) | EN | Vertex rules (`U`/`T`/`L`), fixed 4×7 lookup table, and `TULU_round` quadrant assembly for `maps flat-tileset --relief cliff_tall` |
+| [layer-split/map-layer-split.md](layer-split/map-layer-split.md) | ZH | Splitting a complete HD or pixel map into terrain + batched non-overlapping asset layers (`tools layer-split` + `scripts/split-components.py`) without serial quality loss |

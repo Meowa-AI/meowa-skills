@@ -794,28 +794,77 @@ def test_tools_remove_bg_omits_remove_bg_method_unless_explicit(monkeypatch):
     assert captured[-1][1]["remove_bg_method"] == "advanced"
 
 
-def test_layer_split_bundled_examples():
+def test_layer_split_layers_file_modes_and_marks(tmp_path):
     parser = meowa.build_parser()
-    example = SKILL_DIR / "tutorials/layer-split"
+    tutorials_dir = SKILL_DIR / "tutorials/layer-split"
+    assert (tutorials_dir / "character-layer-split.md").is_file()
+    assert (tutorials_dir / "map-layer-split.md").is_file()
+    assert not list(tutorials_dir.glob("*.png"))
+    assert not list(tutorials_dir.glob("*.json"))
+
+    source_png = tmp_path / "source.png"
+    source_png.write_bytes(b"\x89PNG\r\n\x1a\n")
     client = type("Quote", (), {"submit_and_run": lambda self, path, body, **kw: (body, kw)})()
-    for name, mode, resolution, count in [
-        ("elf", "pixel", "1K", 4), ("elf-first", "pixel", "1K", 4),
-        ("harbor", "pixel", "1K", 2), ("harbor-marked", "pixel", "1K", 2),
-        ("live2d-cat", "pixel", "1K", 5),
-    ]:
-        image = example / ((name if name == "live2d-cat" else name.split("-")[0]) + ".png")
-        assert image.is_file()
-        specs = example / (name + ".json")
+    cases = [
+        (
+            "character",
+            "pixel",
+            "1K",
+            [
+                {"role": "foreground", "name": "cape", "z_index": 0, "prompt": "back cape", "marks": []},
+                {"role": "foreground", "name": "body", "z_index": 1, "prompt": "character body", "marks": []},
+                {"role": "foreground", "name": "mantle", "z_index": 2, "prompt": "front mantle", "marks": []},
+                {"role": "foreground", "name": "belt", "z_index": 3, "prompt": "waist belt", "marks": []},
+            ],
+        ),
+        (
+            "map-marked",
+            "pixel",
+            "2K",
+            [
+                {"role": "background", "name": "terrain", "z_index": 0, "prompt": "clean terrain"},
+                {
+                    "role": "foreground",
+                    "name": "boat",
+                    "z_index": 1,
+                    "prompt": "fishing boat",
+                    "marks": [{"type": "rect", "bbox": [0.25, 0.65, 0.55, 0.95]}],
+                },
+            ],
+        ),
+        (
+            "character-brush",
+            "hd",
+            "1K",
+            [
+                {"role": "foreground", "name": "body", "z_index": 0, "prompt": "body", "marks": []},
+                {
+                    "role": "foreground",
+                    "name": "eyes",
+                    "z_index": 1,
+                    "prompt": "both eyes",
+                    "marks": [
+                        {"type": "brush", "points": [[0.35, 0.3], [0.4, 0.32]], "stroke_width": 0.03},
+                        {"type": "brush", "points": [[0.6, 0.3], [0.65, 0.32]], "stroke_width": 0.03},
+                    ],
+                },
+            ],
+        ),
+    ]
+    for name, mode, resolution, layers in cases:
+        specs = tmp_path / f"{name}.json"
+        specs.write_text(json.dumps(layers), encoding="utf-8")
         args = parser.parse_args([
-            "tools", "layer-split", "--source", str(image), "--layers", "@" + str(specs),
+            "tools", "layer-split", "--source", str(source_png), "--layers", "@" + str(specs),
             "--style-mode", mode, "--resolution", resolution, "--quote",
         ])
         body, call = args.handler(client, args)
-        assert call["quote_params"] == {"style_mode": mode, "resolution": resolution, "layer_count": count}
-        assert body["layers"] == json.loads(specs.read_text())
-        assert bool(body["layers"][1]["marks"]) == (name == "harbor-marked")
-        if name == "live2d-cat":
-            assert len(body["layers"][3]["marks"]) == 2
+        assert call["quote_params"] == {"style_mode": mode, "resolution": resolution, "layer_count": len(layers)}
+        assert body["layers"] == layers
+        if name == "map-marked":
+            assert body["layers"][1]["marks"][0]["type"] == "rect"
+        if name == "character-brush":
+            assert len(body["layers"][1]["marks"]) == 2
 
 
 def test_layer_split_region_flag_shorthand_json_and_validation():

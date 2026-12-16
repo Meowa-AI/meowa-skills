@@ -92,14 +92,14 @@ python3 <skill-dir>/meowa.py tools remove-bg \
 
 ## Universal Split (`tools layer-split`)
 
-See [../tutorials/layer-split/README.md](../tutorials/layer-split/README.md) for worked pixel harbor, elf outfit, and Live2D examples with exact prompts and marks.
+See [../tutorials/layer-split/character-layer-split.md](../tutorials/layer-split/character-layer-split.md) for character/outfit layer splitting (foreground-only layers, pixel outline preservation, `marks`/`--region` focus) and [../tutorials/layer-split/map-layer-split.md](../tutorials/layer-split/map-layer-split.md) for end-to-end map/scene batch splitting (HD vs. pixel rules, non-overlapping category batching, mask guidance, and avoiding serial-split degradation).
 
 ```bash
 python3 <skill-dir>/meowa.py tools layer-split --source scene.png \
   --layers '[{},{"prompt":"cat"},{"prompt":"hat"}]' --style-mode pixel --resolution 1K --quote
 ```
 
-- Pass **2–6 layer objects** per run in bottom-to-top order as inline JSON or `@layers.json`. For >6 parts (e.g. Live2D characters), split iteratively across multiple passes from the original image or from individual sub-layers.
+- Pass **2–6 layer objects** per run in bottom-to-top order as inline JSON or `@layers.json`. For >6 parts or follow-up passes, start from the pristine original image (with `--region` or `marks`); only when subdividing complex character/Live2D parts should you split one level further from a sub-layer — avoid multi-hop `A → B → C` serial chains.
 - Layer 0 defaults to a background; for transparent character parts without a paid backdrop, set `"role":"foreground"` on the first layer.
 - Each layer accepts `name` and `prompt`. Foreground layers can include a hex `color` and up to 64 normalized `marks` in `[0, 1]` coordinates:
   - Rectangle: `{"type":"rect","bbox":[0.2,0.1,0.8,0.9]}`

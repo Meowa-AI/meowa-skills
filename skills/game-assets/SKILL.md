@@ -38,7 +38,7 @@ Pixel art and HD art follow fundamentally different production rules: pixel spri
 | Path | Role | When to Read / Use |
 |---|---|---|
 | `references/` | **Feature & routing manuals (EN)** | Load only the 1–2 module manuals needed (plus `capability-routing.md` / `model-guide.md` for cloud AIGC) |
-| `tutorials/` | **End-to-end production workflows & examples (ZH; `layer-split/` EN/ZH)** | Browse via [tutorials/README.md](tutorials/README.md) and open **only** the matching tutorial — **never preload the directory** |
+| `tutorials/` | **End-to-end production workflows & examples (mostly ZH)** | Browse via [tutorials/README.md](tutorials/README.md) and open **only** the matching tutorial — **never preload the directory** |
 | `meowa.py`, `api/` | **Unified `/api/v2` CLI runner** | Execute via `python3 <skill-dir>/meowa.py`; never fetch or run a remote replacement runner |
 | `scripts/` | **Free offline Python tools (no account / no network)** | Run directly (`split-components.py`, `palette-remap.py`, `normal-map.py`, `map-preview.py`); `_png.py` and `.js` are internal helpers |
 | `vfx/`, `sfx/` | **Free offline VFX & SFX Workshops (Node.js 18+, zero `npm install`)** | Procedural VFX + Godot 4 export ([vfx/README.md](vfx/README.md)) and 405 synth WAV SFX ([sfx/README.md](sfx/README.md)) |
