@@ -1,13 +1,8 @@
 # Live2D 混合分层与柔体物理制作指南（PNG + SVG + 自主切分）
 
-本教程自包含完整脚本、内置通用播放器（含吹风机交互物理、**一键导出标准分层 PSD**、**导出便携 ZIP 资源包**）与验收门禁，用于将一张正面角色立绘（透明底 PNG 最佳，尺寸 `W×H`）制作为可预览、可导入 **Live2D Cubism Editor / Photoshop** 或外部引擎渲染的混合分层资产。
-
-> **立即体验内置样例**：直接用浏览器打开 [examples/index.html](examples/index.html)（或 [examples/hybrid_showcase/preview.html](examples/hybrid_showcase/preview.html)），打开底部「吹风机」体验不同克重材质的物理差异（内置样例展示 `metal_chain` / `cape` / `long_hair` / `silk_ribbon` 4 档对比，引擎共支持 8 档材质），也可直接测试「导出 PSD」与「导出压缩包」。
+> **适用 / 原语 / 交付**：输入一张正面角色立绘（透明底 PNG 最佳，尺寸 `W×H`），串联 `tools layer-split`、`scripts/split-components.py`、纯矢量 SVG 五官与内置播放器/门禁，交付可离线交互预览（含一键导出分层 PSD 与便携 ZIP）的 Live2D 混合分层资产；不做帧动画（见 [../frame-animation/README.md](../frame-animation/README.md)）或 Spine 2D（见 [../../references/spine.md](../../references/spine.md)）。非 `.md` 文件读取边界遵循 [../../SKILL.md](../../SKILL.md)。
 >
-> **大文件按需读取提示（节省上下文）**：如果不做 Live2D 任务，**不要读取本目录任何文件**。即使在执行 Live2D 任务时，也只需按需阅读本文件及 `references/`，以下体积较大的内置运行件**直接通过命令行运行或浏览器打开即可，不要读入上下文**（除非需要排查脚本自身故障）：
-> - `examples/hybrid_showcase/preview.html`（~202 KiB，含内嵌图层的单文件离线演示）
-> - `scripts/player/*.js`（`player.js` / `physics.js` / `exporters.js` / `mesh.js`，合计 ~155 KiB，由 `build_preview.py` 自动打包）
-> - `scripts/check_rig.py`（~45 KiB，直接作为门禁命令行运行）
+> **立即体验内置样例**：直接用浏览器打开 [examples/index.html](examples/index.html)（或 [examples/hybrid_showcase/preview.html](examples/hybrid_showcase/preview.html)），打开底部「吹风机」体验不同克重材质的物理差异（内置样例展示 `metal_chain` / `cape` / `long_hair` / `silk_ribbon` 4 档对比，引擎共支持 8 档材质），也可直接测试「导出 PSD」与「导出压缩包」。
 
 ---
 

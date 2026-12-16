@@ -1,5 +1,7 @@
 # 地图美化与资产风格一致性指南
 
+> **适用 / 原语 / 交付**：适合已有游戏内半空场景截图，需要做地图美化或批量产出同画风、同比例、同视角透明场景资产（建筑/树木/植被/道具）的任务；核心串联 `tools edit`、`tools layer-split`、`scripts/split-components.py`（像素模式可选 `pixel pixelate` + `scripts/palette-remap.py`）；交付独立透明 PNG 资产目录、坐标清单与前后对比预览。无初始场景底图时，请先按 [地图、瓦片与纹理手册](../../references/maps-tiles-and-textures.md) 生成基础场景。
+
 单独生成游戏建筑、树木或道具再拼进地图，极易出现画风漂移、比例失调、描边粗细不均与视角错乱。解决这一问题的核心方法，是**把真实游戏内的半空场景截图当作“画风与比例锚点画布”**——直接在空地区域批量补全目标物件，再将新增物件拆分为独立透明资产。这样可天然锁定全场景的画风、光影、透视与像素密度，既适合**“同底图按品类专场批量抽卡”**（如专抽一批树、一批低矮植物或一批建筑），也适合**“混合型一次成景并收割整套配套资产”**。
 
 > 详细拆层规则见 [../layer-split/map-layer-split.md](../layer-split/map-layer-split.md)；像素全局尺寸、引擎设置与规范沉淀见 [../pixel-game-guide.md](../pixel-game-guide.md)；命令完整参数见 [../../references/image-tools.md](../../references/image-tools.md) 与 [../../references/pixel-and-hd-assets.md](../../references/pixel-and-hd-assets.md)。

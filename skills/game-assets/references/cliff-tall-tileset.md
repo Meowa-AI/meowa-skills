@@ -1,6 +1,6 @@
 # Full-Tile Cliff Tileset (`relief=cliff_tall`) Assembly Guide
 
-Use this reference when generating and rendering full-tile cliffs via `meowa.py maps flat-tileset --relief cliff_tall`. For general tileset options, see [../../references/maps-tiles-and-textures.md](../../references/maps-tiles-and-textures.md).
+Use this reference when generating and rendering full-tile cliffs via `meowa.py maps flat-tileset --relief cliff_tall`. For general tileset options, see [maps-tiles-and-textures.md](maps-tiles-and-textures.md).
 
 ## Generation Contract
 

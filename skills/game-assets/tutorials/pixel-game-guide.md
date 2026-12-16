@@ -188,5 +188,5 @@ python3 <skill-dir>/meowa.py pixel pixelate \
 - [高清图像转像素](hd-to-pixel.md) — 3D 中间图技巧与四种像素生成路线对比
 - [地图美化与资产风格一致性指南](maps/map-beautification-and-asset-consistency.md) — 用原生 1× 场景截图锁定画风、比例与视角，批量补绘并拆分提取配套地图资产
 - [端到端：像素风格帧动画](frame-animation/pixel.md) — 像素母版验收、留白规范与像素动画全流程
-- [帧动画接入游戏](game-integration/frame-animation.md) — 锚点对齐、打击感与像素渲染验收
+- [帧动画接入游戏](frame-animation/game-integration.md) — 锚点对齐、打击感与像素渲染验收
 - [本地免费离线工具](../references/local-tools.md) — 调色盘重映射、组件拆分、法线贴图、地图预览与 VFX/SFX

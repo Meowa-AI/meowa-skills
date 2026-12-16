@@ -99,7 +99,7 @@ python3 <skill-dir>/meowa.py maps iso-tileset \
 - **Textures & blueprint shapes:** blueprint reference textures may have any square side dividing `--tile-size` (`8/16/32/64px`) without downsampling. `flat-tileset` supports `--relief flat|raised|sunken|cliff|cliff_tall|platform`, procedural shape controls (`--roundness`, `--chamfer`, `--waviness`, `--roughness`, `--shape-seed`, `--connect-diagonals`), and `--transition-strength`/`--transition-color`/`--transition-description`/`--wall-foot`/`--cliff-color`/`--cliff-description`.
 - Keep Dual-Grid prompts minimal (`Background is dirt; foreground is grass.`); textures carry the visual contract.
 - Treat `dual_grid_pro` standard + diagonal atlases as one terrain skin sharing the same 4-bit Dual-Grid neighbor key.
-- For **`--relief cliff_tall`** 4×7 tile-key coordinates (`U/T/L` vertices and `TULU_round` assembly), read [../tutorials/maps/cliff-tall-tileset.md](../tutorials/maps/cliff-tall-tileset.md).
+- For **`--relief cliff_tall`** 4×7 tile-key coordinates (`U/T/L` vertices and `TULU_round` assembly), read [cliff-tall-tileset.md](cliff-tall-tileset.md).
 
 ## Isometric & Hex Map Tiles
 

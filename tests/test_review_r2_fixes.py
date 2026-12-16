@@ -986,7 +986,9 @@ def test_r2_fix11_release_json_exact_packaged_file_digests():
     assert "tutorials/live2d/scripts/build_preview.py" in files_map
     assert "tutorials/live2d/scripts/player/exporters.js" in files_map
     assert "tutorials/live2d/examples/hybrid_showcase/preview.html" in files_map
-    assert "tutorials/maps/cliff-tall-tileset.md" in files_map
+    assert "references/cliff-tall-tileset.md" in files_map
+    assert "tutorials/frame-animation/postprocess.md" in files_map
+    assert "tutorials/frame-animation/game-integration.md" in files_map
     assert "tutorials/maps/map-beautification-and-asset-consistency.md" in files_map
     assert "tutorials/frame-animation/large-pixel-animation.md" in files_map
     assert "tutorials/frame-animation/mannequin-motion.md" in files_map

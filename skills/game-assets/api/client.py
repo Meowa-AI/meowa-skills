@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.16.3"
+MEOWA_CLI_VERSION = "2026.12.17.1"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
