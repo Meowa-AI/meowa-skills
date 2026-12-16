@@ -2831,7 +2831,8 @@
           "choices": [
             "480p",
             "720p",
-            "1080p"
+            "1080p",
+            "1080p_full"
           ],
           "request_field": "resolution"
         },

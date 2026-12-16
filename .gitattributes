@@ -1,0 +1,3 @@
+# Preserve exact LF bytes inside the packaged skill directory so release.json SHA-256
+# integrity checks succeed on Windows (`core.autocrlf=true`) clones.
+skills/game-assets/** -text

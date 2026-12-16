@@ -139,6 +139,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
 
 
 def _handle_pixel_templates(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    client.try_ensure_auth()
     params = {"category": args.category} if args.category else None
     _, payload = client.request_json("GET", "/api/v2/pixel/templates", params=params, auth_required=False)
     return payload

@@ -1,70 +1,74 @@
-# Capability routing
+# Capability Routing & Disambiguation (Cloud AIGC)
 
-Select one primary `meowa.py` command. Prefer a specialized capability when its style and output contract fit; otherwise use `image generate`.
+Read this guide before picking a cloud AIGC command when pipelines overlap (and read [model-guide.md](model-guide.md) when choosing a `--model` for cloud image generation or editing). Pure free offline tasks (`vfx/`, `sfx/`, `scripts/`) skip this file and jump straight to [local-tools.md](local-tools.md), [../vfx/README.md](../vfx/README.md), or [../sfx/README.md](../sfx/README.md).
 
-| User intent | Primary command | Read next |
+Resolve overlaps below, then follow the `→ Manual` link at the end of each matrix (or [SKILL.md](../SKILL.md#capabilities-and-module-index) for single-module tasks like audio, Spine, or Game Designer).
+
+---
+
+## 1. Disambiguation Matrices (Resolve Overlaps First)
+
+### A. Choosing a Pixel Still Art Route
+
+> **Pixel-art game projects:** read [../tutorials/pixel-game-guide.md](../tutorials/pixel-game-guide.md) first for end-to-end pixel mode, sizing hierarchy, palette unification, engine nearest-neighbor settings, demo-first pacing, `<project-root>/pixel-spec/`, Pixel V2 perspective previews, and external pseudo-pixel conversion (`pixel pixelate`).
+
+| Need | Recommended Command | Tradeoff / Rule |
 |---|---|---|
-| Game concept, systems, economy, balance, market research, or design documents | `meowa.py game-designer run` | `game-design.md` |
-| Playable TypeScript/Three.js game (developer beta) | `meowa.py game-dev create` / `run` | `game-development.md` |
-| Pixel sprite, icon, item, character, or large scene from a template | `meowa.py pixel templates`, `pixel template-generate` | `pixel-and-hd-assets.md` |
-| One pixel object at exact width × height (or redraw one source at target size) | `meowa.py pixel exact-size` | `pixel-and-hd-assets.md` |
-| Freeform 4:3 pixel canvas, sprite prototype batch, HD-to-pixel reinterpretation | `meowa.py pixel general` | `pixel-and-hd-assets.md` |
-| Themed top-down or isometric pixel asset pack | `meowa.py pixel asset-pack` | `pixel-and-hd-assets.md` |
-| Reskin a pixel character template, choose actions or append them to an existing character | `meowa.py pixel reskin-templates`, `pixel reskin` | `pixel-and-hd-assets.md` |
-| Convert existing art into crisp pixel grid | `meowa.py pixel pixelate` | `pixel-and-hd-assets.md` |
-| Convert or generate Pindou bead art | `meowa.py pixel pindou` | `pixel-and-hd-assets.md` |
-| HD character (2×2) or asset pack (4×4) from a template | `meowa.py hd templates`, `hd template-generate` | `pixel-and-hd-assets.md` |
-| Freeform HD/pixel image, batch sheet, background, or Image 2.6 animated GIF | `meowa.py image generate` | `pixel-and-hd-assets.md` |
-| Eight-direction character turnaround sheet | `meowa.py tools multi-view` | `image-tools.md` |
-| Remove background (static image, GIF/WebP animation, or MP4 video) | `meowa.py tools remove-bg` | `image-tools.md` |
-| Normal map for a sprite or frame sequence | `scripts/normal-map.py` (free local); `meowa.py tools normal-map` (AI static) | `image-tools.md` |
-| Generate UI sheet, precise layout, or extract UI components | `meowa.py ui generate` | `ui.md` |
-| Decompose an approved UI image into editable `.meowa-ui.zip` layers | `meowa.py ui smart-split --quote` → approval → `ui smart-split` | `ui.md` |
-| Split an image into aligned PNG layers | `meowa.py tools layer-split --layers @layers.json` | `image-tools.md`, [worked examples](../tutorials/layer-split/README.md) |
-| Split separated irregular shapes in a PNG locally (free) | `scripts/split-components.py` | `local-tools.md` |
-| Remap pixel art to a game palette locally (free) | `scripts/palette-remap.py` | `local-tools.md` |
-| Edit one still image (pixel/HD, optional `--region-markup`) | `meowa.py tools edit` | `image-tools.md` |
-| Edit a user-supplied mask region with Nano Banana | `meowa.py image generate --model nano-banana --ref orig --ref mask` | `image-tools.md` |
-| Analyze an image or extract structured JSON | `meowa.py tools analyze` | `image-tools.md` |
-| Clone 1, 4, 9, 16, 25, or 36 same-style assets onto a grid | `meowa.py tools clone` (optional `clone-prompt`) | `image-tools.md` |
-| Consistent upgrade progression or style-matched variants | `meowa.py tools upgrade-prompts` → `tools upgrade` | `image-tools.md` |
-| Reskin an existing GIF/WebP animation preserving frame timing | `meowa.py anim frame-edit` | `animation-and-video.md` |
-| Add VFX, blade trails, afterimages, or flying swords locally | `node <skill-dir>/vfx/cli.cjs` | `../vfx/README.md` |
-| Generate a Spine 2D character from built-in template | `meowa.py spine templates`, `spine generate` | `spine.md` |
-| Inspect, edit 1–40 parts, replace 1 part, cleanup, or reskin uploaded Spine ZIP | `meowa.py spine inspect`, `part-edit`, `part-replace`, `atlas-cleanup`, `full-reskin` | `spine.md` |
-| Search/download official 16/32/64px seamless textures or iso/hex tile library | `meowa.py maps texture-library`/`texture-download`, `maps tile-library`/`tile-download` | `maps-tiles-and-textures.md` |
-| Generate 32/64px flat or isometric seamless texture | `meowa.py maps flat-texture`, `maps iso-texture` | `maps-tiles-and-textures.md` |
-| Generate flat Dual-Grid / Pro / blueprint / platform or isometric tileset | `meowa.py maps flat-tileset`, `maps iso-tileset` | `maps-tiles-and-textures.md` |
-| Generate pixel or HD isometric / hex map tiles | `meowa.py maps pixel-iso`, `hd-iso`, `pixel-hex`, `hd-hex` | `maps-tiles-and-textures.md` |
-| Generate 3-layer parallax side-scrolling map | `meowa.py maps pixel-side-scrolling`, `hd-side-scrolling` | `maps-tiles-and-textures.md` |
-| Coordinate-grid map expansion and export | `meowa.py maps expand`, `expand-prompt`, `expand-export` | `maps-tiles-and-textures.md` |
-| Make an image loop horizontally, vertically, or four-way | `meowa.py tools seamless-loop` | `image-tools.md` |
-| Animate a large, detailed pixel still by moving its parts | Local cutout animation and pixel cleanup | See the [large pixel animation recommendation](../SKILL.md#tutorials-load-only-when-needed) before loading the tutorial. |
-| Frame animation V2 (default: first frame, first+last, or `--local-region`) | `meowa.py anim v2` (optional `anim v2-prompt`) | `animation-and-video.md` |
-| Omni-Reference animation (0–1 video + 0–3 images) | `meowa.py anim omni-ref-prompt`, `anim omni-ref` | `animation-and-video.md`, [mannequin playtest and motion transfer](../tutorials/frame-animation/mannequin-motion.md) |
-| 3D Skeleton single/4/8-direction animation from one character image | `meowa.py anim skeleton-catalog`, `anim skeleton` | `animation-and-video.md` |
-| Frame animation V1 (subtle pixel idle/walk/run or keyframe control) | `meowa.py anim v1`, `anim keyframes` | `animation-and-video.md` |
-| Search/download offline synth SFX (free) or cloud model SFX | `meowa.py audio sfx-search`, `audio sfx-download` | `audio.md` |
-| Generate AI sound effects, coherent packs, or variants | `meowa.py audio sfx-generate` | `audio.md` |
-| Draft or render game music / remix existing track | `meowa.py audio music`, `audio music-remix` | `audio.md` |
-| Text-to-speech or voice cloning from 1–5 reference audio clips | `meowa.py audio tts`, `audio tts-prompt`, `audio voice-clone` | `audio.md` |
-| Account-authorized custom workflow templates | `meowa.py custom-workflow templates`, `custom-workflow generate` | `running-and-outputs.md` |
+| Consistent sprite batch with fixed size & style (icons, items, 32–128px chars/monsters, large scenes) | `pixel templates` → `pixel template-generate` | Most consistent dimensions & batch count; `--model nano-banana-3` enables adaptive V2 grids (`1K`/`2K`) on `supports_auto_grid: true` presets (32px+ built-ins; >32px custom). Output is already pixel-aligned. |
+| Single pixel object at exact custom `W×H` (or redraw one HD/3D reference into exact pixel size) | `pixel exact-size` | Best for custom non-template dimensions (one object, never packs); style stays closer to source. Avoid `nano-banana-3` below `96px`; prefer `nano-banana-3` for `>96×96` (free native transparency). Output is already pixel-aligned. |
+| Freeform pixel canvas or themed top-down / isometric pack | `pixel general` or `pixel asset-pack` | High compositional freedom, less rigid per-sprite dimensions. Output is already pixel-aligned. |
+| Freeform concept/illustration first, then clean pixel grid | `image generate` → `pixel pixelate` | Highest fidelity to a single concept, but grid size is auto-detected (not user-specified). Never re-run `pixel pixelate` on outputs from `pixel template-generate`, `pixel exact-size`, `pixel general`, or `pixel asset-pack`. |
 
-## Choose V1 or V2 animation
+→ Manuals: [pixel-and-hd-assets.md](pixel-and-hd-assets.md) · [model-guide.md](model-guide.md) · [../tutorials/hd-to-pixel.md](../tutorials/hd-to-pixel.md)
 
-For a specific gait, jump pose or contact timing, try the motion in-game with a mannequin and use the approved clip with `anim omni-ref`. For still-image inputs, V2 is `meowa.py anim v2` (default). V1 Pixel is `meowa.py anim v1 --engine pixel-engine-v1.1 --intelligence standard`.
+### B. Choosing a Character Animation Route (Recommended Priority)
 
-| Motion | Recommended route | Practical tradeoff |
+> **AI prompt polishing is strongly recommended across all three primary routes** (`anim skeleton` runs server-side AI prompt compilation automatically; use `anim omni-ref-prompt` before `anim omni-ref`; use `anim v2-prompt` or `--optimize-prompt` for `anim v2`).
+
+| Priority / Need | Recommended Route | Practical Tradeoff |
 |---|---|---|
-| Very simple pixel idle with subtle motion | V1 Pixel (`anim v1`) | Usually more stable with a slightly higher success rate |
-| Idle with larger motion | V2 (`anim v2`) | Greater motion amplitude |
-| Complex or other action | V2 (`anim v2`) | V1 has a high failure rate outside simple idle, walk, and run |
-| Walk or run | Prefer V2 (`anim v2`) with local frame cleanup when needed | V1 loops cleanly for simple 2D gaits; V2 handles complex angles and animal gaits better (may need trimming a few extra frames) |
+| **1. Humanoid core actions** (walk, run, idle, jump, slash, cast — single or multi-direction) | `anim skeleton-search` / `anim skeleton-catalog` → **`anim skeleton`** | Fastest & most consistent humanoid actions, including multi-direction in one run. **Prefer mirror mode** (`mirror: true`, default on `4dir`/`8dir`, much sharper quality per panel); stability: **`single` > `4dir` > `8dir`**. |
+| **2. Motion transfer from a reference video** (find a real/game motion clip online to drive your character) | `anim omni-ref-prompt` → **`anim omni-ref`** | Accepts 0–1 reference video/GIF/WebP + 0–3 images to copy exact timing and arc. Also works with 3D mannequin playtest clips ([mannequin-motion.md](../tutorials/frame-animation/mannequin-motion.md)). |
+| **3. Prompt-driven / first+last frame / non-humanoid / local-region animation** | `anim v2-prompt` → **`anim v2`** | Maximum creative freedom (creatures, VFX, custom moves, pose transitions, `--local-region` sub-area animation, optional synced WAV). |
+| Reskin a built-in pixel walk/run or multi-action character sheet | `pixel reskin-templates` → `pixel reskin` | Fixed pixel character template sheets + WebP clips; supports appending extra actions on workspace templates. |
+| Reskin an existing GIF/WebP animation while keeping frame timing | `anim frame-edit` | Preserves original timing and layout on compact animations. |
+| Rigged skeletal character (runtime bones/slots/skins, not frame-by-frame) | `spine templates` → `spine generate` (or `spine part-edit`/`full-reskin`) | Produces editable/exportable Spine 2D packages (`4.2`, `3.8.99`, `3.8.75`). |
+| Animate a large, detailed pixel still by moving parts | Local cutout animation (+ optional `tools layer-split --style-mode pixel`) | Recommended for strong-vision agents (e.g. Astra 3 / Fable 5.2); see [large-pixel-animation.md](../tutorials/frame-animation/large-pixel-animation.md). |
+| Legacy: very simple minimal pixel idle or multi-keyframe interpolation | `anim v1` / `anim keyframes` | Legacy V1 route; outside trivial idles it has a higher failure rate — prefer `anim skeleton` / `anim omni-ref` / `anim v2`. |
 
-## Selection Rules
+→ Manuals: [frame-animation.md](frame-animation.md) · [spine.md](spine.md) · [../tutorials/frame-animation/README.md](../tutorials/frame-animation/README.md)
 
-- **Templates:** Discover with `pixel templates` / `hd templates` / `spine templates` before generating and let the user pick unless they already specified one. Treat template size and output count as fixed contracts.
-- **Exact size vs template vs freeform:** Prefer a matching fixed pixel template when one exists; use `pixel exact-size` for a single object at custom dimensions (never for packs); use `pixel general` or `pixel asset-pack` for freer multi-asset pixel sheets; use `image generate` when no template fits.
-- **Map references:** Start `pixel-iso`, `pixel-hex`, `hd-iso`, and `hd-hex` from official `maps tile-library` references (never arbitrary images). `pixel-side-scrolling` and `hd-side-scrolling` do not accept tile presets.
-- **Textures before tilesets:** Check `maps texture-library` first (note `16px` is `catalog_only`; `32px` and `64px` support generation and tilesets).
-- **Recovery & budgeting:** Always recover interrupted jobs with `meowa.py poll <job_id>` or `meowa.py wait <job_id>`, never by resubmitting. Use `--quote` and `--max-credits` when cost transparency matters.
+### C. Choosing Transparency, Cutout, UI & Layer Splitting
+
+| Need | Recommended Route | Why |
+|---|---|---|
+| Generating a new isolated sprite/object with free native transparency | `--remove-bg standard` on `image-2.5`/`image-2.6`/`nano-banana-3` (`image generate`, `tools edit`, `tools clone`, `hd template-generate`, `ui generate`) or `nano-banana-3` only on `pixel template-generate` / `pixel exact-size` | Free native alpha during generation (fallback to opaque charges 0 removal credits; note `pixel exact-size --model image-2.5 --remove-bg standard` charges matting credits — verify with `--quote` and always inspect alpha). |
+| Removing background from an existing image, GIF/WebP, or MP4 | `tools remove-bg` | Self-developed matting (`standard` on static, `advanced` on animated/video); supports `--preserve-translucency`. |
+| **Highest-fidelity UI or scene splitting** (2–6 layers per pass, "peel the onion") | **`tools layer-split`** (supports `--region` & `marks`) | Best visual quality: iteratively peel 2–6 layers per pass using `marks`/`--region` to keep original art intact; `--style-mode pixel` restores source pixel grids. |
+| **Fast, simple automatic UI splitting** into `.meowa-ui.zip` | `ui smart-split --quote` → user approval → `ui smart-split` | Cheaper & one-shot editable UI hierarchy (currently defaults to `image-2.5`, slight art-fidelity shift possible; `nano-banana-3` not yet integrated). |
+| Splitting already-separated non-overlapping PNG shapes | `scripts/split-components.py` (free, offline) | Deterministic local connected-component cropper (Python stdlib only); zero credits. |
+
+→ Manuals: [image-tools.md](image-tools.md) · [ui.md](ui.md) · [local-tools.md](local-tools.md) · [../tutorials/layer-split/README.md](../tutorials/layer-split/README.md)
+
+### D. Prefer Free Local Offline Tools & Modern Map Shortcuts
+
+| Task | Better / Free First Choice | Escalate Only When... |
+|---|---|---|
+| Separate non-overlapping PNG sheet shapes | `scripts/split-components.py` (free, offline) | Objects overlap/occlude (`tools layer-split`) or need editable UI hierarchy (`ui smart-split`) |
+| Recolor pixel art / local normal maps / map preview | `scripts/palette-remap.py`, `scripts/normal-map.py`, `scripts/map-preview.py` (free) | Needs full visual redraw (`tools edit`) or static AI 3D normal volume (`tools normal-map`) |
+| Combat VFX, blade trails, flying swords, Godot 4 VFX | `node <skill-dir>/vfx/cli.cjs` ([../vfx/README.md](../vfx/README.md), free) | Needs bespoke raster frame animation (`anim v2`) |
+| Common UI / retro / combat / pickup SFX | `node <skill-dir>/sfx/cli.mjs` (405 free WAVs, zero deps) | Needs bespoke AI SFX (`audio sfx-generate`), cloud model SFX, BGM, or TTS voiceover ([audio.md](audio.md)) |
+| Building game maps for newcomers | Single base map + `maps expand` / `tools seamless-loop` / `tools layer-split`, or **HD-2D Blender 3D terrain + 2D sprites** ([maps-tiles-and-textures.md](maps-tiles-and-textures.md)) | Your engine specifically requires structured autotiling tilesets (`maps flat-tileset`, `pixel-iso`, etc.) |
+
+→ Manuals: [local-tools.md](local-tools.md) · [maps-tiles-and-textures.md](maps-tiles-and-textures.md) · [audio.md](audio.md)
+
+---
+
+## 2. Non-Negotiable Selection Rules
+
+- **Pixel-art games stay in pixel mode end-to-end:** read [../tutorials/pixel-game-guide.md](../tutorials/pixel-game-guide.md) first; maintain `<project-root>/pixel-spec/` across sessions, keep `--style-mode pixel` (except parts the user explicitly builds in HD, such as portraits, UI, or 3D scenes in HD-2D games), and run `pixel pixelate` on external 1K/2K pseudo-pixel images before downstream Meowa pixel tools.
+- **Discover templates first:** run `pixel templates`, `hd templates`, `spine templates`, or `pixel reskin-templates` and let the user choose unless a template is already specified.
+- **Official map references:** start `pixel-iso`, `pixel-hex`, `hd-iso`, and `hd-hex` from official `maps tile-library` references (never arbitrary images). `pixel-side-scrolling` and `hd-side-scrolling` do not accept tile presets.
+- **Textures before tilesets:** check `maps texture-library` first (`16px` is `catalog_only`; `32px` and `64px` support texture and tileset generation).
+- **Explicit user approval for Smart UI Split:** always `--quote` first, present maximum reservation and settlement terms, and pass `--max-credits <approved>` only after approval.
+- **Never resubmit uncertain paid jobs:** always recover with `meowa.py poll <job_id>` or `meowa.py wait <job_id>`.

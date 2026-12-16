@@ -297,6 +297,7 @@ def _handle_sfx_download(client: MeowaClient, args: argparse.Namespace) -> dict[
     target_dir.mkdir(parents=True, exist_ok=True)
     operation = str(getattr(args, "idempotency_key", None) or "").strip() or uuid.uuid4().hex
     max_credits = getattr(args, "max_credits", None)
+    remaining_budget: int | None = int(max_credits) if max_credits is not None else None
     results: list[dict[str, Any]] = []
 
     for sfx_id in wanted:
@@ -310,8 +311,8 @@ def _handle_sfx_download(client: MeowaClient, args: argparse.Namespace) -> dict[
             "client_operation_id": item_op_id,
             "allow_charge": bool(args.allow_charge),
         }
-        if max_credits is not None:
-            body["max_credits"] = int(max_credits)
+        if remaining_budget is not None:
+            body["max_credits"] = max(0, remaining_budget)
         try:
             _, payload = client.request_json(
                 "POST",
@@ -331,6 +332,10 @@ def _handle_sfx_download(client: MeowaClient, args: argparse.Namespace) -> dict[
             if exc.status_code == 402:
                 raise RuntimeError("Credits are insufficient. Recharge to continue.") from exc
             raise
+
+        charged_credits = int(payload.get("charged") or 0)
+        if remaining_budget is not None and charged_credits > 0:
+            remaining_budget = max(0, remaining_budget - charged_credits)
 
         audio_format = str(payload.get("format") or "").strip().lower()
         if audio_format not in _SFX_MODEL_FORMATS:

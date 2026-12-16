@@ -1,0 +1,34 @@
+# Tutorials Index (Load Only What You Need)
+
+This directory contains end-to-end production workflows, worked examples, and game-integration best practices. **Never preload the entire directory** — open only the single tutorial matching your current task. For CLI commands and parameter specifications, use [../references/capability-routing.md](../references/capability-routing.md) and the matching `references/*.md` manual.
+
+## Pixel Game Essentials & Image Conversion
+
+| Tutorial | Language | When to Read |
+|---|---|---|
+| [pixel-game-guide.md](pixel-game-guide.md) | ZH | **Required first read for pixel-art games:** end-to-end pixel mode, sizing hierarchy, palette unification, Godot/engine nearest-neighbor setup, demo-first pacing, `<project-root>/pixel-spec/` style-bible directory, Pixel V2 perspective templates, and external pseudo-pixel cleanup |
+| [hd-to-pixel.md](hd-to-pixel.md) | ZH | Converting HD art to pixel art (including 3D intermediate redraw + `pixel exact-size`) or comparing the 4 pixel generation paths |
+| [layer-split/README.md](layer-split/README.md) | EN / ZH | Worked examples (`tools layer-split` + `scripts/split-components.py`) for pixel harbor, elf outfit, and Live2D character splitting with real prompts and marks |
+
+## Character Frame Animation Pipeline
+
+Start from [frame-animation/README.md](frame-animation/README.md) to pick only the stage you need:
+
+| Stage | Tutorial | Language |
+|---|---|---|
+| Full frame-animation map | [frame-animation/README.md](frame-animation/README.md) | ZH |
+| Character design prep (Pixel & HD) | [frame-animation/character-design.md](frame-animation/character-design.md) | ZH |
+| Pixel end-to-end pipeline | [frame-animation/pixel.md](frame-animation/pixel.md) | ZH |
+| Standard V2 pose, canvas, generation & review | [frame-animation/animation-production.md](frame-animation/animation-production.md) | ZH |
+| 3D mannequin playtest → Omni-Reference transfer | [frame-animation/mannequin-motion.md](frame-animation/mannequin-motion.md) | ZH |
+| Large pixel still cutout animation (strong-vision agents) | [frame-animation/large-pixel-animation.md](frame-animation/large-pixel-animation.md) | ZH |
+| Post-processing overview, speed/trim & combo handoff | [frame-animation-postprocess/README.md](frame-animation-postprocess/README.md) | ZH |
+| Cross-action anchor alignment | [frame-animation/animation-alignment.md](frame-animation/animation-alignment.md) | ZH |
+| Game vs showcase export | [frame-animation/animation-export.md](frame-animation/animation-export.md) | ZH |
+| Game-engine integration (anchors, hitboxes, feel) | [game-integration/frame-animation.md](game-integration/frame-animation.md) | ZH |
+
+## Maps & Tilesets
+
+| Tutorial | Language | When to Read |
+|---|---|---|
+| [maps/cliff-tall-tileset.md](maps/cliff-tall-tileset.md) | EN | Vertex rules (`U`/`T`/`L`), fixed 4×7 lookup table, and `TULU_round` quadrant assembly for `maps flat-tileset --relief cliff_tall` |

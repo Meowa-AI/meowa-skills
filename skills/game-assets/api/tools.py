@@ -483,6 +483,10 @@ def _handle_remove_bg(client: MeowaClient, args: argparse.Namespace) -> dict[str
         media_info = client.inspect_media_for_quote(args.source)
         raw_media_kind = media_info.get("media_kind")
         raw_frame_count = media_info.get("frame_count")
+        for dim_src, dim_dst in (("width", "frame_width"), ("height", "frame_height")):
+            dim_val = media_info.get(dim_src)
+            if isinstance(dim_val, int) and not isinstance(dim_val, bool) and 1 <= dim_val <= 16384:
+                quote_params[dim_dst] = dim_val
         known_frame_count = (
             raw_frame_count
             if isinstance(raw_frame_count, int)

@@ -1,38 +1,58 @@
-# Running and outputs
+# Running, Account, Jobs, and Output Safety
 
-Apply this module to every `meowa.py` capability.
+[SKILL.md](../SKILL.md) Steps 3–4 cover routine execution; read this manual when you need preflight details, job recovery (`poll`/`wait`/`cancel`), zero-copy chaining, account/palette management, custom workflows, or the download-security contract.
 
-## Invocation & Global Options
+## Preflight & Invocation
+
+Run the zero-credit preflight check at the start of a session before online work:
 
 ```bash
-python3 skills/game-assets/meowa.py --help
-python3 skills/game-assets/meowa.py --version
+python3 <skill-dir>/meowa.py check                  # Online: deps + release.json integrity + API + version freshness + API key + credits
+python3 <skill-dir>/meowa.py check --offline        # Local-only: deps + release.json integrity (no network/API key)
+python3 <skill-dir>/meowa.py check --strict-version # Fails (exit 1) if server reports a newer skill version
+python3 <skill-dir>/meowa.py --version
+python3 <skill-dir>/meowa.py --help
 ```
 
-Key options available across submission commands:
+For cloud AIGC workflows, register at [meowa.ai](https://meowa.ai) (**free trial credits included**) and configure `MEOWA_API_KEY` (or `MEOWART_API_KEY`) from [Meowa API Keys](https://meowa.ai/#/api-keys) in the environment or a Git-ignored `.env` file. Never paste keys into chat or pass them on the command line. Free local tools (`scripts/`, `vfx/`, `sfx/`) work offline without registering or setting an API key. Use the bundled `meowa.py` and `api/` package as shipped — never fetch or execute a remote replacement runner.
+
+### Global Execution Options
+
+Available across billable submission commands:
 
 - `--output-dir DIR` / `--out PATH`: explicit local destination for downloaded final outputs.
-- `--quote`: call `POST /api/v2/pricing/estimate` (or `/api/v2/spine/full-reskin/estimate`) and print exact credit cost without submitting or charging.
-- `--max-credits N`: send `X-Max-Credits: N`; backend rejects with `409 quote_exceeded` before charging if actual cost exceeds `N`.
-- `--idempotency-key KEY`: send `Idempotency-Key` / `client_operation_id` so safe retries return the existing receipt instead of creating a duplicate billable job.
+- `--quote`: call `POST /api/v2/pricing/estimate` (or `/api/v2/spine/full-reskin/estimate`) and print live pricing without submitting or charging. Unsupported commands fail closed with exit code `2` before any network call. Note the four quote/billing modes:
+  1. **Fixed exact quotes** (most image, animation, map, and audio commands).
+  2. **Reservation-capped settlement** (`ui smart-split` reserves a max ceiling and settles to actual calls).
+  3. **Metered token billing** (`game-designer` returns `estimated_credits: 0`, `max_credits: null` and bills actual LLM tokens with no single-run cap — never interpret `0` as free; see [game-design.md](game-design.md)).
+  4. **Media-probe fallback** (when local/remote video duration or frame count cannot be inspected, the quote flags a fallback assumption).
+- `--max-credits N`: send `X-Max-Credits: N`; backend rejects with `409 quote_exceeded` before charging if the submission's quoted/reserved cost exceeds `N` (applies to fixed/capped commands and batch `audio sfx-download`; does not cap metered `game-designer` token settlement).
+- `--idempotency-key KEY`: send `Idempotency-Key` / `client_operation_id` so safe retries return the existing receipt instead of creating a duplicate billable job. (Note: incompatible with explicit `--optimize-prompt` on `anim v2` and `audio tts`.)
 - `--no-wait`: return the HTTP `202` submit receipt (`job_id`, `status`, `poll_url`, `poll_interval_seconds`) immediately without waiting.
+- `--wait-timeout SECONDS`: maximum wait duration before timing out (default `900`).
 - `--json`: emit compact single-line JSON on stdout.
 - `--project-id ID` / `--thread-id ID`: optional canvas project/thread attachment.
 
-Use the bundled `meowa.py` and `api/` package as shipped. Never fetch or execute a remote replacement runner.
-
-## Authentication & Account Utilities
-
-Configure `MEOWA_API_KEY` (or `MEOWART_API_KEY`) in the environment or a Git-ignored `.env`. Never paste keys into chat or pass them on the command line.
+## Pricing, Account & Custom Palettes
 
 ```bash
-python3 skills/game-assets/meowa.py account credits
-python3 skills/game-assets/meowa.py account credits-summary
-python3 skills/game-assets/meowa.py account free-credits
-python3 skills/game-assets/meowa.py account benefit sfx_library_download
-python3 skills/game-assets/meowa.py account media-storage-get
-python3 skills/game-assets/meowa.py account media-storage-set --media-storage-site auto
-python3 skills/game-assets/meowa.py account palettes
+# Public pricing catalog & generic operation quote
+python3 <skill-dir>/meowa.py pricing
+python3 <skill-dir>/meowa.py quote general-image/generate --param model=image-2.5 --param resolution=1K
+
+# Credits, free-credit browser handoff, daily benefits, storage region
+python3 <skill-dir>/meowa.py account credits [--include-summary]
+python3 <skill-dir>/meowa.py account credits-summary
+python3 <skill-dir>/meowa.py account free-credits
+python3 <skill-dir>/meowa.py account benefit sfx_library_download
+python3 <skill-dir>/meowa.py account media-storage-get
+python3 <skill-dir>/meowa.py account media-storage-set --media-storage-site auto|domestic|overseas
+
+# Custom account color palettes
+python3 <skill-dir>/meowa.py account palettes
+python3 <skill-dir>/meowa.py account palette-create --name "Forest" --color "#1b4332" --color "#52b788"
+python3 <skill-dir>/meowa.py account palette-pin --palette-key <key> --pinned
+python3 <skill-dir>/meowa.py account palette-delete <palette_id>
 ```
 
 - `account free-credits` returns eligibility and the browser claim link (`https://meowa.ai/canvas?free_credits=1`); status reads do not grant credits.
@@ -40,35 +60,38 @@ python3 skills/game-assets/meowa.py account palettes
 
 ## Assets & Zero-Copy Chaining
 
-Every generation command accepts either a **local file path** (uploaded transparently via `POST /api/v2/assets` with deduplication within one invocation and automatic Spine `202` conversion polling) or an **existing V2 `asset_id`** (`pfile_*`, `asset_*`, `media_*`, `uifile_*`).
+Every generation command accepts either a **local file path** (uploaded transparently via `POST /api/v2/assets` with deduplication within one invocation and automatic Spine `202` conversion polling) or an **existing V2 `asset_id`** (`pfile_*`, `asset_*`, `media_*`, `uifile_*`, `spimp_*`).
 
-To reuse a previous job's final output as the input to a downstream command without downloading and re-uploading:
+Reuse a completed job's final output as a downstream input without downloading and re-uploading:
 
 ```bash
-python3 skills/game-assets/meowa.py asset-from-output <job_id> --output-key primary
+# By declared output_key (default: primary) or zero-based index into outputs[]
+python3 <skill-dir>/meowa.py asset-from-output <job_id> --output-key primary
+python3 <skill-dir>/meowa.py asset-from-output <job_id> --output-index 2
+
 # Or upload explicitly once:
-python3 skills/game-assets/meowa.py upload ./sprite.png --kind image
+python3 <skill-dir>/meowa.py upload ./sprite.png --kind image
 ```
 
 ## Polling, Waiting, Listing, and Cancellation
 
-Every async V2 job across all domains shares ONE unified job lifecycle:
+Every async V2 job across all domains shares one unified lifecycle:
 
 ```bash
-python3 skills/game-assets/meowa.py poll <job_id> --output-dir ./outputs/recovered
-python3 skills/game-assets/meowa.py wait <job_id> --output-dir ./outputs/recovered
-python3 skills/game-assets/meowa.py cancel <job_id>
-python3 skills/game-assets/meowa.py jobs --workflow-name image_edit --status success --limit 10
+python3 <skill-dir>/meowa.py poll <job_id> --output-dir ./outputs/recovered
+python3 <skill-dir>/meowa.py wait <job_id> --output-dir ./outputs/recovered
+python3 <skill-dir>/meowa.py cancel <job_id>
+python3 <skill-dir>/meowa.py jobs --workflow-name image_edit --status success --limit 10
 ```
 
-- `wait` uses long-polling (`GET /api/v2/jobs/{job_id}/wait?timeout=25`) until a terminal state and downloads declared final outputs.
-- If a run times out locally after submission, report the printed `job_id` and recover with `meowa.py wait <job_id>` — never resubmit automatically.
+- `wait` uses long-polling (`GET /api/v2/jobs/{job_id}/wait?timeout=25`) until a terminal state and downloads declared final outputs (pass `--no-download` to inspect status only).
+- If a run times out locally after submission, report the printed `job_id` and recover with `meowa.py wait <job_id>` — **never** resubmit automatically.
 
 ## Account-Authorized Custom Workflows
 
 ```bash
-python3 skills/game-assets/meowa.py custom-workflow templates
-python3 skills/game-assets/meowa.py custom-workflow generate \
+python3 <skill-dir>/meowa.py custom-workflow templates
+python3 <skill-dir>/meowa.py custom-workflow generate \
   --workflow-id <workflow_id> \
   --template <template_id> \
   --params-json @params.json \
@@ -76,31 +99,31 @@ python3 skills/game-assets/meowa.py custom-workflow generate \
   --output-dir ./outputs/custom
 ```
 
-Only templates authorized for the authenticated account are listed and callable.
+Only templates authorized for the authenticated account are listed and callable. `--quote` requires authentication for custom workflows.
 
 ## Safe Download Contract & Local Outputs
 
 Successful runs create one slug-named directory beneath `--output-dir` containing:
 
 - Validated final deliverables (`image/*`, `audio/*`, `video/*`, or verified `application/zip` for declared Spine / Smart UI Split archives).
-- `final_outputs.json` — a strictly sanitized manifest (`job_id`, `status`, `workflow_name`, `outputs[]` with local `path`, `output_key`, `role`, `media_type`, `mime_type`, `rendering_mode`, and optional allowlisted metadata like `bbox` or `sprite_names`).
+- `final_outputs.json` — a strictly sanitized manifest (`job_id`, `status`, `workflow_name`, `outputs[]` with local `path`, `output_key`, `role`, `media_type`, `mime_type`, `rendering_mode`, and optional allowlisted metadata such as `bbox` or `sprite_names`).
 
 Security invariants enforced by `api/download.py`:
 
-- Downloads ONLY from V2 `outputs[]` (never traverses raw `result` payloads or intermediate fields).
-- Rejects non-HTTPS URLs and non-HTTPS redirects; strips `Authorization` / `X-Dev-Key` on cross-origin redirects; caps redirects at 3 hops.
+- Downloads **only** from declared V2 `outputs[]` (never traverses raw `result` payloads or intermediate fields).
+- Rejects non-HTTPS URLs, ambiguous URL authorities, unauthorized download origins, and non-HTTPS redirects; strips `Authorization` / `X-Dev-Key` on cross-origin redirects; caps redirects at 3 hops without draining redirect bodies.
 - Resolves protected Meowa media URLs via `POST /api/v2/media/access` (`version=2`) under normal API keys; under container `mjob_` task tokens, never calls `/api/v2/media/access` and uses inline signed URLs directly.
-- Validates `Content-Type` before writing bytes to disk; writes atomically via `.part` staging and cleans up `.part` on failure.
-- Refreshes expired signed URLs on HTTP 403 by re-polling the same job (capped at 2 refreshes, verifying refreshed URLs stay HTTPS and in `outputs[]`).
+- Validates `Content-Type` (and ZIP structure/CRC/size limits for archives) before writing bytes to disk; writes atomically via staged temp files and cleans up on failure.
+- Refreshes expired signed URLs on HTTP 403 by re-polling the exact same canonical `job_id` (capped at 2 refreshes, preserving integrity checks).
 - Never persists raw submission/job/provider JSON, signed URLs, credentials, or internal host paths.
 
-## Version Compatibility
+## Version Freshness & Updates
 
-`meowa.py` sends `X-Meowa-Skill-Version` on every request and prints one non-blocking warning on `stderr` if `X-Meowa-Skill-Latest-Version` is newer. On HTTP `426` or version-related failure, update the entire `skills/game-assets/` directory from `Meowa-AI/meowa-skills`, verify `meowa.py --version`, and recover existing jobs with `meowa.py wait <job_id>`.
+`meowa.py` sends `X-Meowa-Skill-Name` and `X-Meowa-Skill-Version` on every request. When a newer Skill release exists, the server returns `X-Meowa-Skill-Latest-Version` as a non-blocking warning header (surfaced explicitly in `meowa.py check` as `version.up_to_date: false` and printed once on `stderr`). Update the **complete** `skills/game-assets/` directory from `Meowa-AI/meowa-skills`, run `meowa.py check` to verify `release.json` integrity, and recover any in-flight jobs with `meowa.py wait <job_id>`.
 
 ## Validation Checklist Before Handoff
 
 1. Open every saved deliverable and verify dimensions, format, and transparency.
 2. Play audio, GIF, WebP, or video outputs through a complete cycle; check loop seams.
-3. Preview pixel art only at integer zoom with nearest-neighbor sampling.
-4. Confirm `final_outputs.json` lists only the intended deliverables; hand off the final media files (not `final_outputs.json` unless requested).
+3. Preview pixel art only at integer zoom with nearest-neighbor sampling; preview HD art with smooth sampling.
+4. Confirm `final_outputs.json` lists only the intended deliverables; hand off the final media files (not `final_outputs.json`, source inputs, or catalog downloads unless requested).

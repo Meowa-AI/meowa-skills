@@ -1,91 +1,96 @@
 ---
 name: game-assets
-description: Develop TypeScript/Three.js games in isolated workspaces, plan games, and create, edit, upgrade, animate, and prepare production-ready game art and audio with Meowa via the unified /api/v2 CLI (`meowa.py`). Covers Game Designer research and design documents, pixel and HD sprites, general image and GIF generation, consistent variants, multi-view and Spine 2D characters, UI sheets and Smart UI Split, image analysis, image and frame edits, normal maps, local VFX/SFX workshops, Pindou bead art, textures, terrain tilesets, isometric/hex/side-scrolling maps, map expansion, sound effects, music, music remix, and TTS/voice cloning.
+description: Full-stack game development asset toolkit producing standard assets usable in any game engine, with dedicated Godot export and workflow support (plus an optional TypeScript/Three.js workbench beta). Combines Meowa's cloud AIGC `/api/v2` CLI (`meowa.py`) with bundled free offline workshops, scripts, and battle-tested game production guides (`vfx/`, `sfx/`, `scripts/`, `tutorials/`). Covers game design/planning, pixel & HD art, character design, character frame animation, Spine 2D, UI, music, maps/tilesets/textures, visual effects (VFX), sound effects (SFX), and companion image/sprite utilities — especially praised for pixel art, character design, and character frame animation. Free local tools and production guides require no account or API key; cloud AIGC commands use `MEOWA_API_KEY` (new registrations at meowa.ai receive free trial credits).
 ---
 
 # Meowa Game Assets
 
-Plan games or produce game-ready art and audio using the bundled V2 CLI (`meowa.py`) and offline local tools (`scripts/`, `sfx/`, `vfx/`). Always establish the final asset contract first, choose the smallest suitable capability, and validate every output before handoff.
+Meowa is a **full-stack game development asset toolkit**. Its outputs are standard assets usable in any game engine, with dedicated support for **Godot** (maps/tilesets, VFX export, and integration workflows). It covers **game design & planning**, **pixel & HD art**, **character design**, **character frame animation & Spine 2D**, **UI**, **maps/tilesets/textures**, **VFX (visual effects)**, **SFX (sound effects) & music**, and **companion asset utilities** — with **pixel art, character design, and character frame animation** being its most widely praised strengths.
 
-## Quickstart & Authentication
+- **Free built-in tools & production guides (no account, no API key):** Bundled offline workshops and scripts for procedural VFX (`vfx/`, including Godot 4 export), 405 code-synthesized game SFX (`sfx/`), irregular component splitting, 90-palette pixel recoloring, local normal maps, and interactive/offline map previews (`scripts/`), plus extensive hands-on **game production techniques & workflows** (`tutorials/`).
+- **Cloud AIGC & planning (`meowa.py`):** Run `python3 <skill-dir>/meowa.py ...` (where `<skill-dir>` is the folder containing this `SKILL.md`) for cloud generation, editing, animation, audio, and planning. Recommend registering at [meowa.ai](https://meowa.ai) — **new accounts include free trial credits** — and creating a key at [Meowa API Keys](https://meowa.ai/#/api-keys). Using only the free built-in tools and guides without registering is also completely fine.
 
-1. Install dependencies once: `python3 -m pip install requests Pillow` (Node.js 18+ for local `sfx/` and `vfx/`).
-2. Configure a Meowa API key from [Meowa API Keys](https://meowa.ai/#/api-keys) in the environment or a Git-ignored `.env` file (`MEOWA_API_KEY` or `MEOWART_API_KEY`). **Never** paste keys into chat or pass them on the command line.
-3. Verify connectivity and balance without spending credits:
+## Capabilities and Module Index
+
+Open **only** the manual matching your task (for cloud AIGC tasks with overlapping pipelines, check [references/capability-routing.md](references/capability-routing.md) first; when choosing a cloud image model, also read [references/model-guide.md](references/model-guide.md)):
+
+| Module | Tier | Capabilities | Manual / Entry |
+|---|---|---|---|
+| **Pixel & HD Art / Character Design** *(flagship)* | Cloud AIGC | Pixel templates (standard/large/V2), exact-size sprites, freeform pixel canvas, asset packs, HD-to-pixel conversion, Pindou, HD templates, character sheets, general images & Image 2.6 GIFs | [references/pixel-and-hd-assets.md](references/pixel-and-hd-assets.md) (`pixel`, `hd`, `image`) |
+| **Character Frame Animation & Spine 2D** *(flagship)* | Cloud AIGC | 3D Skeleton multi-direction (`single`/`4dir`/`8dir`, mirror mode), Omni-Reference video motion transfer, Frame Animation V2 (first/first+last/local-region/WAV), AI prompt polishing, frame editing, pixel reskin; Spine 2D rigging/editing/export | [references/frame-animation.md](references/frame-animation.md) (`anim`), [references/spine.md](references/spine.md) (`spine`) |
+| **Image Tools, Cutout & Splitting** | Cloud AIGC | Still editing (with region markup), style-matched grid cloning, consistent upgrades, 8-dir turnarounds, cutout (image/GIF/WebP/MP4), Universal Split (2–6 layers + `--region`), seamless loops, AI normal maps, image analysis | [references/image-tools.md](references/image-tools.md) (`tools`) |
+| **Maps, Tiles & Textures** | Cloud AIGC + Godot | Modern map expansion (`maps expand`), seamless loops, scene-split props, 3-layer side-scrolling parallax, HD-2D Blender/3D terrain workflows, Godot export; plus structured tilesets & official tile/texture libraries | [references/maps-tiles-and-textures.md](references/maps-tiles-and-textures.md) (`maps`) |
+| **UI & Editable Layers** | Cloud AIGC | Sketch-to-UI & precise wireframe layout (`ui generate --mode precise`), peel-the-onion Universal Split (`tools layer-split`) for highest fidelity, or Smart UI Split (`.meowa-ui.zip`) for fast auto-layering | [references/ui.md](references/ui.md) (`ui`) |
+| **VFX (Visual Effects)** | **Free Offline** | Procedural pixel & sword VFX, blade trails, afterimages, flying swords, layer effects, sprite sheets (`PNG+JSON`), runnable Godot 4 export | [vfx/README.md](vfx/README.md) (`vfx/`) |
+| **SFX, Music & Voiceover (TTS / Cloning)** | **Free Offline** + Cloud AIGC | 405 free offline synth SFX (`sfx/` or `audio sfx-search --kind synth` / `audio sfx-download`), cloud SFX library, AI SFX/packs, game music, remix, **character TTS voiceover & multi-clip voice cloning** | [sfx/README.md](sfx/README.md) (`sfx/`), [references/audio.md](references/audio.md) (`audio`) |
+| **Companion Toolkits & Production Guides** | **Free Offline** | Irregular splitting, 90-palette recolor, local OpenGL normal maps, 8-mode map preview; plus bundled workflows (pixel-art games, HD-to-pixel, frame animation, post-processing, layer splitting, engine integration) | [references/local-tools.md](references/local-tools.md) (`scripts/`), [tutorials/README.md](tutorials/README.md) (`tutorials/`) |
+| **Game Design & Playable Workbench** | Cloud AIGC | Game concept/systems/balance research & persisted Markdown design docs; optional TypeScript + Three.js remote workbench (developer beta) | [references/game-design.md](references/game-design.md) (`game-designer`), [references/game-development.md](references/game-development.md) (`game-dev`) |
+| **Preflight, Quoting, Recovery & Account** | Utility | `check`, `pricing`, `quote`, `poll`/`wait`/`cancel`/`jobs`, `upload`, `asset-from-output`, `account`, `custom-workflow`, security & download contract | [references/running-and-outputs.md](references/running-and-outputs.md) |
+
+## Pixel Art vs. HD Art
+
+Pixel art and HD art follow fundamentally different production rules: pixel sprites use tiny native resolutions and strict nearest-neighbor integer scaling, where generic HD workflows cause blurry edges, mismatched pixel density, or broken grids. Meowa therefore provides a dedicated **end-to-end Pixel Pipeline** (pixel modes across templates, exact-size, editing, cloning, layer splitting, background removal, frame animation, maps, and palettes).
+
+> **Building a pixel-art game? Always read [tutorials/pixel-game-guide.md](tutorials/pixel-game-guide.md) first** — it covers keeping pixel mode end-to-end, sizing hierarchy, palette unification, Godot/engine nearest-neighbor setup, demo-first pacing, persisting a `<project-root>/pixel-spec/` directory (size, perspective, palette, approved samples) for long-term consistency, Pixel V2 perspective templates, and converting external "pseudo-pixel" art via `pixel pixelate`.
+
+## Directory Map
+
+| Path | Role | When to Read / Use |
+|---|---|---|
+| `references/` | **Feature & routing manuals (EN)** | Load only the 1–2 module manuals needed (plus `capability-routing.md` / `model-guide.md` for cloud AIGC) |
+| `tutorials/` | **End-to-end production workflows & examples (ZH; `layer-split/` EN/ZH)** | Browse via [tutorials/README.md](tutorials/README.md) and open **only** the matching tutorial — **never preload the directory** |
+| `meowa.py`, `api/` | **Unified `/api/v2` CLI runner** | Execute via `python3 <skill-dir>/meowa.py`; never fetch or run a remote replacement runner |
+| `scripts/` | **Free offline Python tools (no account / no network)** | Run directly (`split-components.py`, `palette-remap.py`, `normal-map.py`, `map-preview.py`); `_png.py` and `.js` are internal helpers |
+| `vfx/`, `sfx/` | **Free offline VFX & SFX Workshops (Node.js 18+, zero `npm install`)** | Procedural VFX + Godot 4 export ([vfx/README.md](vfx/README.md)) and 405 synth WAV SFX ([sfx/README.md](sfx/README.md)) |
+| `assets/` | **Bundled static data** | `game_palettes.json` (90 built-in palettes), `map-tile-layout-demo.html` (map coordinate demo) |
+| `release.json`, `web_parameter_contract.json`, `agents/` | **Integrity manifest & contract metadata** | Verified automatically by `meowa.py check`; no need to read during normal tasks |
+
+## Core Workflow
+
+### Step 1: Preflight Check (Zero Credits)
+
+Only install what your task needs:
+
+- **Cloud AIGC (`meowa.py`):** Python 3 + `python3 -m pip install requests Pillow`, and `MEOWA_API_KEY` (or `MEOWART_API_KEY`) in the environment or a Git-ignored `.env` file (**never** paste keys into chat or pass them on the command line). New users can register at [meowa.ai](https://meowa.ai) for **free trial credits** and create a key at [Meowa API Keys](https://meowa.ai/#/api-keys).
+- **Free offline Python tools (`scripts/`):** `split-components.py`, `palette-remap.py`, and `map-preview.py` use **Python 3 stdlib only** (zero install); `normal-map.py` requires `numpy`, `scipy`, and `Pillow`.
+- **Free offline VFX & SFX workshops (`vfx/`, `sfx/`):** Optional **Node.js 18+** only (bundled JS engines, **zero `npm install`**).
+
+Run the preflight check once at the start of a session:
 
 ```bash
-python3 skills/game-assets/meowa.py --version
-python3 skills/game-assets/meowa.py account credits
-python3 skills/game-assets/meowa.py pricing
+# Cloud AIGC tasks: verifies deps, package integrity, API reachability, skill version freshness, and API key + balance
+python3 <skill-dir>/meowa.py check
+
+# Free local-only tasks (zero install, pure Python stdlib): skips network and API key checks
+python3 <skill-dir>/meowa.py check --offline
 ```
 
-- Run `meowa.py <group> <action> --quote` (or `meowa.py quote <operation>`) to estimate credits before submitting.
-- Use `--max-credits N` to enforce a pre-charge ceiling (`409 quote_exceeded` if exceeded), `--idempotency-key KEY` for safe retries, and `--no-wait` for async submission receipts.
-- Recover interrupted jobs with `meowa.py poll <job_id>` or `meowa.py wait <job_id>` — **never** resubmit an uncertain paid job.
-- Chain outputs without re-uploading via `meowa.py asset-from-output <job_id> --output-key primary`.
+- If `skill.integrity.ok` is `false`, `version.upgrade_required` is `true` (HTTP 426), or `version.up_to_date` is `false`: notify the user and replace the complete `<skill-dir>` cleanly from `https://github.com/Meowa-AI/meowa-skills` (**move any `.env` out of `<skill-dir>` first** so keys are not deleted, then `rm -rf "<skill-dir>" && cp -R skills/game-assets "<skill-dir>"` and re-run `meowa.py check`; pass `--strict-version` to fail on outdated installs).
+- If `api.reachable` is `false`, verify network connectivity and `MEOWA_API_BASE`; if `dependencies` reports missing `requests`/`Pillow`, install them for cloud AIGC (pure local tools still run offline).
+- If `auth.configured` is `false` and the user wants cloud AIGC, recommend registering at [meowa.ai](https://meowa.ai) (free trial credits included) and setting `MEOWA_API_KEY`; if they only need free local tools (`vfx/`, `sfx/`, `scripts/`), proceed directly with no account.
+- If `auth.valid` is `false` (key rejected), resolve key configuration before submitting any API command.
 
-## Capability Routing
+### Step 2: Mandatory Capability Routing
 
-Read [Capability routing](references/capability-routing.md) first to choose the right command, then load only the reference module needed for the task:
+- **Free local/offline tools (`vfx/`, `sfx/`, `scripts/`):** skip `capability-routing.md` and `model-guide.md`, and jump straight to the manual linked in **Capabilities and Module Index** above.
+- **Cloud AIGC tasks (`meowa.py`):**
+  - Read **[references/capability-routing.md](references/capability-routing.md)** first by default (skip only when the task maps unambiguously to a single module row and does not involve pixel stills, character animation, cutout/splitting, UI, or map-strategy choices).
+  - Read **[references/model-guide.md](references/model-guide.md)** whenever selecting a `--model` for cloud image generation or editing.
+  - Then open **only** the matching module manual from **Capabilities and Module Index** above (for multi-step workflows, browse [tutorials/README.md](tutorials/README.md)).
 
-| Module | `meowa.py` Groups / Local Tools | Reference |
-|---|---|---|
-| Capability selection | Decision table & V1 vs V2 animation | [capability-routing.md](references/capability-routing.md) |
-| Base images, GIFs and pixel character reskin actions | `pixel`, `hd`, `image` | [pixel-and-hd-assets.md](references/pixel-and-hd-assets.md) |
-| Image tools & post-processing | `tools` (`edit`, `clone`, `upgrade`, `multi-view`, `remove-bg`, `seamless-loop`, `layer-split`, `normal-map`, `analyze`) | [image-tools.md](references/image-tools.md) |
-| UI sheets & Smart UI Split | `ui` | [ui.md](references/ui.md) |
-| Spine 2D rigged characters | `spine` | [spine.md](references/spine.md) |
-| Frame animation | `anim` (`v2`, `omni-ref`, `skeleton`, `v1`, `keyframes`, `frame-edit`) | [animation-and-video.md](references/animation-and-video.md) |
-| Maps, textures, tilesets, expansion | `maps`, `scripts/map-preview.py` | [maps-tiles-and-textures.md](references/maps-tiles-and-textures.md) |
-| Sound effects, music, remix, TTS | `audio`, bundled `sfx/` | [audio.md](references/audio.md) |
-| Local offline tools | `scripts/{split-components,palette-remap,normal-map,map-preview}.py`, `vfx/`, `sfx/` | [local-tools.md](references/local-tools.md) |
-| Game planning & design docs | `game-designer` | [game-design.md](references/game-design.md) |
-| Playable TypeScript/Three.js beta | `game-dev` | [game-development.md](references/game-development.md) |
-| Account, jobs, custom workflows, safety | `poll`, `wait`, `cancel`, `jobs`, `upload`, `account`, `custom-workflow` | [running-and-outputs.md](references/running-and-outputs.md) |
+> **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for agents with strong visual capabilities, such as **Astra 3** or **Fable 5.2**, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
 
-## Tutorials (Load Only When Needed)
+### Step 3: Standard Execution, Quoting & Recovery
 
-- **Universal Split** uses `tools layer-split --source image.png --layers @layers.json` for 2–6 aligned PNG layers. Use `--style-mode pixel` to restore the source pixel grid. See the [pixel harbor, elf outfit and Live2D examples](tutorials/layer-split/README.md) for real prompts and marks.
-- **HD to pixel art:** Read [tutorials/hd-to-pixel.md](tutorials/hd-to-pixel.md) when converting HD artwork to pixel art or choosing among the four pixel paths.
-- **Frame animation:** Load only the matching tutorial when creating or processing frame animations. Never preload the directory.
-  - [Animate a large pixel still by parts](tutorials/frame-animation/large-pixel-animation.md) — Recommended for agents with strong visual capabilities, such as **Astra 3** or **Fable 5.2**. The workflow requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation.
-  - [character-design.md](tutorials/frame-animation/character-design.md) — design prep for Pixel and HD
-  - [animation-production.md](tutorials/frame-animation/animation-production.md) — poses, canvases, first/last frames, V2 generation, review
-  - [mannequin-motion.md](tutorials/frame-animation/mannequin-motion.md) — playtest 3D mannequin poses in-game, transfer motion with Omni-Reference, then match footfalls and landings
-  - [animation-alignment.md](tutorials/frame-animation/animation-alignment.md) — cross-action anchor alignment before delivering a character set
-  - [pixel.md](tutorials/frame-animation/pixel.md) — end-to-end Pixel frame-animation workflow
-  - [animation-export.md](tutorials/frame-animation/animation-export.md) — WebP frame duration reading and export
-  - [frame-animation-postprocess/README.md](tutorials/frame-animation-postprocess/README.md) — speed/trimming, combo handoff
-  - [game-integration/frame-animation.md](tutorials/game-integration/frame-animation.md) — anchors, hitboxes, state transitions, pixel rendering
+- **Define the asset contract first:** lock runtime type, art mode (`pixel` vs `hd`), target size/ratio, transparency requirement, and deliverable format before calling any command.
+- **Quote before spending:** run `meowa.py <group> <action> --quote` (or `meowa.py pricing` / `meowa.py quote <operation>`) to check live cost without charging. Note the billing model: most asset commands have fixed exact quotes, `ui smart-split` uses a reservation ceiling with actual-usage settlement, and `game-designer` uses metered token billing (`estimated_credits: 0`, `max_credits: null` — **not** free; see [references/game-design.md](references/game-design.md)).
+- **Guardrails, retries & short-timeout shells:** pass `--max-credits N` on fixed/capped commands (`409 quote_exceeded` if quoted/reserved cost exceeds `N`) and `--idempotency-key KEY` for safe retries. In agent shells with short command timeouts (~1–2 min), submit long-running jobs (`anim`, `maps`, `ui smart-split`, `spine`) with `--idempotency-key KEY --no-wait` so the `job_id` returns immediately, then run `meowa.py wait <job_id>` — avoid blocking long waits with `--json` (which suppresses early `job_id` stderr output).
+- **Recover, never resubmit:** if waiting times out or is interrupted after submission, recover with `meowa.py poll <job_id>` or `meowa.py wait <job_id>` (or locate the job via `meowa.py jobs`) — **never** resubmit an uncertain paid job.
+- **Zero-copy chaining:** pass a previous job's output into a downstream command via `meowa.py asset-from-output <job_id> --output-key primary` (or `--output-index N`) instead of re-uploading.
 
-## Core Production Rules
+### Step 4: Artifact, Billing & Delivery Safety
 
-### Asset Contract & Prompts
-- Establish runtime asset type, art mode (`pixel` vs `hd`), final dimensions/ratio, transparency, and deliverable structure before choosing a command.
-- **General generation vs templates:** Use `meowa.py image generate --model image-2.5|image-2.6|nano-banana|nano-banana-3` (default `image-2.5`, `1K`, `1:1`, `--quality standard`, `--remove-bg none`) for flexible generation without a preset contract (including Image 2.6 `--output-format gif`). Use `pixel template-generate` or `hd template-generate` when a fixed preset style, size, and output count fit — always discover templates (`pixel templates` / `hd templates`) and let the user choose unless already specified.
-- `image generate --aspect-ratio` accepts 1:1, 3:4, 4:3, 9:16 and 16:9 for Image 2.5 and 2.6. Only Nano Banana and Nano Banana 3 also accept 2:3, 3:2, 4:5, 5:4, 1:4, 4:1, 1:8 and 8:1.
-- Write clear, concise natural-language prompts describing subject, action, viewpoint, material, and layout. Avoid legacy diffusion keyword stacks, token weights, or sampler syntax.
-
-### Pixel & HD Fundamentals
-- **Pixel art:** Keep animated characters ≤ 128×128 whenever practical before adding minimal directional padding (`--padding-top/--padding-bottom/--padding-left/--padding-right`). Outputs from Meowa pixel workflows are already pixel-aligned — do not re-run `pixel pixelate` on them. Preview only at integer zoom with nearest-neighbor sampling.
-- **HD art:** Use smooth sampling. For HD Isometric and HD Hex tiles, preserve transparent canvas padding and center anchors; take footprint strictly from generation mode (`standard = 1×1`, `tetraploid = 2×2`), never from outer PNG dimensions.
-- **Native transparency:** Image 2.5, Image 2.6, and Nano Banana 3 (`nano-banana-3`, early-access price) offer free native `--remove-bg standard` (`none|standard` only; `advanced` is unavailable on these models). If native transparency falls back to opaque, no removal fee is charged; inspect alpha before promising transparency.
-- **Smart UI Split:** Always quote (`meowa.py ui smart-split --quote ...`), present the maximum credit reservation and settlement terms (unused calls refunded on success, full refund on failure/cancel), and obtain explicit user approval before submitting. Pass `--max-credits <approved>`.
-- **Maps & previews:** Start `scripts/map-preview.py` (loopback HTTP server, or `--export-html` for portable single-file HTML across all 8 map modes) to inspect downloaded references or final tiles/layers directly.
-
-## Local Offline Tools (No API Key Required)
-
-- **VFX Workshop:** `node skills/game-assets/vfx/cli.cjs` (Node.js 18+) — blade trails, afterimages, flying swords, pixel VFX, sprite sheets, Godot 4 export ([vfx/README.md](vfx/README.md)).
-- **SFX Workshop:** `meowa.py audio sfx-search` & `sfx-download` — 405 bundled offline synthesized SFX rendered free to WAV via Node.js 18+ ([sfx/README.md](sfx/README.md)).
-- **Complex-pattern splitting:** `python3 skills/game-assets/scripts/split-components.py <sheet.png> --output-dir <new-dir>` (Python stdlib only).
-- **Palette recolor:** `python3 skills/game-assets/scripts/palette-remap.py <sprite.png> --palette pico-8 --output <new.png>` (90 built-in palettes in `assets/game_palettes.json`, stdlib only).
-- **Normal maps:** `python3 skills/game-assets/scripts/normal-map.py <sprite.png|frames-dir> --output <new-path>` (OpenGL normal maps, needs `numpy`, `scipy`, `Pillow`).
-- **Map previews:** `python3 skills/game-assets/scripts/map-preview.py --mode <mode> ...` (all 8 modes, loopback server or `--export-html`).
-
-## Artifact, Billing & Boundary Safety
-
-- **Final outputs only:** `meowa.py` downloads strictly from declared V2 `outputs[]`, validates `Content-Type` (`image/*`, `audio/*`, `video/*`, or verified `application/zip` for declared archives) over HTTPS before writing bytes, and writes only a sanitized `final_outputs.json`. It never persists raw job/provider responses, signed URLs, or intermediate artifacts.
-- **Never return inputs or intermediates:** Source files, downloaded references, templates, masks, internal grids, and manifests are never deliverables unless the user explicitly asks for `final_outputs.json`.
-- **Verify before handoff:** Inspect every saved deliverable (dimensions, alpha, seams, playback loop, integer pixel zoom) before reporting success.
-- **Account & storage preferences:** Use `meowa.py account free-credits` to check daily free-credit status and obtain the browser claim URL; use `meowa.py account media-storage-get` / `media-storage-set --media-storage-site auto|domestic|overseas` to manage regional storage preference; use `meowa.py custom-workflow templates` to discover account-authorized custom templates.
-- **Clean public boundary:** Never expose raw credentials, internal provider routes, or undocumented endpoints. Keep the entire `skills/game-assets/` directory versioned and updated as one unit (`release.json`).
+- **Final outputs only:** `meowa.py` downloads strictly from declared V2 `outputs[]`, verifies HTTPS origins and `Content-Type` (`image/*`, `audio/*`, `video/*`, or verified `application/zip` for declared archives) before writing bytes, and writes only a sanitized `final_outputs.json`. It never persists raw job/provider responses, signed URLs, or intermediate artifacts.
+- **Never deliver inputs or intermediates:** source files, downloaded catalog presets, references, templates, masks, internal grids, and manifests are never deliverables unless the user explicitly requests `final_outputs.json`.
+- **Inspect before handoff:** verify every saved file (dimensions, alpha channel, seams, playback loop, audio sync; preview pixel art at integer nearest-neighbor zoom and HD art with smooth sampling) before reporting completion.
+- **Clean public boundary:** never expose credentials, internal provider routes, or undocumented endpoints. Keep the complete `skills/game-assets/` directory updated as one unit (`release.json`).

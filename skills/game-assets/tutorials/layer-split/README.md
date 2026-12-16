@@ -1,8 +1,8 @@
 # Universal Split
 
-Describe 2–6 layers in bottom-to-top order with `--layers @layers.json`. For scenery, start with the background. For characters, set `"role":"foreground"` on the first layer to skip a paid backdrop. For each layer, specify what to keep, what to exclude and how to fill hidden areas. Use [rectangle or brush marks](../../references/image-tools.md) to identify specific objects. When adapting an example to another image, remove the original marks or redraw them for the new image.
+Describe 2–6 layers in bottom-to-top order with `--layers @layers.json`. For scenery, start with the background. For characters, set `"role":"foreground"` on the first layer to skip a paid backdrop. For each layer, specify what to keep, what to exclude and how to fill hidden areas. Use [rectangle, brush, or eraser marks](../../references/image-tools.md#universal-split-tools-layer-split) (`rect`, `brush`, `erase`) to guide specific objects; transparent source images are supported. When adapting an example to another image, remove the original marks or redraw them for the new image.
 
-Run commands from the Skill directory. The examples include the actual prompts in their original language. Use `--quote` to check the cost before submitting.
+Run the commands below from `<skill-dir>` (or prefix `meowa.py`, `scripts/...`, and `tutorials/...` with `<skill-dir>/`). The examples include the actual prompts in their original language. Use `--quote` to check live cost before submitting.
 
 ## Worked example · Live2D
 
@@ -100,7 +100,7 @@ Use `--region` to focus a pass on a local area without modifying the source imag
 
 ```bash
 # Crop/mask to the head region (normalized x1,y1,x2,y2) and split into 4 transparent layers
-python3 meowa.py tools layer-split --source character.png \
+python3 <skill-dir>/meowa.py tools layer-split --source character.png \
   --region 0.25,0.05,0.75,0.45 \
   --layers '[{"role":"foreground","name":"face","prompt":"base face"},{"role":"foreground","name":"eyes","prompt":"both eyes"},{"role":"foreground","name":"bangs","prompt":"front bangs"},{"role":"foreground","name":"hair_acc","prompt":"hair clip"}]' \
   --style-mode hd --resolution 1K --quote

@@ -185,19 +185,29 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(omp, with_job_controls=False)
     omp.set_defaults(handler=_handle_omni_ref_prompt)
 
-    # 5. skeleton-catalog
+    # 5. skeleton-catalog & skeleton-search
     sc = sp.add_parser("skeleton-catalog", help="List 3D skeleton motion presets, camera presets, layouts, and pose-tweak specs.")
     add_common_execution_args(sc, with_job_controls=False)
     sc.set_defaults(handler=_handle_skeleton_catalog)
 
+    ss = sp.add_parser("skeleton-search", help="Search the full 3D skeleton motion library by keyword, category, or prop type.")
+    ss.add_argument("--q", default="", help="Optional search query (Chinese or English, e.g. '挥剑', 'walk', 'jump').")
+    ss.add_argument("--category", default="all", help="Optional category filter: all|idle|locomotion|mobility|combat|damage|dance|fitness|emote (default: all).")
+    ss.add_argument("--prop-type", default="all", help="Optional prop/weapon filter: all|unarmed|sword|gun|bow|other (default: all).")
+    ss.add_argument("--page", type=int, default=1, help="Page number (default: 1).")
+    ss.add_argument("--page-size", type=int, default=24, help="Items per page 1..100 (default: 24).")
+    ss.add_argument("--locale", default="zh", help="Result locale (default: zh).")
+    add_common_execution_args(ss, with_job_controls=False)
+    ss.set_defaults(handler=_handle_skeleton_search)
+
     # 6. skeleton
     sk = sp.add_parser("skeleton", help="Generate single- or multi-direction Frame Animation V2 driven by a 3D skeleton motion preset.")
     sk.add_argument("--image", required=True, help="Single character image path or V2 asset_id.")
-    sk.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-catalog`.")
+    sk.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog`.")
     sk.add_argument("--direction", action=_TrackExplicit, choices=("single", "4dir", "8dir"), default="4dir", help="Direction layout mode (default: 4dir).")
     sk.add_argument("--prompt", default="", help="Optional extra style/action instruction.")
     sk.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
-    sk.add_argument("--resolution", choices=("480p", "720p", "1080p"), default="1080p", help="Resolution tier (default: 1080p; 4dir requires 720p|1080p, 8dir requires 1080p).")
+    sk.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="1080p", help="Resolution tier (default: 1080p; 4dir requires 720p|1080p|1080p_full, 8dir requires 1080p|1080p_full).")
     sk.add_argument("--duration", type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (default: 2).")
     sk.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (default: none).")
     sk.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
@@ -475,10 +485,14 @@ def _handle_omni_ref(client: MeowaClient, args: argparse.Namespace) -> dict[str,
             if is_asset_id(first_vid):
                 quote_params["reference_video_asset_ids"] = [first_vid]
                 quote_params.pop("reference_video_count", None)
-                if not _was_explicit(args, "duration") and not client.try_ensure_auth():
+                media_info = client.inspect_media_for_quote(first_vid)
+                probed_dur = media_info.get("duration_seconds")
+                if isinstance(probed_dur, (int, float)) and not isinstance(probed_dur, bool) and probed_dur > 0:
+                    quote_params["reference_video_duration_seconds"] = float(probed_dur)
+                elif not _was_explicit(args, "duration") and (not client.try_ensure_auth() or client.is_task_token):
                     fallback_note = (
-                        "Unauthenticated quote could not inspect remote reference video duration; "
-                        "server falls back to 2s default. Configure MEOWA_API_KEY or pass --duration."
+                        "Quote could not inspect remote reference video duration; "
+                        "server falls back to 2s default. Pass --duration or configure a user API key for exact cost."
                     )
             else:
                 quote_params["reference_video_count"] = len(args.ref_video)
@@ -525,6 +539,25 @@ def _handle_skeleton_catalog(client: MeowaClient, args: argparse.Namespace) -> d
     _, payload = client.request_json(
         "GET",
         "/api/v2/animations/v2/skeleton/catalog",
+        auth_required=False,
+    )
+    return payload
+
+
+def _handle_skeleton_search(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "page": max(1, min(500, int(args.page))),
+        "page_size": max(1, min(100, int(args.page_size))),
+        "category": str(args.category or "all").strip() or "all",
+        "prop_type": str(args.prop_type or "all").strip() or "all",
+        "locale": str(args.locale or "zh").strip() or "zh",
+    }
+    if str(args.q or "").strip():
+        params["q"] = str(args.q).strip()
+    _, payload = client.request_json(
+        "GET",
+        "/api/v2/animations/v2/skeleton/motions",
+        params=params,
         auth_required=False,
     )
     return payload

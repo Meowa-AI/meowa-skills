@@ -2,7 +2,7 @@
 
 白模是能播放骨骼动作的素色角色。想让角色按指定步频奔跑、在跳跃顶点收膝，或在落地后顺畅接跑时，先把白模当作临时角色放进游戏。**用实际操作选动作，用白模视频给出动作过程，用定稿立绘确定人物外观。** 全能参考能更明确地表达每一步怎么动，成片仍要逐帧核对。
 
-只需从立绘出发或约束首尾姿势时，沿用[帧动画 V2](animation-production.md)。内置动作和机位已经合适时，可用 `anim skeleton-catalog` 选预设，再用 `anim skeleton`。需要自选动作、修改中间姿势或复用实机验证过的节奏时，走下面的 `anim omni-ref` 流程。
+只需从立绘出发或约束首尾姿势时，沿用[帧动画 V2](animation-production.md)。内置动作和机位已经合适时，可用 `anim skeleton-search`（或 `anim skeleton-catalog`）选预设，再用 `anim skeleton`。需要自选动作、修改中间姿势或复用实机验证过的节奏时，走下面的 `anim omni-ref` 流程。
 
 ## 1. 找到能用的白模和动作
 
@@ -41,10 +41,10 @@ ffmpeg -framerate 24 -start_number 0 -i '%04d.png' -frames:v 48 -c:v libx264 -pi
 
 ## 4. 用全能参考试一条
 
-以下示例从 Skill 仓库根目录执行。准备 `run.mp4`（向右原地跑，2 秒 3 轮）与 `hero.png`（定稿角色绿幕图），路径按实际位置修改。向用户展示将要提交的视频和立绘，按[动画制作](animation-production.md)确认方案和预算。下面只询价。
+以下示例使用 `<skill-dir>/meowa.py`（`<skill-dir>` 为本 Skill 所在目录）。准备 `run.mp4`（向右原地跑，2 秒 3 轮）与 `hero.png`（定稿角色绿幕图），路径按实际位置修改。向用户展示将要提交的视频和立绘，按[动画制作](animation-production.md)确认方案和预算。下面只询价。
 
 ```bash
-python3 skills/game-assets/meowa.py anim omni-ref \
+python3 <skill-dir>/meowa.py anim omni-ref \
   --ref-video ./run.mp4 --ref-image ./hero.png \
   --prompt "让 @图片 1 的角色按 @视频 1 向右原地跑完三轮。照视频的前倾、摆臂、蹬地、腾空和落脚时刻，首尾连贯。保留图片的比例、服饰和画风。固定侧视，全身入画，纯绿背景，无地面和投影。" \
   --style-mode hd --resolution 720p --high-frame-rate \
@@ -52,7 +52,7 @@ python3 skills/game-assets/meowa.py anim omni-ref \
   --output-dir ./outputs/run-study --quote
 ```
 
-省略 `--duration` 让时长跟随视频。`video:1` 以视频为画幅参考，高帧率保留更多姿势供挑选。下载成片后核实实际尺寸、帧数和触地时刻。`--remove-bg none` 保留绿幕，之后自行抠绿。视频限制和其他模式见[全能参考参数](../../references/animation-and-video.md#omni-reference-animation-meowapy-anim-omni-ref)。
+省略 `--duration` 让时长跟随视频。`video:1` 以视频为画幅参考，高帧率保留更多姿势供挑选。下载成片后核实实际尺寸、帧数和触地时刻。`--remove-bg none` 保留绿幕，之后自行抠绿。视频限制和其他模式见[全能参考参数](../../references/frame-animation.md#omni-reference-animation-anim-omni-ref)。
 
 **跳跃顶点有明确设计时**，换成跳跃视频，依次传 `--ref-image ./hero.png --ref-image ./apex.png`。第二张图只管顶点姿势。按白模的实际时刻改写提示词，并重新询价。
 

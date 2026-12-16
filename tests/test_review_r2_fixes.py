@@ -976,7 +976,11 @@ def test_r2_fix11_release_json_exact_packaged_file_digests():
         and p.suffix != ".pyc"
     }
     assert set(files_map.keys()) == expected_files
-    assert len(files_map) == 80
+    assert len(files_map) == 85
+    assert "references/frame-animation.md" in files_map
+    assert "tutorials/README.md" in files_map
+    assert "tutorials/frame-animation/README.md" in files_map
+    assert "tutorials/maps/cliff-tall-tileset.md" in files_map
     assert "tutorials/frame-animation/large-pixel-animation.md" in files_map
     assert "tutorials/frame-animation/mannequin-motion.md" in files_map
     for rel_str, expected_digest in files_map.items():

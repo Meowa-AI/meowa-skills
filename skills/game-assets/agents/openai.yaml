@@ -1,4 +1,4 @@
 interface:
   display_name: "Meowa Game Design & Assets"
-  short_description: "Plan games and create production-ready assets"
+  short_description: "Full-stack game art, animation, audio, VFX & design toolkit"
   default_prompt: "Use $game-assets to develop the requested game design or create and validate its production-ready assets."

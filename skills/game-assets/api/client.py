@@ -40,9 +40,10 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.16.2"
+MEOWA_CLI_VERSION = "2026.12.16.3"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
+SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
 DEFAULT_API_BASE = "https://api.meowa.ai"
 AUTH_HEADER_HOST = "api.meowa.ai"
 _LOOPBACK_API_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
@@ -117,11 +118,12 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "tools/asset-clone": frozenset({"style_mode", "model", "quality", "resolution", "remove_bg_method", "count", "cell_width", "cell_height", "width", "height"}),
     "tools/asset-upgrade": frozenset({"style_mode", "count", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "width", "height"}),
     "tools/character-multi-view": frozenset({"style_mode", "resolution", "generation_speed", "remove_bg_method", "direction_mode"}),
-    "tools/remove-background": frozenset({"style_mode", "remove_bg_method", "media_kind", "frame_count", "remove_bg_batch_size"}),
+    "tools/remove-background": frozenset({"style_mode", "remove_bg_method", "media_kind", "frame_count", "frame_width", "frame_height", "remove_bg_batch_size"}),
     "tools/image-seamless-loop": frozenset({"mode", "resolution", "model"}),
     "tools/normal-map": frozenset({"style_mode"}),
     "tools/image-layer-split": frozenset({"style_mode", "resolution", "layer_count"}),
     "tools/image-analysis": frozenset({"quality"}),
+    "side-scrolling-map-workbenches/material-board/analyze": frozenset(),
     "maps/flat-texture": frozenset({"self_loop", "tile_size"}),
     "maps/isometric-texture": frozenset({"self_loop", "tile_size"}),
     "maps/flat-tileset": frozenset({"template_id", "tile_size", "terrain_mode", "relief", "remove_bg_method", "generation_speed"}),
@@ -330,19 +332,18 @@ def _parse_version_tuple(version: str) -> tuple[int, ...]:
     return tuple(int(n) for n in nums) if nums else (0,)
 
 
-def _check_version_headers(
+def _extract_latest_version_header(
     response: Any,
     *,
     source_url: str = "",
     api_origin: tuple[str, str, int] | None = None,
-) -> None:
-    global _version_warning_emitted
-    if response is None or _version_warning_emitted:
-        return
+) -> str:
+    if response is None:
+        return ""
     if api_origin is not None:
         effective_url = str(source_url or getattr(response, "url", "") or "").strip()
         if effective_url and parse_origin(effective_url) != api_origin:
-            return
+            return ""
     headers = getattr(response, "headers", None) or {}
     latest = ""
     if hasattr(headers, "get"):
@@ -352,6 +353,21 @@ def _check_version_headers(
             or ""
         ).strip()
     if not latest or not _VERSION_HEADER_PATTERN.fullmatch(latest):
+        return ""
+    return latest
+
+
+def _check_version_headers(
+    response: Any,
+    *,
+    source_url: str = "",
+    api_origin: tuple[str, str, int] | None = None,
+) -> None:
+    global _version_warning_emitted
+    if response is None or _version_warning_emitted:
+        return
+    latest = _extract_latest_version_header(response, source_url=source_url, api_origin=api_origin)
+    if not latest:
         return
     if _parse_version_tuple(latest) > _parse_version_tuple(MEOWA_CLI_VERSION):
         _version_warning_emitted = True
@@ -420,8 +436,8 @@ def _read_dotenv_value(key: str) -> str:
     return ""
 
 
-def resolve_auth_token(*, allow_dev_key: bool = False) -> str:
-    """Resolve auth credential from env first, then local .env (never CLI args, never printed).
+def _resolve_auth_entry(*, allow_dev_key: bool = False) -> tuple[str, str, str] | None:
+    """Resolve (token, source_label, token_kind) from env first, then local .env.
 
     Generic ``DEV_API_KEY`` is only permitted for explicit loopback targets so unrelated local
     project keys are never transmitted to production ``api.meowa.ai``.
@@ -429,23 +445,39 @@ def resolve_auth_token(*, allow_dev_key: bool = False) -> str:
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = os.getenv(env_name, "").strip()
         if val:
-            return val
+            return val, f"env:{env_name}", ("task_token" if is_task_token(val) else "api_key")
     if allow_dev_key:
         dev_env_val = os.getenv("DEV_API_KEY", "").strip()
         if dev_env_val:
-            return f"{_DEV_AUTH_PREFIX}{dev_env_val}"
+            return f"{_DEV_AUTH_PREFIX}{dev_env_val}", "env:DEV_API_KEY", "dev_key"
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = _read_dotenv_value(env_name).strip()
         if val:
-            return val
+            return val, f".env:{env_name}", ("task_token" if is_task_token(val) else "api_key")
     if allow_dev_key:
         dev_dotenv_val = _read_dotenv_value("DEV_API_KEY").strip()
         if dev_dotenv_val:
-            return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}"
+            return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}", ".env:DEV_API_KEY", "dev_key"
+    return None
+
+
+def resolve_auth_token(*, allow_dev_key: bool = False) -> str:
+    """Resolve auth credential from env first, then local .env (never CLI args, never printed)."""
+    entry = _resolve_auth_entry(allow_dev_key=allow_dev_key)
+    if entry is not None:
+        return entry[0]
     raise ValueError(
         "Meowa authentication is not configured. Set MEOWA_API_KEY (or MEOWART_API_KEY) "
         "in the environment or a Git-ignored .env file."
     )
+
+
+def describe_auth_source(*, allow_dev_key: bool = False) -> tuple[str, str]:
+    """Identify where Meowa credentials come from without ever returning the secret value."""
+    entry = _resolve_auth_entry(allow_dev_key=allow_dev_key)
+    if entry is None:
+        return "missing", "none"
+    return entry[1], entry[2]
 
 
 def resolve_api_base(explicit: str | None = None) -> str:
@@ -816,6 +848,8 @@ class MeowaClient:
             raise ValueError("invalid Meowa service URL")
         self.api_origin: tuple[str, str, int] = parsed_origin
         self._asset_cache: dict[tuple[str, int, int, str, str], str] = {}
+        self.last_latest_version: str = ""
+        self.suppress_version_warnings: bool = False
 
     @property
     def is_task_token(self) -> bool:
@@ -894,7 +928,11 @@ class MeowaClient:
                     stream=True,
                 )
                 try:
-                    _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
+                    latest = _extract_latest_version_header(response, source_url=prepared_url, api_origin=self.api_origin)
+                    if latest:
+                        self.last_latest_version = latest
+                    if not self.suppress_version_warnings:
+                        _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
                     status_code = int(getattr(response, "status_code", 0) or 0)
                     if 300 <= status_code < 400:
                         return response, {}
@@ -922,7 +960,11 @@ class MeowaClient:
         elif json_body is not None:
             kwargs["json"] = json_body
         response = requests.request(method.upper(), url, **kwargs)
-        _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
+        latest = _extract_latest_version_header(response, source_url=prepared_url, api_origin=self.api_origin)
+        if latest:
+            self.last_latest_version = latest
+        if not self.suppress_version_warnings:
+            _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
         status_code = int(getattr(response, "status_code", 0) or 0)
         if 300 <= status_code < 400:
             safe_close_response(response)

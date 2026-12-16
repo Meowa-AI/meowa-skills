@@ -4,7 +4,7 @@
 
 如果要控制中间姿势或触地时机，先看[白模试玩与全能参考](mannequin-motion.md)。可以先用白模在关卡里试跑、试跳，再把选中的动作渲染为视频，配合定稿立绘用 `anim omni-ref` 生成小样。下文的背景、画布和验收方法仍然适用。
 
-先确定动作的用途、方向、单次或循环、是否需要控制终点，以及交付格式。每一步只在已有预算和执行授权内进行；任务恢复、输出目录与最终产物边界遵循[运行与产物规则](../../references/running-and-outputs.md)。以下命令从 Skill 仓库根执行，安装版换成实际 runner 路径；`<...>` 为待替换值，下一步输入从任务子目录的 `final_outputs.json` 获取。
+先确定动作的用途、方向、单次或循环、是否需要控制终点，以及交付格式。每一步只在已有预算和执行授权内进行；任务恢复、输出目录与最终产物边界遵循[运行与产物规则](../../references/running-and-outputs.md)。以下命令使用 `<skill-dir>/meowa.py`（`<skill-dir>` 为本 Skill 所在目录），`<...>` 为待替换值，下一步输入从任务子目录的 `final_outputs.json` 获取。
 
 ## 1. 准备动作姿态与首尾帧
 
@@ -22,12 +22,12 @@
 
 **用绿幕制作角色帧动画前，必须先完成生成图片的去背景与透明边缘验收，再填充绿幕。** 不能把带原背景的角色图直接铺到绿色底图上：原背景、白边和轮廓杂色会留在主体周围，并被动画生成带入后续帧，容易出现大量边缘残留；动画生成后再抠绿幕也很难清除这些非绿色残边。
 
-采用绿幕流程时，角色母版尽量从第一次生图就输出透明背景，方便在确定动作画布后填充统一纯色。Image2.5 生图／编辑时开启 `--remove-bg standard`，去背景不收附加费；生成与参考图仍正常计费。已得到干净透明图时无需重复抠图，但必须检查实际 alpha 和轮廓；仅有透明通道或传入了去背景参数，不代表背景已清理干净。
+采用绿幕流程时，角色母版尽量从第一次生图就输出透明背景，方便在确定动作画布后填充统一纯色。`image-2.5`、`image-2.6` 与 `nano-banana-3` 生图／编辑开启 `--remove-bg standard` 均为免费原生透明（生成与参考图仍正常计费）。已得到干净透明图时无需重复抠图，但必须检查实际 alpha 和轮廓；仅有透明通道或传入了去背景参数，不代表背景已清理干净。
 
 已有角色图不透明时，先选择一种方式得到干净的透明角色：
 
-- **单独去背景：** 用 `meowa.py tools remove-bg`，按原图选择 `--style-mode pixel|hd`。普通去背景效果不佳时，可在授权预算内尝试高级去背景（`--remove-bg advanced`）；各模式的档位与输入条件不同，按[去背景说明](../../references/image-tools.md)选择。Pixel 高级去背景要求纯色源背景并传入准确背景色；需要像素清理的图先完成像素化，再抠图。
-- **Image2.5 重绘去背景：** 用万能编辑选择 `--model image-2.5` 并开启 `--remove-bg standard`，提示“输出与参考图一模一样的角色，保持外观、姿态、配色和构图，只去掉背景，输出透明背景”。这是可尝试的洗图路线；编辑本身仍计费，也可能改变原图，不能保证逐像素一致。对照原图检查身份、细节、像素网格、尺寸与锚点，必须精确保留原像素时优先单独去背景。详见[Image2.5 透明素材说明](../../references/pixel-and-hd-assets.md)。
+- **单独去背景：** 用 `meowa.py tools remove-bg`，按原图选择 `--style-mode pixel|hd`。静态图默认 `--remove-bg standard`（自研高精度抠图模型），效果不佳时可在授权预算内尝试 `--remove-bg advanced`；各模式档位与输入条件见[去背景说明](../../references/image-tools.md#background-removal-tools-remove-bg)。Pixel `advanced` 要求纯色源背景并传入准确 `--bg-color`；需要像素清理的图先完成像素化，再抠图。
+- **重绘去背景：** 用万能编辑选择 `--model image-2.5`（或 `image-2.6` / `nano-banana-3`）并开启 `--remove-bg standard`，提示“输出与参考图一模一样的角色，保持外观、姿态、配色和构图，只去掉背景，输出透明背景”。编辑本身计费，也可能改变原图，不能保证逐像素一致；必须精确保留原像素时优先用 `tools remove-bg`。详见[原生透明说明](../../references/pixel-and-hd-assets.md#native-transparency-tips-image-25-image-26-nano-banana-3)。
 
 透明图验收后，在同尺寸画布的底层填充绿幕，不覆盖主体，也不缩放角色。通常用 `#00b140`；主体含重要绿色时换成能分离的纯色。**去背景后和填色后都要实际打开检查：** 看发丝、衣摆、武器间隙与半透明区域是否残留原背景、误删主体或出现白边／杂色边；填绿后更容易暴露的残边应先修正或更换抠图方式，再付费生成动画。首尾帧使用一致背景；空白帧直接用相同纯色画布。设置动画命令的 `--bg-color` 不能清除输入图已有的不透明背景。
 
@@ -38,7 +38,7 @@
 普通动作通常只需首帧；需要严格限定起止状态时用首尾帧控制，再通过动作描述约束过程。用万能编辑（`meowa.py tools edit`）获得动作需要的姿态：
 
 ```bash
-python3 skills/game-assets/meowa.py tools edit \
+python3 <skill-dir>/meowa.py tools edit \
   --source <approved-character.png> \
   --prompt "保持角色、配色和绘制风格，将姿态改为向右挥剑前的蓄力，保持脚底锚点" \
   --style-mode hd --model image-2.5 --remove-bg standard \
@@ -84,17 +84,17 @@ python3 skills/game-assets/meowa.py tools edit \
 
 同一段动画的所有帧、首尾帧和相接片段必须使用一致画布、角色尺度和锚点；不同动作不必统一为最大的生成画布。需要在游戏里对齐时保留各自锚点／偏移，或在导出阶段按项目约定组织统一单元格，不为此降低生成阶段的主体占比。生成后复查全程运动范围和无效空白；如需裁边，应保留原件、整段统一裁切且不缩放，不逐帧自动紧裁造成抖动。用户要求保留现有画布时，只改后续准备方式。
 
-V2 的 `--padding`／`--padding-alignment` 与四向 padding（`--padding-top`/`--padding-bottom`/`--padding-left`/`--padding-right`）可在提交时叠加；已在本地准备画布时避免重复加 padding。Pixel 与 HD 的输入限制分别按[动画参数与输入检查](../../references/animation-and-video.md)执行；像素专属尺寸建议见[像素动画约束](pixel.md#3-动画制作与像素专属约束)。
+V2 支持在提交时通过统一 `--padding N` **或**四向 `--padding-top`/`--padding-bottom`/`--padding-left`/`--padding-right`（配合 `--padding-alignment`）补边，但**统一 `--padding` 与四向 `--padding-*` 互斥**，同时传入会直接报错（exit code 2）。已在本地准备画布时避免再传提交 padding 以防重复加边。Pixel 与 HD 的输入限制分别按[帧动画参数说明](../../references/frame-animation.md)执行；像素专属尺寸建议见[像素动画约束](pixel.md#3-动画制作与像素专属约束)。
 
 ### 生成动画前，先让用户确认输入图
 
 姿态、背景和动作画布准备好后，展示实际将提交的首帧；使用首尾帧时将两张图一起展示。简述动作方案、画布尺寸与留白用途，等用户确认后再生成动画。用户已确认这组最终输入图时无需重复询问；仅认可角色造型不等于确认了后续动作的首尾帧。
 
-## 3. 多方向优先复用，必要时做八向图
+## 3. 多方向优先复用、3D 骨骼同步或八向图
 
-目前分别生成不同视角的动画，难以确保动作和时序完全一致；提示词可限制动作、节奏和镜头，但不是一致性保证。左右可镜像且玩法允许时，优先生成一个方向后镜像复用；横版过关角色常可因此只做一个朝向。镜像会翻转装备、尾巴和左右手，需符合角色设计。
-
-确实需要多角度时，先用角色八向图功能（`meowa.py tools multi-view`）统一各向造型和起始姿态，再分别生成动作并逐向验收。八向图解决方向参考，不自动保证八向动画同步；对不能镜像的非对称角色，按[八向角色说明](../../references/image-tools.md)准备非镜像视角。
+- **左右可镜像时优先复用：** 横版过关角色且玩法允许翻转装备/武器时，优先生成一个方向后镜像复用。
+- **需要 4 向 / 8 向同步动作且动作命中内置预设时：** 优先用 **3D 骨骼动画**（`meowa.py anim skeleton-search` 或 `meowa.py anim skeleton-catalog` → `meowa.py anim skeleton --direction 4dir|8dir`），单次任务即可从一张角色图生成同步的多方向动画，详见[3D 骨骼动画](../../references/frame-animation.md#3d-skeleton-animation-anim-skeleton)。
+- **需要自定义多角度动作时：** 分别生成不同视角的 V2 动画难以保证动作和时序完全一致；先用角色八向图（`meowa.py tools multi-view`）统一各向造型和起始姿态，再分别生成动作并逐向验收。对不能镜像的非对称角色，按[八向角色说明](../../references/image-tools.md#eight-direction-turnaround-tools-multi-view)准备非镜像视角。
 
 ## 4. 生成小样：高帧率与分辨率
 
@@ -123,18 +123,17 @@ V2 的 `--padding`／`--padding-alignment` 与四向 padding（`--padding-top`/`
 以下是高清单次攻击示例；像素素材将 `--style-mode hd` 改为 `pixel`，并先核对[像素输入与预览约束](pixel.md#3-动画制作与像素专属约束)。单次攻击使用非循环动作设计；行走等重复动作按用途选择 `loop`。
 
 ```bash
-python3 skills/game-assets/meowa.py anim v2 \
+python3 <skill-dir>/meowa.py anim v2 \
   --first-frame <approved-attack-pose.png> \
   --prompt "角色向右挥剑一次，回到蓄力姿态，镜头固定" \
   --style-mode hd --resolution 720p \
   --frames 16 --animation-mode non_loop \
   --high-frame-rate \
   --remove-bg none --bg-color '#00b140' \
-  --optimize-prompt \
   --output-dir ./outputs/knight-attack-animation
 ```
 
-高帧率下 `--frames 16` 选择约 2 秒时长档位，不是要求最终只保留 16 帧；实际帧数和时序以下载结果为准。保留默认提示词优化，音效描述可留空，由优化步骤提炼主要声音。
+高帧率下 `--frames 16` 选择约 2 秒时长档位，不是要求最终只保留 16 帧；实际帧数和时序以下载结果为准。默认会启用提示词优化，音效描述可留空由优化步骤提炼主要声音。**注意：** 不要同时传显式 `--optimize-prompt` 和 `--idempotency-key`（会报 exit code 2）；需要幂等重试时，先用 `anim v2-prompt` 润色一次，再传 `--no-optimize-prompt --idempotency-key <key>` 原样提交（或省略 `--optimize-prompt`）。
 
 提示词优化可能丢失细节：复杂动作可能被简化，或缺少原本要求的停顿、顺序与关键姿态。复杂动作在提示词里写清招式顺序、每招之后的停顿和必须出现的姿态；生成后若发现这些内容缺失，把它们补充进提示词再试，必要时措辞写得更明确。确认提示词已经是最终版本时，可用 `--no-optimize-prompt` 原样提交。
 
@@ -143,7 +142,7 @@ python3 skills/game-assets/meowa.py anim v2 \
 变身或特效出现时，改为首尾帧控制，例如：
 
 ```bash
-python3 skills/game-assets/meowa.py anim v2 \
+python3 <skill-dir>/meowa.py anim v2 \
   --first-frame <original-form.png> \
   --last-frame <transformed-form.png> \
   --prompt "骑士被火焰包围，变为尾帧的火焰铠甲形态，镜头固定" \
@@ -151,11 +150,10 @@ python3 skills/game-assets/meowa.py anim v2 \
   --frames 24 --animation-mode non_loop \
   --high-frame-rate \
   --remove-bg none --bg-color '#00b140' \
-  --optimize-prompt \
   --output-dir ./outputs/knight-transformation
 ```
 
-特效出现时，将首帧换为同尺寸空白帧、尾帧换为特效图，并简短描述出现过程。首尾帧默认约 3 秒，示例显式使用该档位，避免过短导致中间冻结。具体分辨率、质量、抠图和音频行为见 [V2 参数说明](../../references/animation-and-video.md)。
+特效出现时，将首帧换为同尺寸空白帧、尾帧换为特效图，并简短描述出现过程。首尾帧默认约 3 秒，示例显式使用该档位，避免过短导致中间冻结。具体分辨率、质量、抠图和音频行为见 [V2 参数说明](../../references/frame-animation.md)。
 
 ## 5. 连续动作与分段拼接
 
@@ -233,6 +231,6 @@ python3 skills/game-assets/meowa.py anim v2 \
 
 **同一角色的一套动作还必须做跨动作位置验收。** 不同 padding 会使角色相对画布中心偏移，单段正常不代表切换时不会瞬移。交付前读取[帧动画处理：跨动作锚点验收与位置矫正](animation-alignment.md)，先 review，再决定是否为每段应用固定平移并补 padding，统一身体根锚点与地面线；已对齐则无需矫正。保留跳跃、击退等真实运动，不逐帧按重心居中。
 
-将验收后的最终动画登记到本地`final_outputs.json`再交付；提取帧、掩码、调试文件和上游角色参考图不作为动画最终交付物。对保留的局限和参考候选明确标注，不把未通过的招式包装成合格单招。通用下载与恢复规则见[运行与产物规则](../../references/running-and-outputs.md)，V2参数及模式边界见[动画与视频](../../references/animation-and-video.md)。
+将验收后的最终动画登记到本地`final_outputs.json`再交付；提取帧、掩码、调试文件和上游角色参考图不作为动画最终交付物。对保留的局限和参考候选明确标注，不把未通过的招式包装成合格单招。通用下载与恢复规则见[运行与产物规则](../../references/running-and-outputs.md)，V2参数及模式边界见[帧动画参考](../../references/frame-animation.md)。
 
 用户要求导出到指定目录时，先按[动画导出](animation-export.md)确认游戏资源或宣传资源用途，再整理格式、尺寸与音效。
