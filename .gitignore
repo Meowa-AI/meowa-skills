@@ -22,6 +22,8 @@ node_modules/
 package-lock.json
 package.json
 !skills/game-assets/sfx/package.json
+!skills/game-assets/tutorials/live2d/scripts/qa/package.json
+!skills/game-assets/tutorials/live2d/scripts/qa/package-lock.json
 
 # Build artifacts
 build/

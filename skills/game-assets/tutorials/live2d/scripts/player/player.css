@@ -1,0 +1,347 @@
+/* Live2D Hybrid Player — High-Contrast Neutral Dark UI */
+
+.l2d-root {
+  --l2d-bg: #0f1014;
+  --l2d-surface: #181a20;
+  --l2d-surface-hover: #23262f;
+  --l2d-border: rgba(255, 255, 255, 0.12);
+  --l2d-border-strong: rgba(255, 255, 255, 0.24);
+  --l2d-text: #f1f5f9;
+  --l2d-muted: #94a3b8;
+  --l2d-active-bg: #f1f5f9;
+  --l2d-active-text: #0f1014;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 16px 16px 14px;
+  gap: 12px;
+  background: var(--l2d-bg);
+  color: var(--l2d-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+.l2d-root *,
+.l2d-root *::before,
+.l2d-root *::after {
+  box-sizing: border-box;
+}
+
+.l2d-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.l2d-stage {
+  position: relative;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  touch-action: none;
+}
+
+.l2d-shared-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.l2d-slice {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.l2d-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* Interactive Draggable & Aimable Hairdryer Nozzle */
+.l2d-dryer-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.l2d-dryer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.l2d-dryer.is-visible {
+  opacity: 1;
+}
+
+.l2d-dryer-rot {
+  position: relative;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.l2d-dryer-body {
+  position: absolute;
+  left: -34px;
+  top: -18px;
+  width: 56px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgba(24, 26, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color: var(--l2d-text);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.l2d-dryer-body:active,
+.l2d-dryer.is-dragging .l2d-dryer-body {
+  cursor: grabbing;
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.l2d-dryer.is-blowing .l2d-dryer-body {
+  border-color: rgba(241, 245, 249, 0.65);
+}
+
+.l2d-dryer-body svg {
+  width: 40px;
+  height: 26px;
+  display: block;
+}
+
+.l2d-dryer-stem {
+  position: absolute;
+  left: 22px;
+  top: -1px;
+  width: 30px;
+  height: 2px;
+  background: rgba(241, 245, 249, 0.35);
+  pointer-events: none;
+}
+
+.l2d-dryer-aim {
+  position: absolute;
+  left: 44px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(24, 26, 32, 0.95);
+  border: 1.5px solid rgba(241, 245, 249, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.l2d-dryer-aim::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--l2d-text);
+}
+
+.l2d-dryer-aim:hover {
+  border-color: #ffffff;
+  background: #2b2f3a;
+}
+
+.l2d-dryer-badge {
+  position: absolute;
+  left: -34px;
+  top: 22px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 16, 20, 0.85);
+  border: 1px solid var(--l2d-border);
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--l2d-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Compact Neutral Bottom Dock */
+.l2d-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--l2d-surface);
+  border: 1px solid var(--l2d-border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  z-index: 60;
+}
+
+.l2d-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.l2d-dock-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--l2d-border);
+  margin: 0 2px;
+}
+
+.l2d-btn {
+  appearance: none;
+  border: 1px solid var(--l2d-border);
+  background: transparent;
+  color: var(--l2d-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+
+.l2d-btn:hover {
+  background: var(--l2d-surface-hover);
+  border-color: var(--l2d-border-strong);
+}
+
+.l2d-btn.is-active {
+  background: var(--l2d-active-bg);
+  color: var(--l2d-active-text);
+  border-color: var(--l2d-active-bg);
+}
+
+.l2d-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.l2d-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--l2d-border);
+  gap: 2px;
+}
+
+.l2d-seg .l2d-btn {
+  border-color: transparent;
+  padding: 5px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.l2d-seg .l2d-btn.is-active {
+  border-color: transparent;
+}
+
+.l2d-dock-label {
+  font-size: 11px;
+  color: var(--l2d-muted);
+  padding: 0 4px 0 2px;
+  white-space: nowrap;
+}
+
+/* Capture / QA Mode: 1:1 canvas at (0, 0), transparent background, zero chrome */
+html.l2d-capture-mode,
+body.l2d-capture-mode {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+.l2d-root.is-capture-mode {
+  position: fixed !important;
+  inset: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  min-height: 0 !important;
+}
+
+.l2d-root.is-capture-mode .l2d-dock,
+.l2d-root.is-capture-mode .l2d-dryer-layer {
+  display: none !important;
+}
+
+.l2d-root.is-capture-mode .l2d-viewport {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+}
+
+.l2d-root.is-capture-mode .l2d-stage {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 720px) {
+  .l2d-root {
+    padding: 10px 8px;
+  }
+  .l2d-dock {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .l2d-dock-sep {
+    display: none;
+  }
+}

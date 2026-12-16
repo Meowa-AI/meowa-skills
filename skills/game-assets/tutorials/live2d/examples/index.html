@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live2D 混合分层 · 内置样例</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0f1014;
+    color: #f1f5f9;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    box-sizing: border-box;
+    gap: 10px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #181a20;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .stage-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #0f1014;
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Hybrid Showcase · PNG + SVG 混合分层（21 层 · 9 条柔体骨链）</h1>
+    <p>打开底部「吹风机」拖动机身或滚轮调角，对比黄金耳坠链（metal_chain）、真丝飘带（silk_ribbon）、3 链宽披风（cape · sheet）与压眼刘海；也可点击底部「导出 PSD」直接导入 Live2D Cubism / Photoshop，或「导出压缩包」下载含 rig.json 与全部图层的便携 ZIP。</p>
+  </header>
+  <section class="stage-card">
+    <iframe src="hybrid_showcase/preview.html" title="Hybrid Showcase Live2D Preview"></iframe>
+  </section>
+</main>
+</body>
+</html>

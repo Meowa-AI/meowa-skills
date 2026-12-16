@@ -1,0 +1,10 @@
+{
+  "name": "live2d-layering-qa",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Live2D 混合分层门禁：用无头浏览器渲染 preview.html 逐帧截图与物理状态采样",
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

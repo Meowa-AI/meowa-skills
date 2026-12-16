@@ -1,0 +1,377 @@
+{
+  "version": 2,
+  "canvas": [320, 420],
+  "groups": {
+    "body": {
+      "pivot": [160, 395],
+      "breathY": -2.0,
+      "breathScaleY": 0.008
+    },
+    "head": {
+      "parent": "body",
+      "pivot": [160, 224],
+      "swayDeg": 1.6,
+      "nodY": 1.0
+    }
+  },
+  "parts": [
+    {
+      "id": "back_hair",
+      "file": "layers/back_hair.png",
+      "kind": "png",
+      "zIndex": 0,
+      "group": "head",
+      "pivot": [160, 118],
+      "blendMode": "sheet",
+      "meshCols": 10,
+      "meshRows": 10
+    },
+    {
+      "id": "cape_back",
+      "file": "layers/cape_back.png",
+      "kind": "png",
+      "zIndex": 1,
+      "group": "body",
+      "pivot": [160, 236],
+      "blendMode": "sheet",
+      "meshCols": 12,
+      "meshRows": 10
+    },
+    {
+      "id": "body",
+      "file": "layers/body.png",
+      "kind": "png",
+      "zIndex": 2,
+      "group": "body",
+      "pivot": [160, 320]
+    },
+    {
+      "id": "face",
+      "file": "layers/face.png",
+      "kind": "png",
+      "zIndex": 3,
+      "group": "head",
+      "pivot": [160, 165]
+    },
+    {
+      "id": "sclera_R",
+      "file": "layers/sclera_R.svg",
+      "kind": "svg",
+      "zIndex": 4,
+      "group": "head",
+      "clipBy": "aperture_R"
+    },
+    {
+      "id": "sclera_L",
+      "file": "layers/sclera_L.svg",
+      "kind": "svg",
+      "zIndex": 5,
+      "group": "head",
+      "clipBy": "aperture_L"
+    },
+    {
+      "id": "iris_R",
+      "file": "layers/iris_R.svg",
+      "kind": "svg",
+      "zIndex": 6,
+      "group": "head",
+      "clipBy": "aperture_R"
+    },
+    {
+      "id": "iris_L",
+      "file": "layers/iris_L.svg",
+      "kind": "svg",
+      "zIndex": 7,
+      "group": "head",
+      "clipBy": "aperture_L"
+    },
+    {
+      "id": "highlight_R",
+      "file": "layers/highlight_R.svg",
+      "kind": "svg",
+      "zIndex": 8,
+      "group": "head",
+      "clipBy": "aperture_R"
+    },
+    {
+      "id": "highlight_L",
+      "file": "layers/highlight_L.svg",
+      "kind": "svg",
+      "zIndex": 9,
+      "group": "head",
+      "clipBy": "aperture_L"
+    },
+    {
+      "id": "lashes_lower_R",
+      "file": "layers/lashes_lower_R.svg",
+      "kind": "svg",
+      "zIndex": 10,
+      "group": "head"
+    },
+    {
+      "id": "lashes_lower_L",
+      "file": "layers/lashes_lower_L.svg",
+      "kind": "svg",
+      "zIndex": 11,
+      "group": "head"
+    },
+    {
+      "id": "lashes_upper_R",
+      "file": "layers/lashes_upper_R.svg",
+      "kind": "svg",
+      "zIndex": 12,
+      "group": "head"
+    },
+    {
+      "id": "lashes_upper_L",
+      "file": "layers/lashes_upper_L.svg",
+      "kind": "svg",
+      "zIndex": 13,
+      "group": "head"
+    },
+    {
+      "id": "brow_R",
+      "file": "layers/brow_R.svg",
+      "kind": "svg",
+      "zIndex": 14,
+      "group": "head"
+    },
+    {
+      "id": "brow_L",
+      "file": "layers/brow_L.svg",
+      "kind": "svg",
+      "zIndex": 15,
+      "group": "head"
+    },
+    {
+      "id": "mouth_closed",
+      "file": "layers/mouth_closed.svg",
+      "kind": "svg",
+      "zIndex": 16,
+      "group": "head"
+    },
+    {
+      "id": "mouth_open",
+      "file": "layers/mouth_open.svg",
+      "kind": "svg",
+      "zIndex": 17,
+      "group": "head"
+    },
+    {
+      "id": "hair_bangs",
+      "file": "layers/hair_bangs.png",
+      "kind": "png",
+      "zIndex": 18,
+      "group": "head",
+      "pivot": [160, 114],
+      "blendMode": "isolated"
+    },
+    {
+      "id": "gold_chain_R",
+      "file": "layers/gold_chain_R.png",
+      "kind": "png",
+      "zIndex": 19,
+      "group": "head",
+      "pivot": [94, 180]
+    },
+    {
+      "id": "silk_ribbon_L",
+      "file": "layers/silk_ribbon_L.png",
+      "kind": "png",
+      "zIndex": 20,
+      "group": "head",
+      "pivot": [227, 150]
+    }
+  ],
+  "eyes": {
+    "range": {
+      "lookX": [-5, 5],
+      "lookY": [-4, 4]
+    },
+    "R": {
+      "apertureId": "aperture_R",
+      "apertureShapeId": "ap_R",
+      "gazeClass": "gazeR",
+      "lidUpperId": "lashes_upper_R",
+      "lidLowerId": "lashes_lower_R",
+      "browId": "brow_R",
+      "openCenterY": 168,
+      "openRy": 16,
+      "closedY": 171,
+      "apertureOpenPath": "M 108 168 Q 128 144 148 168 Q 128 191 108 168 Z",
+      "apertureClosedPath": "M 108 171 Q 128 171 148 171 Q 128 171 108 171 Z",
+      "lidUpperOpenPath": "M 106 168 Q 128 142 150 168",
+      "lidUpperClosedPath": "M 106 171 Q 128 173 150 171"
+    },
+    "L": {
+      "apertureId": "aperture_L",
+      "apertureShapeId": "ap_L",
+      "gazeClass": "gazeL",
+      "lidUpperId": "lashes_upper_L",
+      "lidLowerId": "lashes_lower_L",
+      "browId": "brow_L",
+      "openCenterY": 168,
+      "openRy": 16,
+      "closedY": 171,
+      "apertureOpenPath": "M 172 168 Q 192 144 212 168 Q 192 191 172 168 Z",
+      "apertureClosedPath": "M 172 171 Q 192 171 212 171 Q 192 171 172 171 Z",
+      "lidUpperOpenPath": "M 170 168 Q 192 142 214 168",
+      "lidUpperClosedPath": "M 170 171 Q 192 173 214 171"
+    }
+  },
+  "mouth": {
+    "closedId": "mouth_closed",
+    "openId": "mouth_open"
+  },
+  "chains": [
+    {
+      "id": "back_hair_R",
+      "partId": "back_hair",
+      "group": "head",
+      "material": "long_hair",
+      "sheetGroup": "back_hair",
+      "pinRoot": true,
+      "radius": 52,
+      "points": [
+        [108, 124],
+        [98, 184],
+        [92, 248],
+        [88, 312],
+        [86, 360]
+      ]
+    },
+    {
+      "id": "back_hair_L",
+      "partId": "back_hair",
+      "group": "head",
+      "material": "long_hair",
+      "sheetGroup": "back_hair",
+      "pinRoot": true,
+      "radius": 52,
+      "points": [
+        [212, 124],
+        [222, 184],
+        [228, 248],
+        [232, 312],
+        [234, 360]
+      ]
+    },
+    {
+      "id": "cape_R",
+      "partId": "cape_back",
+      "group": "body",
+      "material": "cape",
+      "sheetGroup": "cape",
+      "pinRoot": true,
+      "radius": 50,
+      "points": [
+        [98, 240],
+        [88, 282],
+        [78, 326],
+        [70, 370],
+        [64, 402]
+      ]
+    },
+    {
+      "id": "cape_C",
+      "partId": "cape_back",
+      "group": "body",
+      "material": "cape",
+      "sheetGroup": "cape",
+      "pinRoot": true,
+      "radius": 50,
+      "points": [
+        [160, 238],
+        [160, 282],
+        [160, 326],
+        [160, 370],
+        [160, 406]
+      ]
+    },
+    {
+      "id": "cape_L",
+      "partId": "cape_back",
+      "group": "body",
+      "material": "cape",
+      "sheetGroup": "cape",
+      "pinRoot": true,
+      "radius": 50,
+      "points": [
+        [222, 240],
+        [232, 282],
+        [242, 326],
+        [250, 370],
+        [256, 402]
+      ]
+    },
+    {
+      "id": "bangs_side_R",
+      "partId": "hair_bangs",
+      "group": "head",
+      "material": "long_hair",
+      "pinRoot": true,
+      "radius": 24,
+      "points": [
+        [100, 118],
+        [99, 152],
+        [98, 188],
+        [97, 222]
+      ]
+    },
+    {
+      "id": "bangs_side_L",
+      "partId": "hair_bangs",
+      "group": "head",
+      "material": "long_hair",
+      "pinRoot": true,
+      "radius": 24,
+      "points": [
+        [220, 118],
+        [221, 152],
+        [222, 188],
+        [223, 222]
+      ]
+    },
+    {
+      "id": "gold_chain_R",
+      "partId": "gold_chain_R",
+      "group": "head",
+      "material": "metal_chain",
+      "pinRoot": true,
+      "radius": 24,
+      "points": [
+        [94, 180],
+        [94, 210],
+        [94, 240],
+        [94, 270],
+        [94, 294]
+      ]
+    },
+    {
+      "id": "silk_ribbon_L",
+      "partId": "silk_ribbon_L",
+      "group": "head",
+      "material": "silk_ribbon",
+      "pinRoot": true,
+      "radius": 32,
+      "points": [
+        [227, 150],
+        [232, 188],
+        [238, 226],
+        [242, 264],
+        [244, 298]
+      ]
+    }
+  ],
+  "idle": {
+    "loopSeconds": 6.0,
+    "blinkIntervalSec": 3.8,
+    "gazeWander": true,
+    "ambientWind": {
+      "speed": 65,
+      "angleDeg": 12,
+      "gustAmp": 0.45,
+      "gustFreqHz": 0.33
+    }
+  }
+}

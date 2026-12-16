@@ -23,7 +23,7 @@ Open **only** the manual matching your task (for cloud AIGC tasks with overlappi
 | **UI & Editable Layers** | Cloud AIGC | Sketch-to-UI & precise wireframe layout (`ui generate --mode precise`), peel-the-onion Universal Split (`tools layer-split`) for highest fidelity, or Smart UI Split (`.meowa-ui.zip`) for fast auto-layering | [references/ui.md](references/ui.md) (`ui`) |
 | **VFX (Visual Effects)** | **Free Offline** | Procedural pixel & sword VFX, blade trails, afterimages, flying swords, layer effects, sprite sheets (`PNG+JSON`), runnable Godot 4 export | [vfx/README.md](vfx/README.md) (`vfx/`) |
 | **SFX, Music & Voiceover (TTS / Cloning)** | **Free Offline** + Cloud AIGC | 405 free offline synth SFX (`sfx/` or `audio sfx-search --kind synth` / `audio sfx-download`), cloud SFX library, AI SFX/packs, game music, remix, **character TTS voiceover & multi-clip voice cloning** | [sfx/README.md](sfx/README.md) (`sfx/`), [references/audio.md](references/audio.md) (`audio`) |
-| **Companion Toolkits & Production Guides** | **Free Offline** | Irregular splitting, 90-palette recolor, local OpenGL normal maps, 8-mode map preview; plus bundled workflows (pixel-art games, HD-to-pixel, frame animation, post-processing, layer splitting, engine integration) | [references/local-tools.md](references/local-tools.md) (`scripts/`), [tutorials/README.md](tutorials/README.md) (`tutorials/`) |
+| **Companion Toolkits & Production Guides** | **Free Offline** | Irregular splitting, 90-palette recolor, local OpenGL normal maps, 8-mode map preview; plus bundled workflows (pixel-art games, HD-to-pixel, frame animation, post-processing, layer splitting, **Live2D hybrid rigging + offline PSD/ZIP player**, engine integration) | [references/local-tools.md](references/local-tools.md) (`scripts/`), [tutorials/README.md](tutorials/README.md) (`tutorials/`) |
 | **Game Design & Playable Workbench** | Cloud AIGC | Game concept/systems/balance research & persisted Markdown design docs; optional TypeScript + Three.js remote workbench (developer beta) | [references/game-design.md](references/game-design.md) (`game-designer`), [references/game-development.md](references/game-development.md) (`game-dev`) |
 | **Preflight, Quoting, Recovery & Account** | Utility | `check`, `pricing`, `quote`, `poll`/`wait`/`cancel`/`jobs`, `upload`, `asset-from-output`, `account`, `custom-workflow`, security & download contract | [references/running-and-outputs.md](references/running-and-outputs.md) |
 
@@ -38,12 +38,14 @@ Pixel art and HD art follow fundamentally different production rules: pixel spri
 | Path | Role | When to Read / Use |
 |---|---|---|
 | `references/` | **Feature & routing manuals (EN)** | Load only the 1–2 module manuals needed (plus `capability-routing.md` / `model-guide.md` for cloud AIGC) |
-| `tutorials/` | **End-to-end production workflows & examples (mostly ZH)** | Browse via [tutorials/README.md](tutorials/README.md) and open **only** the matching tutorial — **never preload the directory** |
+| `tutorials/` | **End-to-end production workflows & examples (mostly ZH)** | Browse via [tutorials/README.md](tutorials/README.md) and open **only** the matching tutorial (includes self-contained `tutorials/live2d/` scripts, player & demo) — **never preload the directory** |
 | `meowa.py`, `api/` | **Unified `/api/v2` CLI runner** | Execute via `python3 <skill-dir>/meowa.py`; never fetch or run a remote replacement runner |
 | `scripts/` | **Free offline Python tools (no account / no network)** | Run directly (`split-components.py`, `palette-remap.py`, `normal-map.py`, `map-preview.py`); `_png.py` and `.js` are internal helpers |
 | `vfx/`, `sfx/` | **Free offline VFX & SFX Workshops (Node.js 18+, zero `npm install`)** | Procedural VFX + Godot 4 export ([vfx/README.md](vfx/README.md)) and 405 synth WAV SFX ([sfx/README.md](sfx/README.md)) |
 | `assets/` | **Bundled static data** | `game_palettes.json` (90 built-in palettes), `map-tile-layout-demo.html` (map coordinate demo) |
 | `release.json`, `web_parameter_contract.json`, `agents/` | **Integrity manifest & contract metadata** | Verified automatically by `meowa.py check`; no need to read during normal tasks |
+
+> **Context budget — never preload large bundled runtimes, catalogs, or demo HTMLs** (`vfx/cli.cjs`, `vfx/godot-sources.zip`, `sfx/catalog.json`, `tutorials/live2d/scripts/player/*`, `tutorials/live2d/examples/hybrid_showcase/preview.html`, `web_parameter_contract.json`, `assets/*`). Skip them unless working on that specific feature, and execute bundled tools via CLI / open HTML demos in a browser instead of reading their source.
 
 ## Core Workflow
 

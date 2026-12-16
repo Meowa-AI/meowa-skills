@@ -2,6 +2,8 @@
 
 This directory contains end-to-end production workflows, worked examples, and game-integration best practices. **Never preload the entire directory** — open only the single tutorial matching your current task. For CLI commands and parameter specifications, use [../references/capability-routing.md](../references/capability-routing.md) and the matching `references/*.md` manual.
 
+> **Do not enter or scan `tutorials/live2d/` unless doing a Live2D task** — it bundles JS player/physics engines and an offline demo HTML; see [live2d/README.md](live2d/README.md) for which large files to execute rather than read.
+
 ## Pixel Game Essentials & Image Conversion
 
 | Tutorial | Language | When to Read |
@@ -11,6 +13,7 @@ This directory contains end-to-end production workflows, worked examples, and ga
 | [layer-split/character-layer-split.md](layer-split/character-layer-split.md) | ZH | **Character & outfit layer splitting:** foreground-only layers (`role: "foreground"`), pixel outline preservation, `marks` / `--region` localized focus, and multi-pass boundaries |
 | [layer-split/map-layer-split.md](layer-split/map-layer-split.md) | ZH | **Map & scene layer splitting:** HD vs pixel-art rules, batching non-overlapping categories (buildings/trees/foliage/props) + local component slicing to save credits, mask guidance, and avoiding serial-split degradation |
 | [maps/map-beautification-and-asset-consistency.md](maps/map-beautification-and-asset-consistency.md) | ZH | **Map beautification & style/scale-consistent scene assets (Pixel & HD):** anchor style, proportion, and perspective on an in-game scene screenshot (1× raw pixel capture + `tools edit --style-mode pixel --remove-bg none --strict` + `tools layer-split` + `scripts/split-components.py` + `scripts/palette-remap.py`), plus relaxed HD workflow |
+| [live2d/README.md](live2d/README.md) | ZH | **Live2D hybrid layering & soft-body rigging (self-contained):** `tools layer-split` PNGs + pure-vector SVG eyes/mouth + local component slicing + `rig.json` v2 physics + bundled offline preview player with hairdryer toy, **layered PSD export** (Live2D Cubism / Photoshop), and **portable ZIP bundle export** |
 
 ## Character Frame Animation Pipeline
 

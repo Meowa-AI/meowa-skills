@@ -192,6 +192,9 @@ def _check_release_integrity(
         if doc_root.is_dir():
             for md_path in sorted(doc_root.rglob("*.md")):
                 if md_path.is_file():
+                    rel_parts = md_path.relative_to(skill_dir).parts
+                    if "node_modules" in rel_parts or "__pycache__" in rel_parts:
+                        continue
                     rel_md = md_path.relative_to(skill_dir).as_posix()
                     if rel_md not in manifest_keys:
                         extra_docs.append(rel_md)

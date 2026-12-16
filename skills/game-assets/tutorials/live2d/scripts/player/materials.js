@@ -1,0 +1,241 @@
+/**
+ * Physically grounded soft-body material presets for the Live2D Hybrid Player.
+ *
+ * All aerodynamic forces scale with frontal area (`windCatch`) and segment length,
+ * while inertial/gravitational forces scale with dry linear mass (`mass * rho_L(u)`).
+ * Added fluid mass (`addedMass`) increases normal inertia without altering static
+ * wind-vs-gravity equilibrium angles.
+ */
+
+export const MATERIAL_ORDER = [
+  'metal_chain',
+  'heavy_tassel',
+  'cape',
+  'long_hair',
+  'soft_cloth',
+  'silk_ribbon',
+  'feather',
+  'antenna',
+];
+
+export const MATERIAL_PRESETS = {
+  metal_chain: {
+    id: 'metal_chain',
+    label: 'Metal Chain',
+    labelZh: '金属链条',
+    color: '#f59e0b',
+    mass: 6.5,
+    massTipRatio: 1.0,
+    massTaperPower: 1.0,
+    rootEI: 1.8e4,
+    eiTipRatio: 0.6,
+    eiTaperPower: 1.0,
+    gravityScale: 1.0,
+    normalDrag: 0.00038,
+    linearDrag: 0.004,
+    tangentDragRatio: 0.35,
+    addedMass: 0.01,
+    airDamping: 1.15,
+    bendDamping: 0.25,
+    worldInertia: 0.94,
+    maxAngleDeg: 68,
+    windCatch: 0.26,
+  },
+  heavy_tassel: {
+    id: 'heavy_tassel',
+    label: 'Heavy Tassel',
+    labelZh: '垂坠流苏',
+    color: '#d97706',
+    mass: 3.2,
+    massTipRatio: 1.3,
+    massTaperPower: 1.0,
+    rootEI: 1.2e5,
+    eiTipRatio: 0.25,
+    eiTaperPower: 1.5,
+    gravityScale: 1.0,
+    normalDrag: 0.00028,
+    linearDrag: 0.009,
+    tangentDragRatio: 0.25,
+    addedMass: 0.08,
+    airDamping: 1.05,
+    bendDamping: 0.45,
+    worldInertia: 0.92,
+    maxAngleDeg: 64,
+    windCatch: 0.62,
+  },
+  cape: {
+    id: 'cape',
+    label: 'Heavy Cape',
+    labelZh: '厚重披风',
+    color: '#6366f1',
+    mass: 1.9,
+    massTipRatio: 0.85,
+    massTaperPower: 1.0,
+    rootEI: 1.2e6,
+    eiTipRatio: 0.14,
+    eiTaperPower: 2.0,
+    gravityScale: 0.95,
+    normalDrag: 0.00021,
+    linearDrag: 0.010,
+    tangentDragRatio: 0.12,
+    addedMass: 0.65,
+    airDamping: 0.55,
+    bendDamping: 0.42,
+    worldInertia: 0.92,
+    maxAngleDeg: 70,
+    windCatch: 0.92,
+  },
+  long_hair: {
+    id: 'long_hair',
+    label: 'Long Hair',
+    labelZh: '顺滑长发',
+    color: '#a78bfa',
+    mass: 1.3,
+    massTipRatio: 0.55,
+    massTaperPower: 0.9,
+    rootEI: 4.8e6,
+    eiTipRatio: 0.045,
+    eiTaperPower: 2.2,
+    gravityScale: 1.0,
+    normalDrag: 0.00019,
+    linearDrag: 0.009,
+    tangentDragRatio: 0.28,
+    addedMass: 0.06,
+    airDamping: 1.25,
+    bendDamping: 0.95,
+    worldInertia: 0.90,
+    maxAngleDeg: 58,
+    windCatch: 0.58,
+  },
+  soft_cloth: {
+    id: 'soft_cloth',
+    label: 'Soft Cloth',
+    labelZh: '轻柔布料',
+    color: '#60a5fa',
+    mass: 1.0,
+    massTipRatio: 0.90,
+    massTaperPower: 1.0,
+    rootEI: 7.5e5,
+    eiTipRatio: 0.14,
+    eiTaperPower: 2.0,
+    gravityScale: 0.85,
+    normalDrag: 0.00022,
+    linearDrag: 0.011,
+    tangentDragRatio: 0.10,
+    addedMass: 0.55,
+    airDamping: 0.45,
+    bendDamping: 0.35,
+    worldInertia: 0.93,
+    maxAngleDeg: 74,
+    windCatch: 0.88,
+  },
+  silk_ribbon: {
+    id: 'silk_ribbon',
+    label: 'Silk Ribbon',
+    labelZh: '真丝飘带',
+    color: '#38bdf8',
+    mass: 0.45,
+    massTipRatio: 0.90,
+    massTaperPower: 1.0,
+    rootEI: 3.2e5,
+    eiTipRatio: 0.16,
+    eiTaperPower: 2.4,
+    gravityScale: 0.65,
+    normalDrag: 0.00018,
+    linearDrag: 0.010,
+    tangentDragRatio: 0.05,
+    addedMass: 1.45,
+    airDamping: 0.24,
+    bendDamping: 0.18,
+    worldInertia: 0.96,
+    maxAngleDeg: 82,
+    windCatch: 0.95,
+  },
+  feather: {
+    id: 'feather',
+    label: 'Feather Plume',
+    labelZh: '轻盈羽毛',
+    color: '#34d399',
+    mass: 0.28,
+    massTipRatio: 0.20,
+    massTaperPower: 1.8,
+    rootEI: 2.4e6,
+    eiTipRatio: 0.015,
+    eiTaperPower: 3.0,
+    gravityScale: 0.24,
+    normalDrag: 0.00024,
+    linearDrag: 0.014,
+    tangentDragRatio: 0.08,
+    addedMass: 0.72,
+    airDamping: 0.30,
+    bendDamping: 0.18,
+    worldInertia: 0.88,
+    maxAngleDeg: 78,
+    windCatch: 0.92,
+  },
+  antenna: {
+    id: 'antenna',
+    label: 'Spring Antenna',
+    labelZh: '弹性呆毛',
+    color: '#f472b6',
+    mass: 0.55,
+    massTipRatio: 0.50,
+    massTaperPower: 1.2,
+    rootEI: 4.5e6,
+    eiTipRatio: 0.18,
+    eiTaperPower: 1.8,
+    gravityScale: 0.18,
+    normalDrag: 0.00018,
+    linearDrag: 0.010,
+    tangentDragRatio: 0.18,
+    addedMass: 0.12,
+    airDamping: 0.26,
+    bendDamping: 0.12,
+    worldInertia: 0.86,
+    maxAngleDeg: 65,
+    windCatch: 0.58,
+  },
+};
+
+function clampMaterialNum(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+/**
+ * Resolve a chain's physical material properties from a preset name plus optional overrides.
+ *
+ * @param {string} materialName
+ * @param {Record<string, number> | null | undefined} overrides
+ * @returns {object}
+ */
+export function resolveChainMaterial(materialName, overrides = null) {
+  const key =
+    typeof materialName === 'string' && Object.prototype.hasOwnProperty.call(MATERIAL_PRESETS, materialName)
+      ? materialName
+      : 'long_hair';
+  const base = MATERIAL_PRESETS[key];
+  if (!overrides || typeof overrides !== 'object') {
+    return { ...base };
+  }
+  return {
+    ...base,
+    mass: clampMaterialNum(overrides.mass, 0.05, 50, base.mass),
+    massTipRatio: clampMaterialNum(overrides.massTipRatio, 0.05, 4.0, base.massTipRatio),
+    massTaperPower: clampMaterialNum(overrides.massTaperPower, 0.1, 6.0, base.massTaperPower),
+    rootEI: clampMaterialNum(overrides.rootEI, 0, 1e9, base.rootEI),
+    eiTipRatio: clampMaterialNum(overrides.eiTipRatio, 0.001, 2.0, base.eiTipRatio),
+    eiTaperPower: clampMaterialNum(overrides.eiTaperPower, 0.1, 6.0, base.eiTaperPower),
+    gravityScale: clampMaterialNum(overrides.gravityScale, 0, 4.0, base.gravityScale),
+    normalDrag: clampMaterialNum(overrides.normalDrag, 0, 0.05, base.normalDrag),
+    linearDrag: clampMaterialNum(overrides.linearDrag, 0, 10.0, base.linearDrag),
+    tangentDragRatio: clampMaterialNum(overrides.tangentDragRatio, 0, 1.0, base.tangentDragRatio),
+    addedMass: clampMaterialNum(overrides.addedMass, 0, 6.0, base.addedMass),
+    airDamping: clampMaterialNum(overrides.airDamping, 0, 12.0, base.airDamping),
+    bendDamping: clampMaterialNum(overrides.bendDamping, 0, 3.0, base.bendDamping),
+    worldInertia: clampMaterialNum(overrides.worldInertia, 0, 1.0, base.worldInertia),
+    maxAngleDeg: clampMaterialNum(overrides.maxAngleDeg, 5, 135, base.maxAngleDeg),
+    windCatch: clampMaterialNum(overrides.windCatch, 0, 5.0, base.windCatch),
+  };
+}

@@ -1,0 +1,202 @@
+{
+  "ok": true,
+  "gates": [
+    {
+      "id": "files",
+      "ok": true,
+      "message": "21 个图层文件 + 交付文件齐全"
+    },
+    {
+      "id": "rig_schema",
+      "ok": true,
+      "message": "21 部件（7 PNG + 14 SVG），9 条物理骨链"
+    },
+    {
+      "id": "offline_safety",
+      "ok": true,
+      "message": "SVG 纯矢量无位图，preview.html 100% 离线无外部引用"
+    },
+    {
+      "id": "eye_structure",
+      "ok": true,
+      "message": "必备面部部件、aperture_R/L 与 gazeR/gazeL 齐全"
+    },
+    {
+      "id": "runtime",
+      "ok": true,
+      "message": "自动播放无报错，21 个部件按序就绪"
+    },
+    {
+      "id": "fidelity",
+      "ok": true,
+      "message": "IoU 0.9996（≥0.94），前景色差 2.22/255（≤28.0）"
+    },
+    {
+      "id": "eye_size_R",
+      "ok": true,
+      "message": "可见虹膜 [118, 159, 137, 176] vs 母图 [118, 159, 137, 177]，逐边误差 [0, 0, 0, -1]（≤3px）"
+    },
+    {
+      "id": "blink_R",
+      "ok": true,
+      "message": "闭眼残留虹膜/高光 0/292 = 0.0%（≤2%）"
+    },
+    {
+      "id": "gaze_R",
+      "ok": true,
+      "message": "lookX 两端质心位移 9.86px、lookY 6.48px（同向且 ≥1.0px）"
+    },
+    {
+      "id": "eye_size_L",
+      "ok": true,
+      "message": "可见虹膜 [182, 159, 201, 176] vs 母图 [182, 159, 201, 177]，逐边误差 [0, 0, 0, -1]（≤3px）"
+    },
+    {
+      "id": "blink_L",
+      "ok": true,
+      "message": "闭眼残留虹膜/高光 0/292 = 0.0%（≤2%）"
+    },
+    {
+      "id": "gaze_L",
+      "ok": true,
+      "message": "lookX 两端质心位移 9.86px、lookY 6.48px（同向且 ≥1.0px）"
+    },
+    {
+      "id": "mouth",
+      "ok": true,
+      "message": "mouth 0→1 有 280 个像素变化（>20）"
+    },
+    {
+      "id": "physics_stability",
+      "ok": true,
+      "message": "微风与强风下全部 9 条骨链有限且最大拉伸误差 0.0002（<0.03）"
+    },
+    {
+      "id": "physics_root_pin",
+      "ok": true,
+      "message": "强风下固定根最大漂移 0.0000px（<1.0px）"
+    },
+    {
+      "id": "physics_response",
+      "ok": true,
+      "message": "强风最大梢端位移 251.68px（>1.0px），画面变化 38542 像素（>20）"
+    },
+    {
+      "id": "physics_mass_order",
+      "ok": true,
+      "message": "微风净偏角：重质最大 1.95° < 轻质最小 6.09°（均值 1.95° vs 15.57°）"
+    },
+    {
+      "id": "physics_hairdryer_locality",
+      "ok": true,
+      "message": "目标骨链 back_hair_R：吹风机对准位移 51.01px vs 远离反向 0.38px（需 > away+1px 且 > 2×away）"
+    }
+  ],
+  "metrics": {
+    "fidelity": {
+      "iou": 0.9996,
+      "color_diff": 2.22
+    },
+    "eyes": {
+      "R": {
+        "master_iris_box": [
+          118,
+          159,
+          137,
+          177
+        ],
+        "rendered_iris_box": [
+          118,
+          159,
+          137,
+          176
+        ],
+        "edge_error": [
+          0,
+          0,
+          0,
+          -1
+        ],
+        "blink_visible_ratio": 0.0,
+        "gaze_shift": {
+          "x": 9.86,
+          "y": 6.48
+        }
+      },
+      "L": {
+        "master_iris_box": [
+          182,
+          159,
+          201,
+          177
+        ],
+        "rendered_iris_box": [
+          182,
+          159,
+          201,
+          176
+        ],
+        "edge_error": [
+          0,
+          0,
+          0,
+          -1
+        ],
+        "blink_visible_ratio": 0.0,
+        "gaze_shift": {
+          "x": 9.86,
+          "y": 6.48
+        }
+      }
+    },
+    "look_range": {
+      "lookX": [
+        -5,
+        5
+      ],
+      "lookY": [
+        -4,
+        4
+      ]
+    },
+    "mouth_changed_px": 280,
+    "physics": {
+      "max_segment_error_ratio": 0.00024,
+      "max_root_drift_px": 0.0,
+      "wind_blast_max_tip_disp_px": 251.68,
+      "wind_blast_changed_px": 38542,
+      "breeze_angles_deg": {
+        "back_hair_R": 14.91,
+        "back_hair_L": 14.94,
+        "cape_R": 15.85,
+        "cape_C": 15.08,
+        "cape_L": 15.15,
+        "bangs_side_R": 6.66,
+        "bangs_side_L": 5.6,
+        "gold_chain_R": 1.96,
+        "silk_ribbon_L": 38.31
+      },
+      "blast_angles_deg": {
+        "back_hair_R": 62.92,
+        "back_hair_L": 64.86,
+        "cape_R": 67.7,
+        "cape_C": 64.89,
+        "cape_L": 65.12,
+        "bangs_side_R": 46.35,
+        "bangs_side_L": 44.26,
+        "gold_chain_R": 36.66,
+        "silk_ribbon_L": 71.6
+      },
+      "hairdryer_target": "back_hair_R",
+      "hairdryer_aimed_disp_px": 51.01,
+      "hairdryer_away_disp_px": 0.38,
+      "mass_order": {
+        "breeze_heavy_max_deg": 1.95,
+        "breeze_light_min_deg": 6.09,
+        "breeze_heavy_mean_deg": 1.95,
+        "breeze_light_mean_deg": 15.57,
+        "breeze_metal_max_deg": 1.95
+      }
+    }
+  }
+}
