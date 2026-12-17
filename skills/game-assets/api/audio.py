@@ -106,6 +106,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ttp.add_argument("--text", required=True, help="Spoken line text.")
     ttp.add_argument("--voice-hint", default="", help="Optional brief voice hint.")
     ttp.add_argument("--language", default="zh", help="Language ISO code (default: zh).")
+    ttp.add_argument("--locale", default=None, help="Optional UI locale for voice_description (en|zh-CN|zh-TW|vi|ja).")
     add_common_execution_args(ttp, with_job_controls=False)
     ttp.set_defaults(handler=_handle_tts_prompt)
 
@@ -485,14 +486,17 @@ def _handle_tts(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]
 
 
 def _handle_tts_prompt(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "text": args.text,
+        "voice_hint": args.voice_hint,
+        "language": normalize_language(args.language, default="zh"),
+    }
+    if getattr(args, "locale", None):
+        body["locale"] = str(args.locale).strip()
     _, payload = client.request_json(
         "POST",
         "/api/v2/tts/polish-prompt",
-        json_body={
-            "text": args.text,
-            "voice_hint": args.voice_hint,
-            "language": normalize_language(args.language, default="zh"),
-        },
+        json_body=body,
         auth_required=True,
     )
     return payload

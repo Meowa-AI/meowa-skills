@@ -2668,7 +2668,10 @@
           "default": "zh",
           "choices": [
             "zh",
-            "en"
+            "en",
+            "zh-TW",
+            "vi",
+            "ja"
           ],
           "request_field": "language"
         },

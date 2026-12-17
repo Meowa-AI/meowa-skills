@@ -103,7 +103,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     upp.add_argument("--source", required=True, help="Source image path or V2 asset_id.")
     upp.add_argument("--prompt", default="", help="Optional direction or theme for upgrades.")
     upp.add_argument("--count", type=int, default=3, help="Number of variant prompts to draft (default: 3).")
-    upp.add_argument("--language", default="zh", help="Output language ISO code (zh|en|ja; default: zh).")
+    upp.add_argument("--language", default="zh", help="Output language (zh|en|zh-TW|vi|ja; zh is Simplified Chinese; default: zh).")
     add_common_execution_args(upp, with_job_controls=False)
     upp.set_defaults(handler=_handle_upgrade_prompts)
 

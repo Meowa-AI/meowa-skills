@@ -260,7 +260,7 @@ def _register_game_designer(subparsers: argparse._SubParsersAction) -> None:
     run.add_argument("--free-text", default=None, help="Free-text answer for ask_user_submission.")
     run.add_argument("--context-doc", default=None, help="Optional focused document path.")
     run.add_argument("--supersede", action=argparse.BooleanOptionalAction, default=False, help="Supersede active run.")
-    run.add_argument("--language", default=None, help="Response language ISO code (zh|en; omit on follow-up turns to keep thread setting).")
+    run.add_argument("--language", default=None, help="Response language (zh|en|zh-TW|vi|ja; omit on follow-up turns to keep thread setting).")
     run.add_argument("--quality", choices=("quick", "standard", "thorough"), default=None, help="Planning depth (quick|standard|thorough; omit on follow-up turns to keep thread setting).")
     run.add_argument("--budget-cap", type=int, choices=(50, 100, 200, 500), default=None, help="Tool budget cap credits (50|100|200|500; omit on follow-up turns to keep thread setting).")
     run.add_argument("--auto-execute-tools", action=argparse.BooleanOptionalAction, default=None, help="Auto-execute tools (omit on follow-up turns to keep thread setting).")
@@ -271,7 +271,7 @@ def _register_game_designer(subparsers: argparse._SubParsersAction) -> None:
     rep = sp.add_parser("replace", help="Replace a previous user message and re-run from that point.")
     rep.add_argument("--message-id", required=True, help="Message ID to replace.")
     rep.add_argument("--prompt", required=True, help="Replacement message prompt.")
-    rep.add_argument("--language", default=None, help="Optional response language override (zh|en; omit to keep thread setting).")
+    rep.add_argument("--language", default=None, help="Optional response language override (zh|en|zh-TW|vi|ja; omit to keep thread setting).")
     add_common_execution_args(rep, supports_quote=False)
     rep.set_defaults(handler=_handle_gd_replace)
 

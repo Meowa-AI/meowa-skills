@@ -109,7 +109,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     v2.add_argument("--audio-enabled", action=argparse.BooleanOptionalAction, default=False, help="Generate synchronized WAV audio (default: false).")
     v2.add_argument("--audio-description", default="", help="Optional brief description of main sound effect.")
     v2.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=None, help="Polish prompt via /v2/generate/polish-prompt before submitting (default: true; disabled automatically with --idempotency-key; pass --no-optimize-prompt to submit verbatim).")
-    v2.add_argument("--language", default="zh", help="Language ISO code for prompt optimization (default: zh).")
+    v2.add_argument("--language", default="zh", help="Prompt optimization output language (zh|en|zh-TW|vi|ja; default: zh).")
     v2.add_argument("--local-region", default="", help="Optional local_region JSON {x,y,width,height} or @file.")
     v2.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging or enqueuing (default: false).")
     v2.add_argument("--job-name", default="", help="Optional display label.")

@@ -41,7 +41,7 @@ python3 <skill-dir>/meowa.py anim v2 \
   --output-dir ./outputs/slash-v2
 ```
 
-- **Defaults:** 16 frames (`--frames 8|16|24|32` or explicit `--duration 1|2|3|4`, which overrides `--frames`; with `--last-frame` or `--local-region` defaults to 3s / 24 frames), `--style-mode pixel`, `--resolution 480p` (`480p|720p|1080p|1080p_full`), `--quality medium` for pixel / `standard` for hd (`standard|medium`), `--alpha-mode sharp` for pixel / `soft` for hd, `--remove-bg none`, `--bg-color '#00b140'` (default chroma-key green screen for easy cutout/keying when `--remove-bg none`; override with any `#RRGGBB` color when another backdrop is needed, and automatically switches to `#c6c6c6` when `--remove-bg standard|advanced` unless explicitly set), `--animation-mode loop` (`loop|non_loop`), `--language zh`.
+- **Defaults:** 16 frames (`--frames 8|16|24|32` or explicit `--duration 1|2|3|4`, which overrides `--frames`; with `--last-frame` or `--local-region` defaults to 3s / 24 frames), `--style-mode pixel`, `--resolution 480p` (`480p|720p|1080p|1080p_full`), `--quality medium` for pixel / `standard` for hd (`standard|medium`), `--alpha-mode sharp` for pixel / `soft` for hd, `--remove-bg none`, `--bg-color '#00b140'` (default chroma-key green screen for easy cutout/keying when `--remove-bg none`; override with any `#RRGGBB` color when another backdrop is needed, and automatically switches to `#c6c6c6` when `--remove-bg standard|advanced` unless explicitly set), `--animation-mode loop` (`loop|non_loop`), `--language zh` (`zh|en|zh-TW|vi|ja`).
 - **Large pixel quality note:** for larger pixel sprites (e.g. 256×256), lower resolutions like `480p`/`720p` may show minor pixel deformation; upgrade to `--resolution 1080p` or pair with AI repair / cutout refinement when final-grade fidelity is needed.
 - **First + Last frame:** pass `--last-frame ./end.png` (matching dimensions); backend forces `non_loop` because the last frame is the endpoint. Mutually exclusive with `--local-region`.
 - **Background removal:** unified 3-tier choice for both Pixel and HD (`--remove-bg none|standard|advanced`):
@@ -63,18 +63,18 @@ Animate only a sub-region of a static still image (`--local-region '{"x":64,"y":
 
 ## Omni-Reference Animation (`anim omni-ref`)
 
-For gameplay-verified motion transfer, see [../tutorials/frame-animation/mannequin-motion.md](../tutorials/frame-animation/mannequin-motion.md). Accepts 0–1 reference video (MP4 or animated GIF/WebP, `≤4.5s`, `≤32 MiB`) and 0–3 reference images (at least one media input). Reference slots in `--prompt` as `@视频 1` / `@图片 1..3` (or `@Video 1` / `@Image 1..3`):
+For gameplay-verified motion transfer, see [../tutorials/frame-animation/mannequin-motion.md](../tutorials/frame-animation/mannequin-motion.md). Accepts 0–1 reference video (MP4 or animated GIF/WebP, `≤4.5s`, `≤32 MiB`) and 0–3 reference images (at least one media input). Reference slots in `--prompt` as `@Video 1` / `@Image 1..3` (canonical in every language; legacy `@视频 1` / `@图片 1..3` are still accepted):
 
 ```bash
 # Optional prompt polish
 python3 <skill-dir>/meowa.py anim omni-ref-prompt \
   --ref-video ./motion.mp4 --ref-image ./hero.png \
-  --prompt "@图片 1 performs the exact motion of @视频 1" --language en
+  --prompt "@Image 1 performs the exact motion of @Video 1" --language en
 
 # Generate
 python3 <skill-dir>/meowa.py anim omni-ref \
   --ref-video ./motion.mp4 --ref-image ./hero.png \
-  --prompt "@图片 1 performs the exact motion of @视频 1" \
+  --prompt "@Image 1 performs the exact motion of @Video 1" \
   --style-mode pixel --resolution 480p --remove-bg none --bg-color '#00b140' \
   --output-dir ./outputs/omni
 ```
