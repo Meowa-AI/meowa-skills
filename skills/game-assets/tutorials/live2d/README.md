@@ -1,152 +1,152 @@
-# Live2D 混合分层与柔体物理制作指南（PNG + SVG + 自主切分）
+# Live2D Hybrid Layering & Soft-Body Physics Guide (PNG + SVG + Local Slicing)
 
-> **适用 / 原语 / 交付**：输入一张正面角色立绘（透明底 PNG 最佳，尺寸 `W×H`），串联 `tools layer-split`、`scripts/split-components.py`、纯矢量 SVG 五官与内置播放器/门禁，交付可离线交互预览（含一键导出分层 PSD 与便携 ZIP）的 Live2D 混合分层资产；不做帧动画（见 [../frame-animation/README.md](../frame-animation/README.md)）或 Spine 2D（见 [../../references/spine.md](../../references/spine.md)）。非 `.md` 文件读取边界遵循 [../../SKILL.md](../../SKILL.md)。
+> **Scope / Primitives / Deliverables:** Take one front-facing character illustration (transparent `W×H` PNG preferred) and chain `tools layer-split`, `scripts/split-components.py`, pure-vector SVG facial parts, and the bundled player/QA gates to deliver an offline interactive Live2D hybrid rig (`preview.html` with one-click layered PSD & portable ZIP export). Not for frame animation ([../frame-animation/README.md](../frame-animation/README.md)) or Spine 2D ([../../references/spine.md](../../references/spine.md)). Non-`.md` reading rules follow [../../SKILL.md](../../SKILL.md).
 >
-> **立即体验内置样例**：直接用浏览器打开 [examples/index.html](examples/index.html)（或 [examples/hybrid_showcase/preview.html](examples/hybrid_showcase/preview.html)），打开底部「吹风机」体验不同克重材质的物理差异（内置样例展示 `metal_chain` / `cape` / `long_hair` / `silk_ribbon` 4 档对比，引擎共支持 8 档材质），也可直接测试「导出 PSD」与「导出压缩包」。
+> **Try the bundled demo immediately:** Open [examples/index.html](examples/index.html) (or [examples/hybrid_showcase/preview.html](examples/hybrid_showcase/preview.html)) in a browser, switch on the bottom hairdryer toy to compare material weights (`metal_chain` / `cape` / `long_hair` / `silk_ribbon` out of 8 engine presets), and test **Export PSD** and **Export ZIP**.
 
 ---
 
-## 一、三轨混合分层原则
+## 1. Three-Track Hybrid Layering Strategy
 
-不要只靠单一工具硬拆，按部件特性组合三种手段：
+Combine three methods by part characteristics rather than forcing everything through one tool:
 
-1. **云端智能拆层 PNG（`meowa.py tools layer-split`）**：负责**存在遮挡补底（inpainting）的大面积质感部件**（后发、披风、围巾、身体、脸底、前发发簇、服饰、金属链条、手持道具），提取像素对齐的原生质感，再用内置 LBS 网格与柔体物理驱动。
-2. **纯矢量 SVG**：负责**高精密面部微件**（双眼七件套 `sclera/iris/highlight/lashes_upper/lashes_lower/brow` 与口型 `mouth_closed/mouth_open`，可选极细高光/呆毛），用路径插值眨眼与眼裂裁剪视线，避免贴图拉伸模糊；按真实 `zIndex` 与 PNG 交错叠放（例如 PNG 刘海压在 SVG 眉眼之前）。
-3. **模型视情况自主本地切分（`scripts/split-components.py` 或 Python 连通域/掩码）**：同一拆层输出里若包含互不接触的成对部件（如左右鬓发、双马尾、左右耳坠链、双丝带、双肩饰），或边界干净的无遮挡局部，直接本地按连通域/掩码切为独立 `W×H` 透明 PNG 并清理重叠残影——**零积分、像素无损**。
+1. **Cloud Universal Split PNG (`meowa.py tools layer-split`):** Extracts large textured parts requiring occlusion inpainting (back hair, cape, scarf, body, face base, bangs, outfit, metal chains, props) at pixel-aligned native fidelity for LBS mesh deformation and soft-body physics.
+2. **Pure-Vector SVG:** Renders precision facial parts (the 7-part eye rig `sclera/iris/highlight/lashes_upper/lashes_lower/brow` and `mouth_closed/mouth_open`, plus optional fine highlights/ahoge) with path-interpolated blinking and aperture-clipped gaze so textures never blur. Interleave with PNG layers by true `zIndex` (e.g., PNG bangs in front of SVG brows/eyes).
+3. **Local Slicing (`scripts/split-components.py` or Python connected components/masks):** When one split output contains disconnected paired parts (left/right sidelocks, twin tails, earrings, ribbons, shoulder trim) or clean non-occluded pieces, slice locally into full `W×H` transparent PNGs and clean overlap ghosts — **zero credits, pixel-lossless**.
 
-> **铁律**：绝不手写替代播放器动画 JS，也不做自动扫图绑骨；模型亲手编写 `rig.json`，再由 `tutorials/live2d/scripts/build_preview.py` 打包内置通用播放器。
+> **Hard rule:** Never write custom replacement player JS or auto-rigging image scanners. Author `rig.json` by hand and bundle the built-in universal player via `tutorials/live2d/scripts/build_preview.py`.
 
 ---
 
-## 二、五步流水线
+## 2. Five-Step Pipeline
 
-下文记 `<skill-dir>` 为 `game-assets` 技能目录，`<live2d-dir>` 为 `<skill-dir>/tutorials/live2d`，`<work>` 为中间工作目录，`<out>` 为角色交付目录（建议 `<work>/character`）。
+Below, `<skill-dir>` is the `game-assets` directory, `<live2d-dir>` is `<skill-dir>/tutorials/live2d`, `<work>` is your scratch workspace, and `<out>` is the character output folder (e.g. `<work>/character`).
 
 ```text
-1 量母图写 spec.json → 2 三轨混合分层（PNG + SVG + 本地切分）→ 3 手写 rig.json 柔体物理
-  → 4 build_preview.py 生成离线 preview.html（含 PSD/ZIP 导出）→ 5 check_rig.py 门禁验收与打包
+1. Measure master & write spec.json → 2. Three-track layering (PNG + SVG + local slice) → 3. Author rig.json soft-body physics
+  → 4. build_preview.py → offline preview.html (with PSD/ZIP export) → 5. check_rig.py QA gates & package
 ```
 
-### Step 1 · 分析母图与量测眼睛（`spec.json`）
+### Step 1 · Analyze Master & Measure Eyes (`spec.json`)
 
-1. 审视母图并规划部件清单与交错 `zIndex`（详见 [references/layering-contract.md](references/layering-contract.md)）。
-2. 用网格放大图精量双眼**可见**虹膜框 `iris_box` 与眼裂上下沿 `opening`（`R` = 角色右眼 = 画面左侧）：
+1. Inspect the master illustration and plan parts with interleaved `zIndex` ([references/layering-contract.md](references/layering-contract.md)).
+2. Measure each eye's **visible** `iris_box` and eyelid `opening` on a zoomed coordinate grid (`R` = character's right eye = viewer's left):
    ```bash
-   python3 <live2d-dir>/scripts/eye_grid.py --image <母图.png> --box x0 y0 x1 y1 --out <work>/eye_R.png
+   python3 <live2d-dir>/scripts/eye_grid.py --image <master.png> --box x0 y0 x1 y1 --out <work>/eye_R.png
    ```
-3. （可选）生成整图画布坐标网格并读取 `alpha_bbox`，方便手写骨骼点位：
+3. *(Optional)* Render a full-canvas coordinate grid and inspect `alpha_bbox` for placing bone chain points:
    ```bash
-   python3 <live2d-dir>/scripts/rig_grid.py --image <母图.png> --out <work>/rig_grid.png --step 50
+   python3 <live2d-dir>/scripts/rig_grid.py --image <master.png> --out <work>/rig_grid.png --step 50
    ```
-4. 写出 `<work>/spec.json`（格式见 [references/layering-contract.md](references/layering-contract.md) 与 [examples/hybrid_showcase/spec.json](examples/hybrid_showcase/spec.json)）。
+4. Write `<work>/spec.json` (format in [references/layering-contract.md](references/layering-contract.md) and [examples/hybrid_showcase/spec.json](examples/hybrid_showcase/spec.json)).
 
-### Step 2 · 三轨混合分层（智能拆层 + 自主切分 + SVG 五官）
+### Step 2 · Three-Track Hybrid Layering
 
-#### A. 云端智能拆层（`tools layer-split`）
-- **先查额度再估价**：提交付费任务前先核对余额并用 `--quote` 查价；任务超时只用 `poll` / `wait` 恢复原 `job_id`，**绝不重复提交**（更多拆层细节见 [../layer-split/character-layer-split.md](../layer-split/character-layer-split.md)）。
+#### A. Cloud Layer Split (`tools layer-split`)
+- **Check credits and quote first:** Check balance and `--quote` before submitting paid jobs; recover timeouts with `poll`/`wait` on the original `job_id`, **never resubmit** ([../layer-split/character-layer-split.md](../layer-split/character-layer-split.md)).
   ```bash
-  # 1) 查剩余额度（0 积分）
+  # 1) Check balance (0 credits)
   python3 <skill-dir>/meowa.py account credits
 
-  # 2) 万能拆层（由底到顶 2–6 层；透明角色第 0 层设 "role":"foreground"）
-  python3 <skill-dir>/meowa.py tools layer-split --source <母图.png> \
+  # 2) Universal split (2–6 layers bottom-to-top; set "role":"foreground" on layer 0 for transparent sources)
+  python3 <skill-dir>/meowa.py tools layer-split --source <master.png> \
     --layers @<work>/layers_pass1.json --style-mode hd --resolution 1K --quote
 
-  # 3) 局部高精拆层（--region 归一化框聚焦头部/发饰，集中分辨率预算）
-  python3 <skill-dir>/meowa.py tools layer-split --source <母图.png> \
+  # 3) Localized high-res split (--region normalized bbox focuses 1K budget on head/accessories)
+  python3 <skill-dir>/meowa.py tools layer-split --source <master.png> \
     --region 0.22,0.04,0.78,0.48 --layers @<work>/layers_head.json \
     --style-mode hd --resolution 1K --output-dir <work>/split_head
   ```
-- 超过 6 个 PNG 部件时分多轮拆分（优先基于母图配合 `--region` / `marks`，复杂子层最多再拆一级），每次 2–6 层；每层提示词写明保留项、排除项与被遮挡区补全。
-- **头发与头饰拆分经验**：
-  - **常规（默认推荐）**：先将刚性头饰（发冠/发夹/珍珠链）从头发中单独拆出避免随发丝拉伸；大块外轮廓后发留给 `back_hair`，前发按自然发簇拆 **3–5 撮**（如顶发底发、左/中/右刘海、左右鬓发）即可，配合独立骨链便能呈现自然层次。
-  - **进阶（可选）**：仅当角色前发极密或希望获得“一撮一撮”吹风分缕手感时，再对前发区域跑 1K `--region` 二次拆层（按 `final_outputs.json` 中的 `metadata.output_bbox` 无损回贴原画布，并清掉与鬓发的重叠残影），不必每张图都大规模碎拆。
-- **模型自主本地切分**：当某拆层包含互不接触的左右成对部件（如左右鬓发、双马尾、左右耳坠链、双丝带、双肩饰），直接调用免费脚本切分为紧裁剪子图，再按 `final_outputs.json` 中的 `components[].bbox` 回贴回 `W×H` 透明画布（`check_rig.py` 要求全部最终 PNG 与母图同尺寸）：
+- For >6 PNG parts, run multiple passes of 2–6 layers (prefer starting from the pristine master with `--region`/`marks`; allow at most one sub-layer split hop). Specify keep, exclude, and occluded inpainting in every prompt.
+- **Hair & headwear tips:**
+  - **Standard (recommended):** Separate rigid headwear (tiara/clips/pearl chains) from hair so it never stretches; keep outer back hair in `back_hair` and split front hair into **3–5 natural locks** (crown base, left/center/right bangs, left/right sidelocks) with independent bone chains.
+  - **Advanced (optional):** Only for ultra-dense bangs needing strand-by-strand wind separation, run one `1K` `--region` pass on the front-hair sub-layer, paste back to full canvas via `metadata.output_bbox` in `final_outputs.json`, and erase overlap ghosts against sidelocks.
+- **Local slicing (free):** Slice disconnected paired parts (sidelocks, twin tails, earrings, ribbons, shoulder ornaments) into tight crops and paste each back onto a full `W×H` transparent canvas using `components[].bbox` (`check_rig.py` requires all final PNGs to match master `W×H`):
   ```bash
-  python3 <skill-dir>/scripts/split-components.py <拆层图.png> --output-dir <work>/components
-  # split-components.py 输出紧裁剪 PNG + bbox，按 (bbox[0], bbox[1]) 贴回 W×H 透明画布：
+  python3 <skill-dir>/scripts/split-components.py <split_layer.png> --output-dir <work>/components
+  # Paste tight crops back onto full WxH transparent canvases using components[].bbox:
   python3 -c 'import json; from pathlib import Path; from PIL import Image
   m = json.loads(Path("<work>/components/final_outputs.json").read_text())
   for c in m["components"]:
-      canvas = Image.new("RGBA", tuple(m["source_size"]), (0, 0, 0, 0))
+      canvas = Image.new("RGBA", tuple(m["image_size"]), (0, 0, 0, 0))
       canvas.paste(Image.open(Path("<work>/components") / c["file"]), (c["bbox"][0], c["bbox"][1]))
       canvas.save(f"<out>/layers/{Path(c[\"file\"]).stem}.png")'
   ```
-- **仅在**被遮挡区补底不净或边缘需精修时，定向补用 `tools edit` / `tools remove-bg`；所有最终 PNG 须为完整画布尺寸 `W×H`（RGBA 透明背景）并存为 `<out>/layers/<id>.png`。
+- Use targeted `tools edit` / `tools remove-bg` **only** if an individual layer has dirty edges or incomplete occlusion fill. Save all final PNGs as full `W×H` transparent RGBA at `<out>/layers/<id>.png`.
 
-#### B. 精密五官 → 纯矢量 SVG
-- 必备面部部件：`face`（PNG 或 SVG）、`mouth_closed`、`mouth_open`，以及左右眼七件套 `sclera_R/L`、`iris_R/L`、`highlight_R/L`、`lashes_upper_R/L`、`lashes_lower_R/L`、`brow_R/L`；可选 `nose` 与细小高光/呆毛。
-- 每个 SVG 须为 `viewBox="0 0 W H"` 的纯矢量（禁止 `<image>`、`feImage`、`data:` 与任何外部 URL），放 `<out>/layers/<id>.svg`：
-  - 每侧定义一个 `<clipPath id="aperture_R">` / `aperture_L`（内含 `<path id="ap_R">` 或 `<ellipse id="ap_R">`），裁剪眼白、虹膜、高光；左右眼各自使用真实画布正坐标，**禁止**对 `aperture_L` / `gazeL` 套 `scale(-1 1)` 负缩放镜像；
-  - 虹膜与高光置入 `class="gazeR"` / `class="gazeL"` 组内，且虹膜画完整（被上睫毛遮住的部分也画出来），保证视线移动不露空；
-  - `mouth_open.svg` 不写内联 `display:none`，由播放器按 `mouth` 参数自动切换。
-- 在 `rig.json` 中按真实遮挡顺序安排 `zIndex`，使 PNG 刘海/鬓发自然压在 SVG 眉眼之上。
+#### B. Precision Facial Parts → Pure-Vector SVG
+- Required parts: `face` (PNG or SVG), `mouth_closed`, `mouth_open`, plus both 7-part eyes (`sclera_R/L`, `iris_R/L`, `highlight_R/L`, `lashes_upper_R/L`, `lashes_lower_R/L`, `brow_R/L`); optional `nose`, fine highlights, or ahoge.
+- Every SVG must declare `viewBox="0 0 W H"` and stay pure vector (zero `<image>`, `feImage`, `data:`, or external URLs) under `<out>/layers/<id>.svg`:
+  - Define `<clipPath id="aperture_R">` / `aperture_L` (wrapping `<path id="ap_R">` or `<ellipse id="ap_R">`) to clip sclera, iris, and highlight. Author both eyes in true positive canvas coordinates — **never** mirror `aperture_L`/`gazeL` with negative `scale(-1 1)`.
+  - Place iris and highlight inside `class="gazeR"` / `class="gazeL"` groups and draw the full iris (including the portion tucked under upper lashes) so downward gaze never exposes gaps.
+  - Never put inline `display:none` inside `mouth_open.svg`; the player toggles visibility via the `mouth` parameter.
+- Interleave `zIndex` in `rig.json` so PNG bangs/sidelocks naturally sit in front of SVG brows and eyes.
 
-#### C. 常见角色 Case 速查
+#### C. Common Character Archetype Reference
 
-| 常见类型 / 部件 | 分层与绑骨处理要点 |
+| Archetype / Part | Layering & Rigging Practice |
 |---|---|
-| **刚性头饰（发冠/发夹/礼帽/耳机/犄角）** | 从头发中单独拆出成层，挂 `group: "head"`、不挂柔体骨链，避免随发丝拉伸变形 |
-| **前发刘海与鬓发** | 常规拆 **3–5 撮**（进阶可用 `--region` 逐缕拆），保持默认 `"blendMode": "isolated"` 各自独立绑骨，不绑 `sheet` |
-| **双马尾 / 双鬓 / 左右耳坠与丝带** | 可先同层智能拆出，再用本地连通域切分为 `_R` / `_L` 独立层并独立绑骨，省积分且支持局部吹动 |
-| **宽披风 / 围巾 / 长裙 / 宽袖 / 宽后发** | 单图层布置 **2–4 条平行骨链**，设 `"blendMode": "sheet"` + 共享 `"sheetGroup"`，防止交叉翻面 |
-| **金属链条 / 珍珠坠 / 怀表链 vs 丝带 / 羽毛** | 严格按克重选材质：重质用 `metal_chain` / `heavy_tassel`，轻质用 `silk_ribbon` / `feather`，禁止金属选轻材质 |
-| **眼镜 / 面具 / 眼罩 / 半遮刘海** | 眼镜框/镜片放在眼部之上、前刘海之下且不套眼裂裁剪；被眼罩或刘海半遮的眼睛仍保持完整结构，由更高 `zIndex` 自然遮挡 |
-| **呆毛 / 弹性兽耳 / 翅膀 / 尾巴** | 呆毛与兽耳尖选 `antenna` 属 `head` 组；翅膀/尾巴置 `body` 底层（`zIndex` 低于身体）按材质选 `feather` / `long_hair` / `soft_cloth` |
-| **异色瞳 / 竖瞳 / 半眯眼 / 泪珠 / 特殊口型** | 在 SVG 眼嘴层直接精绘；半眯眼用 `apertureOpenPath` 严格贴合母图可见虹膜框 `iris_box` |
-| **像素风 vs 高清立绘** | 高清用 `--style-mode hd`；像素风用 `--style-mode pixel`，提示词写清保留连续 1px 不透明硬边轮廓 |
+| **Rigid headwear (tiara, clips, hat, headphones, horns)** | Split off from hair, assign `group: "head"`, attach **no** soft-body chain so it stays rigid |
+| **Front bangs & sidelocks** | Split into **3–5 locks** (or finer via `--region`); keep default `"blendMode": "isolated"` with individual bone chains — never bind bangs as `sheet` |
+| **Twin tails, sidelocks, paired earrings/ribbons** | Extract together in one split pass, then slice locally into `_R`/`_L` layers with independent chains |
+| **Wide cape, scarf, long skirt, wide sleeves, wide back hair** | Place **2–4 parallel bone chains** on one PNG with `"blendMode": "sheet"` + shared `"sheetGroup"` to prevent mesh foldover |
+| **Metal chains / pendants vs. ribbons / feathers** | Match physical mass: heavy parts use `metal_chain` / `heavy_tassel`; light parts use `silk_ribbon` / `feather` (never assign light presets to metal) |
+| **Glasses, masks, eyepatches, half-covered bangs** | Place glasses/lenses above eyes and below bangs without eye-aperture clipping; keep occluded eyes intact underneath higher `zIndex` layers |
+| **Ahoge, elastic animal ears, wings, tails** | Use `antenna` (`group: "head"`) for ahoge/ear tips; place wings/tails behind `body` (`zIndex` below body) with `feather`/`long_hair`/`soft_cloth` |
+| **Heterochromia, slit pupils, half-lidded eyes, tears, custom mouths** | Draw directly in SVG eye/mouth layers; fit `apertureOpenPath` strictly to visible `iris_box` on half-lidded eyes |
+| **Pixel art vs. HD illustration** | Use `--style-mode hd` for HD, `--style-mode pixel` for pixel art (explicitly preserve continuous 1px opaque outlines) |
 
-### Step 3 · 手写 `rig.json` 与克重准确的柔体物理
+### Step 3 · Author `rig.json` with Accurate Soft-Body Weights
 
-按 [references/rig-and-physics.md](references/rig-and-physics.md) 亲手编写 `<out>/rig.json`（v2 Schema），定义 `canvas`、`groups`、`parts`（`kind: "png" | "svg"`）、`eyes`、`mouth`、`chains` 与 `idle`。
+Write `<out>/rig.json` (v2 schema) per [references/rig-and-physics.md](references/rig-and-physics.md) defining `canvas`, `groups`, `parts` (`kind: "png" | "svg"`), `eyes`, `mouth`, `chains`, and `idle`.
 
-- **材质克重铁律**：8 档预设为 `metal_chain`、`heavy_tassel`、`cape`、`long_hair`、`soft_cloth`、`silk_ribbon`、`feather`、`antenna`。金属链条、金饰、重坠饰必须用 `metal_chain` 或 `heavy_tassel`。
-- （可选只读核查）叠加骨链与胶囊影响半径到单层 PNG 上肉眼确认：
+- **Material mass rule:** The 8 presets are `metal_chain`, `heavy_tassel`, `cape`, `long_hair`, `soft_cloth`, `silk_ribbon`, `feather`, and `antenna`. Metal chains, gold ornaments, and heavy pendants must use `metal_chain` or `heavy_tassel`.
+- *(Optional visual check)* Overlay chains and capsule influence radii on a layer PNG:
   ```bash
   python3 <live2d-dir>/scripts/rig_grid.py --image <out>/layers/cape_back.png --rig <out>/rig.json --part cape_back --out <work>/rig_check_cape.png
   ```
 
-### Step 4 · 构建离线预览（内置 PSD & 压缩包一键导出）
+### Step 4 · Build Offline Preview (Bundled PSD & ZIP Export)
 
 ```bash
-python3 <live2d-dir>/scripts/build_preview.py --dir <out> [--title "<角色名>"]
+python3 <live2d-dir>/scripts/build_preview.py --dir <out> [--title "<Character Name>"]
 ```
 
-- 纯 Python 3 标准库即可运行，生成 100% 离线单文件 `<out>/preview.html`（直接 `file://` 打开，零外部请求）。
-- 内置通用播放器包含：
-  - 交互式可拖拽/调角/5 档风力**吹风机玩具**、自然微风、鼠标视线跟随、眨眼/张嘴开关、骨骼与三角网格调试视图与中英文切换；
-  - **导出 PSD**：纯浏览器离线生成标准 8-bit RGB（内嵌 sRGB ICC 配置）分层 `.psd`（PackBits RLE 压缩、每层紧凑边界、`mouth_open` 默认隐藏、`iris`/`highlight` 保留完整未裁切虹膜像素并以 Photoshop 剪贴蒙版附着于不透明 `sclera`）。在 Photoshop / Photopea / CLIP STUDIO PAINT 中可直接打开编辑；导入 **Live2D Cubism Editor** 后，在检视器中将 `sclera_R/L` 对应 ArtMesh 的 ID（可先重命名或直接复制其 `ArtMeshN` ID）填入 `iris_R/L`、`highlight_R/L` 的 Clipping ID 即可完整驱动视线（不会因静态裁切导致下看露空）；
-  - **导出压缩包（ZIP）**：纯浏览器离线打包 `rig.json`（`parts[].file` 与归档路径严格一致）、全部原始 `layers/*.{png,svg}`、`manifest.json`（含完整 8 档 `materialPresets` 物理参数）与 `README.md`（附共享 `<defs>` / `clipBy` / `mouth_open` 外部渲染规范），可直接用于其他游戏引擎或外部渲染器。
+- Uses **Python 3 stdlib only** to emit a 100% offline single-file `<out>/preview.html` (opens via `file://` with zero network calls).
+- Built-in player features:
+  - Draggable/aimable 5-speed **hairdryer toy**, ambient breeze, mouse gaze tracking, blink/mouth toggles, bone & triangle-mesh debug overlays, and EN/ZH UI toggle.
+  - **Export PSD:** Pure client-side standard 8-bit RGB layered `.psd` (embedded sRGB ICC profile, PackBits RLE, tight layer bounds, `mouth_open` hidden by default, full unclipped `iris`/`highlight` pixels clipped via Photoshop clipping masks onto opaque `sclera`). Opens directly in Photoshop / Photopea / CLIP STUDIO PAINT; in **Live2D Cubism Editor**, assign each `sclera_R/L` ArtMesh ID as the Clipping ID on `iris_R/L` and `highlight_R/L` for gap-free gaze tracking.
+  - **Export ZIP:** Pure client-side archive containing `rig.json` (`parts[].file` matching archive paths), raw `layers/*.{png,svg}`, `manifest.json` (with all 8 `materialPresets` parameters), and `README.md` (documenting shared `<defs>`, `clipBy`, and `mouth_open` rendering rules) for external engines.
 
-### Step 5 · 浏览器门禁验收与打包（`check_rig.py`）
+### Step 5 · Browser QA Gates & Packaging (`check_rig.py`)
 
-先在 `<out>/notes.md` 写好初版部件清单（`files` 门禁会校验它存在），再运行完整门禁：
+Create an initial `<out>/notes.md` part list first (checked by the `files` gate), then run all QA gates:
 
 ```bash
 python3 <live2d-dir>/scripts/check_rig.py \
-  --dir <out> --master <母图.png> --spec <work>/spec.json --qa <work>/qa
+  --dir <out> --master <master.png> --spec <work>/spec.json --qa <work>/qa
 ```
 
-- 必看验收产物：`qa/report.json`、`qa/board_compare.png`、`qa/board_eye_R.png`、`qa/board_eye_L.png`、`qa/board_physics.png`。
-- 任一项 FAIL 或肉眼发现错层/眼形偏差/物理失真，回到 Step 2/3 修正 → 重跑 `build_preview.py` → 重跑 `check_rig.py` 直至全部 PASS（禁止放宽阈值或改 `spec.json` 迁就画稿）。
-- 全部通过后补全 `<out>/notes.md` 的眼部与物理实测摘要，加 `--package` 输出交付 ZIP：
+- Inspect required outputs: `qa/report.json`, `qa/board_compare.png`, `qa/board_eye_R.png`, `qa/board_eye_L.png`, `qa/board_physics.png`.
+- On any FAIL or visual layering/eye/physics defect, fix in Step 2/3 → re-run `build_preview.py` → re-run `check_rig.py` until all gates PASS (never loosen thresholds or alter `spec.json` to match flawed art).
+- Once passing, add the eye and physics QA summary to `<out>/notes.md` and package the delivery ZIP:
   ```bash
   python3 <live2d-dir>/scripts/check_rig.py \
-    --dir <out> --master <母图.png> --spec <work>/spec.json --qa <work>/qa \
-    --package <交付目录>/<角色>-live2d.zip
+    --dir <out> --master <master.png> --spec <work>/spec.json --qa <work>/qa \
+    --package <delivery_dir>/<character>-live2d.zip
   ```
 
 ---
 
-## 三、本地依赖说明
+## 3. Local Dependencies
 
-- **`build_preview.py`**：仅需 **Python 3 标准库**（零额外安装）。
-- **`eye_grid.py` / `rig_grid.py`**：Python 3 + `Pillow` + `numpy`。
-- **`scripts/player/test_physics.mjs`**：仅需 **Node.js 18+**（运行 `node --test <live2d-dir>/scripts/player/test_physics.mjs`）。
-- **`check_rig.py` 浏览器门禁**：Python 3（`numpy`、`Pillow`）+ **Node.js 20+**（锁定的 `playwright-core 1.65.2` 要求 `>=20`）+ 本机 Chrome/Chromium（可通过 `CATGEN_CHROME` 指定路径）。**请将无头驱动安装到技能目录外的缓存目录**（切勿在 `<skill-dir>` 内运行 `npm ci`，避免 `node_modules` 混入技能目录）：
+- **`build_preview.py`:** **Python 3 stdlib only** (zero installs).
+- **`eye_grid.py` / `rig_grid.py`:** Python 3 + `Pillow` + `numpy`.
+- **`scripts/player/test_physics.mjs`:** **Node.js 18+** (`node --test <live2d-dir>/scripts/player/test_physics.mjs`).
+- **`check_rig.py` browser gates:** Python 3 (`numpy`, `Pillow`) + **Node.js 20+** (required by pinned `playwright-core 1.65.2`) + local Chrome/Chromium (override via `CATGEN_CHROME`). **Install Playwright outside `<skill-dir>`** (never run `npm ci` inside `<skill-dir>` to avoid creating `node_modules/` in the skill package):
   ```bash
   mkdir -p ~/.cache/meowa-live2d-qa
   cp <live2d-dir>/scripts/qa/package.json <live2d-dir>/scripts/qa/package-lock.json ~/.cache/meowa-live2d-qa/
   npm --prefix ~/.cache/meowa-live2d-qa ci
   ```
-  `check_rig.py` 默认按 `$MEOWA_LIVE2D_QA_DIR` → `~/.cache/meowa-live2d-qa` 顺序查找，也可通过 `--qa-node-dir <dir>` 显式指定。
+  `check_rig.py` searches `$MEOWA_LIVE2D_QA_DIR`, then `~/.cache/meowa-live2d-qa`, or an explicit `--qa-node-dir <dir>`.

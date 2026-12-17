@@ -1,45 +1,45 @@
-# 高清图像转像素
+# HD-to-Pixel Conversion
 
-先确定素材用途、目标宽高、数量和必须保留的设计特征。高清图转像素主要有两条参考路线：**像素模板（`pixel template-generate --ref`）** 适合批量转化（模板最大可达 `512px`，足以覆盖绝大多数场景），画风会向**模板自身**靠拢；**精确像素（`pixel exact-size --ref`）** 可精确指定目标分辨率，画风通常**更靠近原图**。做小尺寸角色时，画布比例要能容纳角色和装备；做立绘、场景或资产包时，可以给构图留更大的空间。
+Define asset purpose, target dimensions, batch count, and must-keep design features first. Two main reference routes convert HD art to pixel art: **Pixel Templates (`pixel template-generate --ref`)** excel at batch conversion (up to `512px`, covering almost all game needs) and pull outputs toward the **template's house style**; **Exact-Size Pixel (`pixel exact-size --ref`)** hits custom exact dimensions and stays **closer to the original artwork**. Size the canvas to fit character gear for small sprites, or leave extra framing for portraits, scenes, and packs.
 
-## 精确像素化的参考图
+## Preparing References for Exact-Size Pixelation
 
-已有高清设计且希望在指定尺寸上保留角色特色时，优先用精确像素化（`pixel exact-size`）。建议先把原图改绘成类似 3D 模型渲染的高清图，尤其是原图已经带有明显的像素风格时。已有合适的 3D 风格参考时，直接用它。
+When you have an approved HD design and want to preserve character identity at exact dimensions, use `pixel exact-size`. Redrawing the source into a clean **3D-rendered HD style** first markedly improves results — especially if the source already looks loosely pixel-styled. If you already have a clean 3D-style render, use it directly.
 
-用「通用生成」（`image generate`）上传原图，选 `image-2.5`、`1K`、`--quality standard`，画幅选和原图接近的比例（例如竖版角色用 `3:4` 或 `9:16`；提交前用 `--quote` 确认实时积分）。提示词可以直接写「将这个角色改为 3D 高清风格，保持白色背景。」
+Upload the source to `image generate` (`--model image-2.5 --resolution 1K --quality standard`, matching aspect ratio such as `3:4` or `9:16`; verify cost with `--quote`) with a prompt like: *"Redraw this character in clean 3D HD render style on a plain white background."*
 
-高清像素风参考已经有明显的方块、像素轮廓和网格，模型容易照着抄。原图的比例和像素网格与目标尺寸不匹配时，即使沿用原图边缘，也很难在新网格上排准。3D 渲染风格能提供清楚的体块、轮廓和配色，让模型在目标网格上重新组织像素。
+Pseudo-pixel references already contain uneven blocks and grids that models try to copy verbatim; when source proportions do not match the target grid, pixels misalign. A clean 3D render gives clear forms, silhouette, and colors so the model can rebuild pixels cleanly on the target grid.
 
-网页的「精确像素生成」上传参考图后可开启「强力像素化」，由工作流先把参考图重绘成高清 3D 风格再像素化，CLI 对应 `--strong-mode`。需要先确认 3D 转绘有没有改动造型时，用上面的两步做法，验收 3D 图后再送入精确像素生成。
+On the web UI, "Exact-Size Pixel" includes a "Strong Pixelation" toggle that performs this HD 3D redraw automatically — pass `--strong-mode` in CLI. When you want to inspect the 3D intermediate before pixelating, run the two-step flow above instead.
 
-- **按目标尺寸选模型：** `<96px`（如 `32×64`、`48×48`、`64×64`）时**不建议开启 `nano-banana-3`**，优先用默认 `nano-banana` 或 `image-2.5`；面积 `>96×96` 时再优先使用 `--model nano-banana-3`（支持免费原生 `--remove-bg standard`，不支持 `advanced`）。
-- **按主体选画布：** 九头身站姿硬塞进 `64×64` 时，角色会很窄，脸和装备只能分到很少的像素，可能变矮或直接变成看不出轮廓的马赛克。高瘦角色可用 `32×64` 减少横向留白；脸和装备需要更多像素时，再试 `64×96`。
-- **按尺寸取舍细节：** `32px` 或 `48px` 级别的角色出现外观简化很正常。优先保住一眼能认出的轮廓、主色和装备，合并发丝、褶皱和零碎高光。关键细节仍不可读时，简化 3D 参考或在交付规格允许时提高目标尺寸。
-- **检查实际成品：** 查看文件宽高、主体比例、裁切和关键特征。用最近邻整数倍放大检查像素边缘，并按实际游戏尺寸判断可读性。
+- **Pick `--model` by target size:** Below `96px` (e.g., `32×64`, `48×48`, `64×64`), **avoid `nano-banana-3`** and use default `nano-banana` or `image-2.5`. Above `96×96` area, prefer `--model nano-banana-3` (free native `--remove-bg standard`; `advanced` is unsupported).
+- **Match canvas aspect ratio to the subject:** Cramming a tall realistic figure into `64×64` leaves too few horizontal pixels for the face and gear, causing squashing or unreadable noise. Use `32×64` for slim tall characters, or step up to `64×96` when facial/gear readability needs more room.
+- **Accept simplification at small sizes:** At `32px` or `48px`, detail reduction is expected. Protect readable silhouette, primary colors, and signature gear; merge stray hair strands, cloth folds, and micro-highlights. If key features remain unreadable, simplify the 3D reference or increase target dimensions.
+- **Inspect the actual output:** Check file dimensions, proportions, cropping, and signature features at nearest-neighbor integer zoom, then evaluate readability at true in-game scale.
 
-例如，使用已确认的 3D 风格参考，以 `32×64` 为目标重绘高瘦角色（`<skill-dir>` 为本 Skill 所在目录）：
+Example — redrawing an approved 3D reference to an exact `32×64` slim sprite:
 
 ```bash
 python3 <skill-dir>/meowa.py pixel exact-size \
   --ref ./knight-3d.png \
   --width 32 --height 64 \
-  --prompt "将骑士重绘为像素角色，保留全身姿势、银甲轮廓和红披风，用简洁色块表现盔甲。" \
+  --prompt "Redraw the knight as a pixel-art sprite preserving full-body pose, silver armor silhouette, and red cape in clean color blocks." \
   --output-dir ./outputs/knight-32x64
 ```
 
-## 四种生成方式怎么选
+## Choosing Among the Four Pixel Generation Routes
 
-| 功能 | 适合什么 | 尺寸和还原度的取舍 |
+| Route | Best For | Size & Fidelity Tradeoff |
 |---|---|---|
-| 通用生成＋完美像素化 | 先用 `image generate` 指定像素风格，再用 `pixel pixelate` 清理像素网格。适合重视画面和造型还原的单张图。 | 完美像素化最接近它接收的像素风图，但算法自动检测网格，成品宽高无法事先指定，通常偏大，同批素材难统一尺寸。 |
-| 精确像素生成 | 用 `pixel exact-size` 自定义目标宽高，把单个高清设计重绘为像素素材。配合 3D 风格参考更易还原原设计特征；`<96px` 不建议开 `nano-banana-3`，面积 `>96×96` 推荐 `--model nano-banana-3`。 | 宽高可在 `8..512` 范围内精确指定，画风**更靠近原图**；画布比例和可用像素决定可保留细节，成品主体可能小于画布，需核对实际尺寸与造型。 |
-| 像素模板生成 | 用 `pixel templates` 查表后用 `pixel template-generate`（可带 `--ref`）按模板批量生成或批量转像素。含常规小尺寸模板、大尺寸 `large_*`/`xlarge_*`（最大可到 `512px`，覆盖绝大多数场景）、怪物 `monster_*` 及 `--model nano-banana-3` V2 自适应原生透明网格模板（支持 `--target-count`）。 | 批量输出与尺寸最稳定（尺寸随所选模板），画风与**模板自身**高度一致；模板会影响头身比和画风，原图风格还原度低于精确像素。预设不匹配时可在网页创建自定义像素模板。 |
-| 像素自由画布生成 | 用 `pixel general` 自由构图（支持 `--view standard\|top-down\|isometric` 与可选 `--model`），适合大场景、角色概念和自由拼排。 | 对参考风格还原和构图自由度高，但单个素材的像素尺寸不如模板或精确像素严格固定。 |
+| `image generate` + `pixel pixelate` | Generate pixel-styled artwork freely, then snap to a clean grid. Best for single illustrations prioritizing composition and design fidelity. | Closely preserves the generated look, but grid size is auto-detected (not user-specified), usually larger, and hard to standardize across a batch. |
+| `pixel exact-size` | Redraw a single HD design to exact `W×H` (`8..512`). Pairs well with a 3D reference; avoid `nano-banana-3` `<96px`, prefer it `>96×96`. | Exact dimensions and **closer to source style**; canvas ratio and pixel budget cap detail, and the subject may occupy less than full canvas — always verify output. |
+| `pixel template-generate` | Check `pixel templates` first, then batch-generate or batch-convert with `--ref`. Includes standard sprites, large `large_*`/`xlarge_*` (up to `512px`), `monster_*`, and `--model nano-banana-3` Pixel V2 adaptive transparent grids (`--target-count`). | Most consistent batch count and sizing; style aligns closely to the **template** (affects proportions/style more than `pixel exact-size`). Create custom web templates if no preset fits. |
+| `pixel general` | Freeform pixel canvas (`--view standard\|top-down\|isometric`, optional `--model`) for large scenes, concepts, and loose layouts. | High compositional freedom and reference fidelity, but individual sprite dimensions are not strictly locked. |
 
-模板、精确像素和自由画布的输出已经过像素化，**不要**再串联 `pixel pixelate`。完整命令参数见 [../references/pixel-and-hd-assets.md](../references/pixel-and-hd-assets.md)。
+Outputs from templates, exact-size, and freeform pixel generation are already pixel-aligned — **never** chain `pixel pixelate` afterward. Full CLI parameters live in [../references/pixel-and-hd-assets.md](../references/pixel-and-hd-assets.md).
 
-## 生产和日常使用
+## Production vs. Exploratory Usage
 
-- **生产素材有自己的风格要求：** 先用精确像素化把代表性设计做成已验收的像素参考。需要固定单元尺寸和批量数量时，用参考在网页制作自定义模板再走模板生成；要沿用一套风格做同系列变体，使用 [素材克隆](../references/image-tools.md#clone-assets-tools-clone)（`meowa.py tools clone --style-mode pixel`）。
-- **生产素材对风格要求较宽松：** 先用 `meowa.py pixel templates`（含 `--category large`）挑选尺寸与数量契合的模板。
-- **日常做表情包或随手试造型：** 用 `image generate` 指定像素风格，再做 `pixel pixelate`；想尝试自由像素构图时用 `pixel general`。
+- **Production with a custom house style:** Build approved baseline sprites with `pixel exact-size` first. For locked cell sizes and large batches, save a custom web template and run `pixel template-generate`; for style-matched variants, use [Clone Assets](../references/image-tools.md#clone-assets-tools-clone) (`meowa.py tools clone --style-mode pixel`).
+- **Production with flexible style:** Browse `meowa.py pixel templates` (including `--category large`) and pick a preset matching your size and batch count.
+- **Quick exploration or stickers:** Use `image generate` in pixel style followed by `pixel pixelate`, or draft freely with `pixel general`.

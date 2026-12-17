@@ -1,37 +1,37 @@
-# 让大型静态像素图动起来
+# Large Pixel Still Cutout Animation
 
-大型角色、怪物和载具细节多，适合把原画拆成透明图层：固定部分沿用原画，活动部分复用原画零件制作动态并逐帧修线，再按遮挡关系叠回。
+Detailed oversized pixel characters, bosses, and vehicles animate cleanest by splitting into transparent layers: keep static structures verbatim from the source art, animate moving parts from original art pieces with frame-by-frame pixel line repair, and composite back in depth order.
 
-## 四条铁律
+## Four Iron Rules
 
-1. **优先万能拆分，拆不出来才手切或补画。** 只要存在遮挡（多足、齿轮、挂件等）且可用 Meowa 云端工具，**优先用 `meowa.py tools layer-split --style-mode pixel` 拆到纯透明层**（更易完整保留外轮廓并自动补全底图）；只有拆不出来或需分单件细关节时，才在透明层上做手工切分或补画。严禁偷懒拿单条腿镜像/拉伸硬凑多条腿，也严禁拿几何图元重画原画机械和纹理。
-2. **全程最近邻采样，禁止前向噪点。** 缩放、旋转、仿射、导出只用最近邻（`NEAREST`），严禁 `BILINEAR`/`BICUBIC`/`LANCZOS` 等插值导致发糊或半透明毛边；柔软部件（旗帜/衣物/软管）严禁逐像素前向映射 `putpixel`（取整会产生 1px 裂纹空洞和闪烁噪点）。
-3. **所有手工断面、补画与重绘必须放大看，并 0° 拼回核对。** 手工切关节须顺结构轮廓切、留覆盖余量收进圆形关节帽内，严禁矩形框或直边横切；切完立刻最近邻放大看每个断面（切深浅背景），并按原位拼回原图核对确认**不丢像素、无直切横线、无残边**再进动画。
-4. **线条修复是必选项，裸旋转结果严禁直接当成品。** 像素零件经最近邻旋转/变形后只是草稿，**必须逐帧做像素级线条修复**——用原画轮廓色补齐断裂的 1px 外轮廓、削掉 L 型双像素锯齿重边和孤立毛刺、理顺内部细线与明暗。**优先先做 8–16 帧紧凑循环给用户预览确认**，保证每帧都能 4× 放大真修线、真验轮廓闭环，不要盲目堆 32 帧裸旋转。
+1. **Split via `tools layer-split` first; hand-cut or repaint only what cannot be split.** Whenever overlapping limbs, gears, or hanging parts exist, run `meowa.py tools layer-split --style-mode pixel` first to preserve outlines and auto-inpaint occluded base art. Only hand-cut fine joints on already-transparent layers — never mirror/stretch one leg to fake multiple legs, and never redraw pixel machinery with crude geometric primitives.
+2. **Strict nearest-neighbor everywhere; zero forward-mapping holes.** Every scale, rotation, affine transform, and export must use `NEAREST` (never `BILINEAR`/`BICUBIC`/`LANCZOS`). For flexible parts (banners, cloth, hoses), never use forward per-pixel `putpixel` mapping, which creates 1px cracks and flickering noise.
+3. **Inspect every hand-cut seam and repaint at zoom and verify at 0° reassembly.** Cut joints along natural structural contours with overlap tucked inside circular joint caps — never slice straight rectangular cuts. Immediately inspect every seam at nearest-neighbor zoom on light/dark backgrounds and reassemble at 0° over the original to confirm **zero lost pixels, zero flat cut lines, and zero edge debris** before animating.
+4. **Pixel-level line repair is mandatory — never deliver raw rotated drafts.** Nearest-neighbor rotation produces drafts only. Every frame **must** undergo pixel line repair: reconnect broken 1px outlines in the original outline color, trim L-shaped double-pixel jaggies and stray spurs, and smooth interior shading. **Build a tight 8–16 frame loop first for user preview** so every frame gets real 4× line repair and closed-outline verification instead of dumping 32 raw rotated frames.
 
-## 动手前：清点部件与定规格
+## Before Starting: Part Inventory & Spec
 
-- **清点可动部件。** 放大看清原图，先列出**主动部件**（四肢、躯干、齿轮等）、**次级摆件**（旗帜、彩旗、吊灯、衣物、软管等）、**粒子特效**（火焰、烟雾等）和**静止底图**，定好重心、遮挡层级与转轴，再调工具。
-- **定规格与原图。** 沿用项目规范；缺关键信息时先确认动作幅度、是否循环、时长、帧率（大尺寸厚重角色优先 8–16 帧）与交付格式，按最大动作范围留足画布边距。需新画大尺寸像素原图时，见 [Meowa 像素图生成](../../references/pixel-and-hd-assets.md) 的 V2 大尺寸模板（如 `xlarge_2_1`）。
+- **Inventory moving parts:** Inspect the source at zoom and separate **primary movers** (limbs, torso, gears), **secondary follow-through** (flags, lanterns, cloth, hoses), **VFX particles** (flames, smoke), and **static base**, locking pivot points, depth order, and center of mass.
+- **Lock spec & source:** Follow project specs or confirm motion amplitude, loop, duration, frame rate (prefer 8–16 frames for heavy large sprites), delivery formats, and max-reach canvas margins. To generate a new oversized pixel master, use Pixel V2 large templates (e.g., `xlarge_2_1`) in [Pixel and HD Assets](../../references/pixel-and-hd-assets.md).
 
-## 1. 云端拆层、动作参考与断面检查
+## 1. Cloud Layer Split, Motion Reference & Seam QA
 
-1. **云端万能拆分（小摆件搭车拆）。** 优先用 `meowa.py tools layer-split --style-mode pixel`（[角色拆分](../layer-split/character-layer-split.md) / [地图拆分](../layer-split/map-layer-split.md)）把前后遮挡部件与底图拆到独立透明层。**透明底原图拆层时，第 0 层须设 `"role":"foreground"` 并写清主体底图（如去掉活动部件后的完整主体），不要留空 `{}` 当背景**（留空会生成纯色白底浪费一层）。单次最多 6 层，可把**互不重叠的小摆件（如多组旗帜、吊灯、衣物）合并到一层搭车拆出**，返回后再用 `scripts/split-components.py` 或按位置分单件。
-2. **云端动作参考（可选）。** 复杂步态或动作可用 `meowa.py anim v2`（如 `720p`）生成参考，提取步态相位、重心起伏和抬脚高度。默认输出绿幕（`--remove-bg none`、`#00b140`），省积分且方便抠图，需其他背景用 `--bg-color` 设定；大尺寸像素动画出现局部变形属正常，追求更高云端画质可选 `1080p` 或 AI 修复。
-3. **先等云端返回并原位核对后再开工。** 提交拆层或动作参考后，**必须等结果返回、最近邻放大审图并按原位叠回核对可见轮廓**，再基于拆层底图与零件制作，不抢跑手切底图或提前重画。
-4. **透明层细拆、补画与 0° 核对。** 仅对拆不出来的细关节在纯透明层上顺结构轮廓二次切分（圆形关节帽只保留贴合圆周的像素，不带邻段直边），补全极限姿势会露出的缺口；**所有手工切开的断面、补画与重绘局部立刻最近邻放大并 0° 拼回原图核对**，确认外轮廓零丢失、无平直横线、无残边再进下一步。
+1. **Cloud Universal Split (batch non-overlapping props):** Run `meowa.py tools layer-split --style-mode pixel` ([Character Layer Split](../layer-split/character-layer-split.md) / [Map Layer Split](../layer-split/map-layer-split.md)) to isolate overlapping parts and the clean base. **On transparent sources, set Layer 0 to `"role": "foreground"` describing the clean static base — never leave `{}` as a background** (wastes a layer on solid white). Up to 6 layers per run; group disconnected small props (banners, lanterns, cloth) onto one layer and slice them with `scripts/split-components.py`.
+2. **Optional cloud motion reference:** For complex gaits, run `meowa.py anim v2` (e.g. `720p`, default `#00b140` green screen with `--remove-bg none`) to extract stride phases, body bob, and foot lift. Minor deformation on large pixel stills is expected; step up to `1080p` or AI repair if higher cloud fidelity is needed.
+3. **Wait for cloud outputs and verify in place before starting:** Always wait for split/reference jobs, inspect at nearest-neighbor zoom, and overlay onto the source before beginning animation — never pre-cut the raw source early.
+4. **Fine joint cuts, gap fills & 0° check:** Hand-slice remaining joints along contours on transparent layers (round joint caps follow the arc with no flat neighbor edges), fill gaps exposed at extreme poses, and verify every cut/patch at zoom and 0° reassembly.
 
-## 2. 制作动态与强制逐帧修线
+## 2. Animate & Enforce Per-Frame Line Repair
 
-先连播关键姿势确认重心与节奏，再补中间帧、次级摆动和粒子（不同层可用不同节奏）。
+Play back key poses first to lock weight and timing, then fill in-betweens, secondary motion, and particles (layers may run on independent rhythms).
 
-- **整体与刚体旋转。** 先定主体起伏与重心，承重落地的脚不能打滑。刚性机械肢体保持原画长度与刚体结构（每帧从原图层做最近邻旋转，可整数倍放大旋转后再最近邻缩回），不靠非刚性拉伸或镜像单腿凑数。
-- **次级摆动与真动态粒子。** 柔软部件根部跟紧连接点、末端滞后回弹，采用逆向最近邻映射、整行/整列像素错位或逐帧手绘，并擦净底图切口残边；火焰画独立伸缩分叉轮廓帧（不只调亮度），烟雾沿用原画笔触连续移动消散，错开相位防闪烁。
-- **强制逐帧修线与关节复查。** 每一帧所有旋转、弯曲、补画部件都必须经过像素修线工序：用原画轮廓色补齐断裂的 1px 外轮廓、清理双像素锯齿重边和孤立亮点、修顺内部纹理与高光。在最大弯曲与伸直帧 4× 放大检查每个关节（髋部、膝盖、脚根/脚踝）与跨层绳管，确保外轮廓闭环连续、无直切横线、断层或穿插。
+- **Body bob & rigid rotation:** Lock vertical body weight first; planted feet must not slide. Keep rigid mechanical limbs at true original length by rotating each frame directly from the pristine part layer (optional integer upscale → nearest-neighbor rotate → nearest-neighbor downscale) — never stretch or mirror-clone legs.
+- **Secondary follow-through & genuine particle motion:** Anchor soft part roots to attachment points with trailing tips using inverse nearest-neighbor mapping, whole-row/column pixel shifts, or hand-drawn frames, cleaning any base cut remnants. Draw real flickering silhouettes for flames (not brightness pulsing) and continuous drifting/dissipating smoke matching source brushwork with staggered phases.
+- **Mandatory per-frame line repair & joint review:** Repair every rotated, bent, or repainted piece on every frame — close broken 1px outlines in original outline colors, strip double-pixel jaggies and stray dots, and restore crisp highlights. Inspect hips, knees, ankles, and hoses at 4× zoom on peak-bend and peak-extension frames for closed outlines and zero flat seams or clipping.
 
-## 3. 视觉还原验收与导出
+## 3. Fidelity QA & Dual Export
 
-按远近顺序叠回各层，所有帧统一画布与对齐基准（避免逐帧裁边抖动）。
+Composite layers back-to-front on one shared canvas and anchor across all frames (no per-frame cropping).
 
-- **视觉还原验收。** 先按原速回放，再把**原图与关键帧、旋转后的关节/外轮廓及所有重绘局部并排放大 4×**逐项核对：零件边缘是否完整还原原图、原画色外轮廓是否连续无断线、关节与脚根有无平直横线、次级部件是否都有真实动态、循环首尾是否自然（循环不重复追加首帧）。
-- **双份导出与解码核对。** 从同一组完整帧导出透明无损 WebP（需兼容用 GIF）和透明 PNG 精灵表（等格排列并注明单帧尺寸、行列、帧数、帧率和对齐点），重新打开动图并按格回放精灵表，核对像素、透明度、帧序与时长。详见[动画导出](animation-export.md)。
+- **Fidelity QA:** Watch at real speed, then compare **source vs. keyframes, rotated joints/outlines, and every repainted region side-by-side at 4× zoom**: verify intact part edges, continuous source-color outlines, zero flat cut lines on joints/feet, live secondary motion, and seamless loop wrap (no duplicate frame 0).
+- **Dual export & decode verification:** Export both lossless transparent WebP (or GIF when compatibility requires) and a uniform-grid transparent PNG sprite sheet (noting cell size, rows/cols, frame count, FPS, and anchor) from the same frame set. Re-open both files and step through sprite-sheet cells to confirm pixels, alpha, order, and durations. See [Animation Export](animation-export.md).

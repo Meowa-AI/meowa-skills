@@ -1,40 +1,47 @@
 # Meowa Game Assets Skill Maintenance Guide
 
-本指南约束 `skills/game-assets/` 内部的分层边界、复合功能写法与改动同步清单，避免结构发散或漏改。
+This guide defines the language policy, layering boundaries, compound-workflow structure, and change sync checklist for `skills/game-assets/`.
 
-## 1. 两层边界：基础原语 vs 复合功能
+## 1. Language & Terminology Policy
 
-| 层级 | 目录 | 职责与判定标准 |
+- **English-only skill bundle:** All files inside `skills/game-assets/` (`SKILL.md`, `references/`, `tutorials/`, `vfx/`, `sfx/`) are maintained in concise, accurate **English** as the single source of truth for agents.
+- **Drafting from Chinese notes:** Contributors may write drafts or design notes in Chinese and have an agent translate and tighten them into English using [GLOSSARY.md](GLOSSARY.md) — preserving exact ASCII CLI flags, paths, and `@Image 1` / `@Video 1` tokens with zero bloat.
+- **Multilingual READMEs stay at repo root:** Human-facing 5-locale entrypoints (`README.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`, `README.vi.md`) and [GLOSSARY.md](GLOSSARY.md) live outside `skills/game-assets/` so they never consume agent skill context.
+
+## 2. Two-Layer Architecture: Atomic Primitives vs. Compound Workflows
+
+| Layer | Paths | Scope & Ownership |
 |---|---|---|
-| **基础原语层** | `meowa.py`、`api/`、`references/`（EN）、`scripts/`、`vfx/`、`sfx/`、`assets/` | 离开任何复合场景也能独立使用的原子能力。`references/` 是 CLI 参数、默认值、限制与输出格式契约（如 `cliff-tall-tileset.md`）的唯一真相源。 |
-| **复合功能层** | `tutorials/`（多为 ZH） | 串联多个原语、包含判断与验收闭环的端到端工作流与自包含套件（SOP）。**一个顶层目录对应一个完整用户目标**（如 `frame-animation/`、`live2d/`、`maps/`、`layer-split/`）。 |
+| **Atomic Primitives** | `meowa.py`, `api/`, `references/`, `scripts/`, `vfx/`, `sfx/`, `assets/` | Standalone capabilities usable independently of any workflow. `references/` is the single source of truth for CLI flags, defaults, limits, and output contracts (such as `cliff-tall-tileset.md`). |
+| **Compound Workflows** | `tutorials/` | End-to-end SOPs and self-contained kits chaining multiple primitives with decision gates and verification loops. **One top-level directory per user goal** (e.g., `frame-animation/`, `live2d/`, `maps/`, `layer-split/`). |
 
-## 2. 复合功能的轻量渐进规范
+## 3. Progressive Structure for Compound Workflows
 
-保持最轻量，不引入繁重模板：
+Keep workflows as lightweight as possible — avoid heavy boilerplate:
 
-- **轻量配方**：单 `.md` 起步（例如 `tutorials/maps/map-beautification-and-asset-consistency.md`）。
-- **重型套件（Kit）**：当复合功能自带脚本、播放器、门禁或示例页时，原地升级为同名目录：
+- **Lightweight recipe:** Start as a single `.md` file (e.g., `tutorials/maps/map-beautification-and-asset-consistency.md`).
+- **Full kit:** Promote in-place to a directory only when a workflow ships local scripts, players, QA gates, or offline demos:
   ```text
   tutorials/<feature>/
-  ├── README.md      # 唯一入口
-  ├── references/    # 该功能专属数据契约 / Schema（可选）
-  ├── scripts/       # 本地确定性工具、播放器、QA 门禁（不联网、不碰 API Key）
-  └── examples/      # 离线样例与演示页（用于交付验收或直观体验，保留在包内）
+  ├── README.md      # Single entrypoint
+  ├── references/    # Feature-specific data contracts / schemas (optional)
+  ├── scripts/       # Local deterministic tools, players, QA gates (offline, no API key)
+  └── examples/      # Offline samples & demo pages (kept in bundle for verification/preview)
   ```
-- **极简开头边界**：每篇顶层复合教程开头用 1 段简洁提示交代「适用/不适用、串联的核心原语、最终交付物」；参数细节直接链回 `references/`，不反复抄写。
-- **非 `.md` 文件读取原则**：遵循 `skills/game-assets/SKILL.md` 的 Context budget 通则，不在各教程里重复贴大文件黑名单。
-- **可选外部依赖**：如 `playwright-core` 等第三方包，一律指引安装到技能目录外（例如 `~/.cache/meowa-*`），禁止在 `skills/game-assets/` 内生成 `node_modules/`。
+- **Minimal opening header:** Start each top-level workflow with one short paragraph stating when to use / skip it, the chained primitives, and the final deliverables. Link back to `references/` for flag details instead of copying parameter tables.
+- **Non-`.md` context budget:** Follow the shared context-budget rule in [SKILL.md](skills/game-assets/SKILL.md) rather than repeating large-file blacklists in individual tutorials.
+- **Optional third-party packages:** Instruct installing optional tools (such as `playwright-core`) outside the skill directory (e.g., `~/.cache/meowa-*`). Never create `node_modules/` inside `skills/game-assets/`.
 
-## 3. 改动同步清单
+## 4. Change Sync Checklist
 
-| 改动类型 | 必须同步的位置 |
+| Change Type | Required Sync Steps |
 |---|---|
-| **新增 / 移动 `tutorials/` 复合功能** | 1. 放入对应领域目录（避免同一目标分散在多个目录）<br>2. 更新 `skills/game-assets/tutorials/README.md`（每个功能仅列一次）<br>3. 仅当引入全新**大类领域**时，更新 `SKILL.md` frontmatter `description` 总类词表（总长 ≤1024 字符）与模块索引<br>4. 若影响基础 API 选型消歧，在 `references/capability-routing.md` 补 1 行指针<br>5. 若增删文件，同步更新 `tests/test_review_r2_fixes.py` 中的文件总数与路径断言<br>6. 重算 `skills/game-assets/release.json` |
-| **新增 / 修改 `references/*.md` 或 CLI 参数** | 1. 同步 `meowa.py` / `api/*.py`、`web_parameter_contract.json` 与对应 `references/*.md`<br>2. 确保每个 `references/*.md` 都在 `SKILL.md` 模块索引中有链接<br>3. 若增删文件，同步更新 `tests/test_review_r2_fixes.py` 中的文件总数断言<br>4. 重算 `skills/game-assets/release.json` |
-| **对外发版与版本号同步（严格按顺序）** | **1. 先更新版本号（4 处保持一致）**：<br>&nbsp;&nbsp;- `meowa-skills/skills/game-assets/api/client.py` (`MEOWA_CLI_VERSION`)<br>&nbsp;&nbsp;- 主仓 `app/core/config.py` (`GAME_ASSETS_LATEST_VERSION`)<br>&nbsp;&nbsp;- 主仓 `app/api/routes/agent_skills.py` (`GAME_ASSETS_SKILL_DOC_VERSION`)<br>&nbsp;&nbsp;- `meowa-skills/skills/game-assets/release.json` (`version`，下一步一起写入)<br>**2. 再重算 `release.json` 的全树 SHA-256**（否则改 `api/client.py` 会使清单摘要失效；注意主仓后端打包会严格校验 `release.json`，本地修改 `skills/game-assets/` 后也需重算再提交远端任务）<br>**3. 提交发布顺序**：先合并并推送 `meowa-skills` 到 `origin/main`，再在主仓提交子模块指针与后端版本号（对应主仓门禁 `scripts/check_meowa_skills_main.py`） |
+| **Add / move a `tutorials/` workflow** | 1. Place in the matching domain directory (do not split one user goal across directories)<br>2. Update `skills/game-assets/tutorials/README.md` (list each workflow once)<br>3. Update `SKILL.md` frontmatter `description` (≤1024 chars total) and module index only when adding a new top-level domain<br>4. Add a one-line pointer in `references/capability-routing.md` if it affects API routing disambiguation<br>5. Update file-count and path assertions in `tests/test_review_r2_fixes.py` when adding or removing files<br>6. Recompute `skills/game-assets/release.json` |
+| **Add / update `references/*.md` or CLI flags** | 1. Sync `meowa.py` / `api/*.py`, `web_parameter_contract.json`, and the matching `references/*.md`<br>2. Ensure every `references/*.md` is linked from the `SKILL.md` module index<br>3. Update file-count assertions in `tests/test_review_r2_fixes.py` when adding or removing files<br>4. Recompute `skills/game-assets/release.json` |
+| **Update root `README.md`** | Sync `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`, and `README.vi.md` per [GLOSSARY.md](GLOSSARY.md) (`release.json` is unaffected since root docs live outside `skills/game-assets/`) |
+| **Public release & version bump (strict order)** | **1. Bump version in all 4 places:**<br>&nbsp;&nbsp;- `meowa-skills/skills/game-assets/api/client.py` (`MEOWA_CLI_VERSION`)<br>&nbsp;&nbsp;- Main repo `app/core/config.py` (`GAME_ASSETS_LATEST_VERSION`)<br>&nbsp;&nbsp;- Main repo `app/api/routes/agent_skills.py` (`GAME_ASSETS_SKILL_DOC_VERSION`)<br>&nbsp;&nbsp;- `meowa-skills/skills/game-assets/release.json` (`version`, written in step 2)<br>**2. Recompute full-tree SHA-256 in `release.json`** *after* editing `api/client.py` (otherwise the manifest digest mismatches; backend packaging strictly validates `release.json`, so recompute after local edits before submitting remote jobs too)<br>**3. Publish order:** merge and push `meowa-skills` to `origin/main` first, then commit the submodule pointer and backend version bump in the main repo (enforced by `scripts/check_meowa_skills_main.py`) |
 
-### 重算 `release.json` 命令（在 `meowa-skills/` 根目录执行）
+### Recompute `release.json` (run from `meowa-skills/` root)
 
 ```bash
 python3 - <<'PY'
@@ -59,13 +66,13 @@ print(f"Updated release.json ({manifest['version']}, {len(files)} files)")
 PY
 ```
 
-## 4. 验证命令
+## 5. Verification Commands
 
 ```bash
-# 1) 公开 Skill 仓库离线全量测试（链接、锚点、CLI 命令、Live2D、release.json 完整性）
+# 1) Public skill repo offline test suite (links, anchors, CLI commands, Live2D, release.json integrity)
 python3 -m pytest -q tests/
 
-# 2) 主仓联调与打包回归（在 meowart-server 仓库根执行）
+# 2) Main repo integration & bundle regression suite (run from meowart-server root)
 PYTHONPATH=. .venv/bin/pytest -q \
   tests/test_game_assets_skill_version.py \
   tests/test_codex_skill_bundles.py \

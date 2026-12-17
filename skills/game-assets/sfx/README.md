@@ -14,11 +14,11 @@ node "<skill-dir>/sfx/cli.mjs" render pf_coin --out ./sfx/coin.wav
 If Python `requests` is installed, you can also search and download through `meowa.py` (which searches both the offline synth catalog and the cloud model library):
 
 ```sh
-python3 <skill-dir>/meowa.py audio sfx-search --q "金币" --kind synth
+python3 <skill-dir>/meowa.py audio sfx-search --q "coin" --kind synth
 python3 <skill-dir>/meowa.py audio sfx-download --id pf_coin --id "ok_rw_coin_pickup/P/1" --output-dir ./sfx
 ```
 
-Searches match ids, names and tags; every word must match. Names and tags are mostly Chinese, PlinkFX entries also carry English ids and descriptions. Each sound renders to a 44.1 kHz 16-bit stereo WAV, and the same id always renders the same audio. `loop: true` marks sounds designed to loop.
+Searches match IDs, names, and tags; every word must match. Synth catalog names and tags include both English and Chinese entries, and PlinkFX entries carry English IDs and descriptions. Each sound renders to a 44.1 kHz 16-bit stereo WAV, and the same ID always renders identical audio. `loop: true` marks sounds designed to loop.
 
 `audio sfx-search` also lists model-generated library sounds (`kind: model`) when the Meowa service is reachable; those are downloaded with an account, see [Audio](../references/audio.md#ready-made-sound-library).
 

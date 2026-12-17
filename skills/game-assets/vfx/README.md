@@ -1,8 +1,8 @@
 # VFX Workshop
 
-Run `node <skill-dir>/vfx/cli.cjs` with Node.js 18 or later. VFX render locally. Use `list [search]` to find a preset and `inspect <id>` to see its defaults, parameter types, ranges and units. Searches accept English IDs and common Chinese terms such as `刀光`, `残影`, `飞剑` and `火焰`. `list flying-sword`, `list blade/`, `list trail/`, `list afterimage/`, and `list layerfx/` show the available modules.
+Run `node <skill-dir>/vfx/cli.cjs` with Node.js 18 or later. VFX render locally. Use `list [search]` to find a preset and `inspect <id>` to see its defaults, parameter types, ranges, and units. Searches match preset IDs, categories, and localized tags (e.g., `trail`, `afterimage`, `flying-sword`, `fire`). `list flying-sword`, `list blade/`, `list trail/`, `list afterimage/`, and `list layerfx/` show the available modules.
 
-> **Important (`render` vs `apply`):** `render` only supports standalone `pixelfx` (e.g. `ice/frost-nova`, `melee/sword-slash`, `melee/double-slash`, `melee/spin-slash`) and `flying-sword` (`swords/*`) presets. Searching `刀光` returns `trail/*` presets, which — along with `afterimage/*`, `layerfx/*`, and `glow` — require source character frames via `apply <project.json>`. For a standalone frost slash with no character frames, run `render melee/sword-slash --options '{"palette":"ice"}'`.
+> **Important (`render` vs `apply`):** `render` only supports standalone `pixelfx` (e.g. `ice/frost-nova`, `melee/sword-slash`, `melee/double-slash`, `melee/spin-slash`) and `flying-sword` (`swords/*`) presets. Searching `trail` returns `trail/*` presets, which — along with `afterimage/*`, `layerfx/*`, and `glow` — require source character frames via `apply <project.json>`. For a standalone frost slash with no character frames, run `render melee/sword-slash --options '{"palette":"ice"}'`.
 
 ## Standalone effects and flying swords
 

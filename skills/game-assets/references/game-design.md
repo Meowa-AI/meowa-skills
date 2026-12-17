@@ -27,13 +27,13 @@ python3 <skill-dir>/meowa.py game-designer allowance
 
 # Start a design run (--no-wait returns project_id, thread_id, run_id, and accepted_message_id immediately)
 python3 <skill-dir>/meowa.py game-designer run \
-  --prompt "设计一款适合双人合作的像素地牢游戏，先明确核心循环和差异化" \
-  --language zh --quality standard --no-wait
+  --prompt "Design a 2-player co-op pixel-art dungeon crawler; define the core loop and differentiators first" \
+  --language en --quality standard --no-wait
 
 # Continue the same project/thread (omit --language/--quality/--budget-cap to preserve thread settings)
 python3 <skill-dir>/meowa.py game-designer run \
   --project-id <project_id> --thread-id <thread_id> \
-  --prompt "把战斗资源循环细化，并回答上轮提出的问题" --no-wait
+  --prompt "Detail the combat resource loop and answer the open questions from the previous round" --no-wait
 
 # Answer an ask_user prompt
 python3 <skill-dir>/meowa.py game-designer run \

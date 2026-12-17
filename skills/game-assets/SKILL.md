@@ -38,7 +38,7 @@ Pixel art and HD art follow fundamentally different production rules: pixel spri
 | Path | Role | When to Read / Use |
 |---|---|---|
 | `references/` | **Atomic API & tool manuals (EN)** | Source of truth for CLI parameters, defaults, limits, and output contracts; load only the 1–2 manuals matching your task (plus `capability-routing.md` / `model-guide.md` for cloud AIGC) |
-| `tutorials/` | **Compound workflows & kits (SOPs, mostly ZH)** | Multi-step workflows built on core APIs + local tools (some with self-contained scripts/players like `tutorials/live2d/`). Browse [tutorials/README.md](tutorials/README.md) and follow the matching workflow when a task hits its scenario — **never preload the directory** |
+| `tutorials/` | **Compound workflows & kits (SOPs, EN)** | Multi-step workflows built on core APIs + local tools (some with self-contained scripts/players like `tutorials/live2d/`). Browse [tutorials/README.md](tutorials/README.md) and follow the matching workflow when a task hits its scenario — **never preload the directory** |
 | `meowa.py`, `api/` | **Unified `/api/v2` CLI runner** | Execute via `python3 <skill-dir>/meowa.py`; never fetch or run a remote replacement runner |
 | `scripts/` | **Free offline Python tools (no account / no network)** | Run directly (`split-components.py`, `palette-remap.py`, `normal-map.py`, `map-preview.py`); `_png.py` and `.js` are internal helpers |
 | `vfx/`, `sfx/` | **Free offline VFX & SFX Workshops (Node.js 18+, zero `npm install`)** | Procedural VFX + Godot 4 export ([vfx/README.md](vfx/README.md)) and 405 synth WAV SFX ([sfx/README.md](sfx/README.md)) |
@@ -48,6 +48,8 @@ Pixel art and HD art follow fundamentally different production rules: pixel spri
 > **Context budget (non-`.md` files):** By default, read **only `.md` files** inside `<skill-dir>`. Treat all bundled non-`.md` files (scripts, JS/Node runtimes, catalogs, archives, large JSON data, HTML demos) as black-box tools — run them via CLI or open HTML demos in a browser. **Exceptions:** small schema/example files explicitly linked by a guide (e.g. `spec.json`), or reading a bundled script's source when debugging/troubleshooting a bug.
 
 ## Core Workflow
+
+Reply in the user's language, pass `--language` when localized prompts, TTS, or design-doc outputs are needed, and always keep CLI flags, IDs, and media tokens (`@Image 1`, `@Video 1`) in ASCII.
 
 ### Step 1: Preflight Check (Zero Credits)
 
@@ -80,7 +82,7 @@ python3 <skill-dir>/meowa.py check --offline
   - Read **[references/model-guide.md](references/model-guide.md)** whenever selecting a `--model` for cloud image generation or editing.
   - Then open **only** the matching module manual from **Capabilities and Module Index** above (for multi-step workflows, browse [tutorials/README.md](tutorials/README.md)).
 
-> **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for agents with strong visual capabilities, such as **Astra 3** or **Fable 5.2**, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
+> **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for vision-capable frontier agents, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
 
 ### Step 3: Standard Execution, Quoting & Recovery
 

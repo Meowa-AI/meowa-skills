@@ -1,58 +1,58 @@
-# 加速与裁帧：让动作适合游戏节奏
+# Speed and Trim: Tightening Animation Pacing for Gameplay
 
-生成的动作通常偏慢：起手蓄力长、收招还原慢，两三秒的动作在游戏里显得拖沓。游戏版可以在**不破坏动作本身**的前提下压缩节奏。原则见[后处理总览](postprocess.md)。
+Generated clips often run slow for active gameplay, with long windups and lingering recoveries lasting 2–3 seconds. Compress timing **without breaking motion readability**. Follow the general rules in [Post-Processing Overview](postprocess.md).
 
-## 1. 先按阶段看动作
+## 1. Break Every Move Into Three Phases
 
-把每段动作分成**起手、发力、收招**三个阶段，再决定每段怎么处理：
+Split each action into **anticipation (windup), active impact, and recovery**:
 
-- **发力段**（拳头打出、砸下、跳起）是动作的核心，尽量保留原帧；
-- **起手段**（抬手、下蹲蓄力）和**收招段**（还原到站姿）是主要的压缩对象。
+- **Active impact** (strike extension, slam, launch) is the heart of the move — keep native frames intact.
+- **Anticipation** (arm raise, crouch) and **recovery** (return to neutral) are the primary compression targets.
 
-找到命中或发力的那一帧，作为后续游戏判定的依据，同时记录在元数据里。
+Identify the exact impact/contact frame for hitbox logic and record it in metadata.
 
-## 2. 常用处理方式
+## 2. Common Pacing Edits
 
-| 问题 | 处理方式 |
+| Issue | Fix |
 |---|---|
-| 跳跃前蓄力太久 | 蓄力段隔帧抽取，或只保留下蹲的关键几帧 |
-| 连击衔接不上，每一招都完整抬手、完整还原 | 裁掉每招前的抬手和每招后的还原，只保留进入发力的几帧和收势后的准备姿势，让下一招能直接接上 |
-| 动作首尾有完全静止的帧 | 裁掉首尾的静止帧，保留首帧和末帧本身 |
-| 整体偏慢 | 在游戏里整体提高播放速度；各动作可以设置不同倍率 |
-| 收招拖得太长 | 收招段隔帧抽取，保留回到站姿的最后一帧，避免切回待机时跳位 |
+| Jump anticipation drags | Drop alternating crouch frames or keep only key squat beats |
+| Combos feel sluggish because every hit winds up and resets fully | Trim redundant lead-in/reset frames, keeping quick entry frames and a clean ready stance so the next attack chains directly |
+| Frozen frames at clip start or end | Trim dead static padding frames while retaining the true start/end pose |
+| Whole clip feels slow | Increase playback speed multiplier per action in-engine |
+| Long lingering recovery | Thin recovery frames by stepping, keeping the final neutral pose so returning to idle never pops |
 
-连击这类单次动作，生成时使用 `--animation-mode non_loop`，避免模型为回到首帧补出冗余的还原帧，后处理也更省事。
+Generate one-shot combos with `--animation-mode non_loop` so the model skips unnecessary loop-return frames.
 
-抽帧时保持所选帧的原始像素、画布与锚点，不插帧、不缩放。抽帧后按游戏实际速度回放，确认发力仍然清楚、没有突然加速或卡顿。
+Keep original pixels, canvas, and anchor when thinning frames — never interpolate or rescale. Always replay at real game speed to confirm crisp impact with no sudden hitches.
 
-### 验收中常见的后处理
+### Common Review Fixes
 
-| 现象 | 试修方法 |
+| Symptom | Remedy |
 |---|---|
-| 循环接缝停顿或跳动 | 删除接缝上多余的重复帧，从原片挑一轮最连贯的完整周期。复核首尾姿态、方向和速度，再连续播几轮。 |
-| 偶发抖动 | 逐帧找轮廓、脚底或画面突然偏移的坏帧。删掉孤立坏帧后比较相邻姿态和节奏，保留关键动作与有意的受力抖动。 |
-| 像素动画出现波纹 | 高帧率下，相邻帧的细微位移可能在整数像素上反复跳变，让毛边或轮廓看起来在游动。先挑一轮连贯周期，抽掉位移太小或轮廓交替闪动的帧，合并被抽掉的帧时长，再用原倍率检查轮廓和循环接缝。 |
-| 打击缺乏力量感 | 试着延长短蓄力、压缩出手时间，必要时减少发力段的中间帧，保留清楚的命中姿态和收势。也可通过姿态、幅度或重心表现重量，根据动作和用户反馈取舍。 |
-| 跳得太低或坠落太慢 | 预览版可用逐帧位移调整离地高度或下坠距离，并缩短坠落段的帧时长。检查留白、落点和接回待机的锚点。游戏内轨迹由运动代码控制，见[位移与空中动作](game-integration.md#6-位移与空中动作)。 |
-| 落地发轻 | 在首次触地时加一个很短的冲击反馈，例如触地压低、轻微回弹再落定，或用代码对渲染层加一次低幅震动。重物回弹幅度小、衰减快，停在落地姿态。 |
+| Loop hitch or pop at wrap | Drop duplicated wrap frames and select the cleanest complete cycle from the raw clip; verify pose, direction, and velocity across several cycles. |
+| Isolated jitter frame | Step frame-by-frame to locate sudden outline/foot/canvas jumps; delete isolated glitch frames while keeping intentional impact shake and key beats. |
+| Pixel shimmer / edge crawl | At high frame rates, tiny sub-pixel shifts bounce across integer pixels and make outlines boil. Extract one clean cycle, drop redundant micro-shift/flicker frames while merging their durations into neighbors, then re-check outlines and loop seam at native zoom. |
+| Weak hit weight | Hold anticipation slightly longer, compress startup into impact, optionally thin active in-betweens while preserving a sharp contact pose and follow-through; tune weight via pose/arc as feedback dictates. |
+| Low jump or floaty fall | For previews, offset frames vertically to adjust lift/drop and shorten fall frame durations (checking margins and idle anchor). In-engine trajectory belongs to physics code — see [Displacement and Airborne Actions](game-integration.md#6-displacement-and-airborne-actions). |
+| Weightless landing | Add a brief touchdown squash/rebound beat or short damped render-layer shake on first contact (heavy characters rebound minimally and settle fast). |
 
-保留原片，另存调整版并记录改动的帧和时序。涉及命中、落地和独立音轨时，同步更新事件时点。
+Keep originals, save edited clips separately with changed frame ranges/timings, and update hitbox, landing, and paired WAV timestamps together.
 
-## 3. 倒放与拆段复用
+## 3. Reverse and Slice for Reuse
 
-同一段动画可以复用出新的动作，节省生成：
+Reuse validated clips to build companion states without extra generation:
 
-- 消失动画倒放成"出现"，例如传送的消失与出现；
-- 躲进护罩的动画倒放成"出来"；
-- 倒地动画拆出前半段作"被击倒"，倒放作"起身"。
+- Reverse vanish into appear (e.g., teleport out/in).
+- Reverse shield-enter into shield-exit.
+- Slice the first half of a knockdown as fall-down and reverse it for get-up.
 
-倒放后检查运动是否合理：头发、尾巴、衣摆的摆动方向，以及脚步是否显得像在倒着走。不合理时只截取能倒放的部分。
+Inspect reversed motion for unnatural physics (hair/cape/tail trail direction or backward footsteps); reverse only the portion that reads naturally.
 
-## 4. 剔除问题帧
+## 4. Drop Isolated Bad Frames
 
-生成结果里常有少数问题帧，只要不承担关键动作，就可以在后处理中去掉：
+Drop non-critical problem frames during post-processing:
 
-- **大面积特效帧：** 冲击线、星芒、落地尘环等只出现在少数帧时，跳过这些帧。
-- **背景漂移：** 表情夸张的动作（嘲讽、鬼脸）可能在后段背景变色或出现放射线。前段动作完整时，截取到漂移之前，再倒放回首帧，形成一个往返动作。
+- **Stray full-screen VFX flashes:** Skip occasional single-frame speedlines, starbursts, or dust rings.
+- **Late background drift:** Expressive taunts/emotes may shift backdrop colors or add radial lines late in the clip — cut before the drift and mirror-reverse back to frame 0 for a clean ping-pong loop.
 
-剔除后重新回放，检查节奏和衔接。问题出现在关键动作段时，不强行修补，回到动画制作重新生成。
+Re-watch pacing and transitions afterward. If corruption hits the core action, regenerate rather than patching over it.

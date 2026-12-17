@@ -1,131 +1,131 @@
-# 动画制作：像素与高清共用
+# Animation Production: Shared Pixel and HD Guide
 
-本教程以帧动画 V2（`meowa.py anim v2`）为主，适用于 Pixel 和 HD。先完成[角色设计与验收](character-design.md)，再依次准备动作姿态、画布和帧约束，生成小样、验收、整理与交付。静态角色任务不必进入本流程。
+This guide centers on Frame Animation V2 (`meowa.py anim v2`) for both Pixel and HD assets. Finish [Character Design](character-design.md) first, then prepare poses, canvas padding, and frame endpoints, prototype, review, clean up, and deliver. Static character tasks stop before this guide.
 
-如果要控制中间姿势或触地时机，先看[白模试玩与全能参考](mannequin-motion.md)。可以先用白模在关卡里试跑、试跳，再把选中的动作渲染为视频，配合定稿立绘用 `anim omni-ref` 生成小样。下文的背景、画布和验收方法仍然适用。
+When you need exact mid-air poses or foot-contact timing, read [Mannequin Playtest & Omni-Reference](mannequin-motion.md) first: playtest a 3D mannequin in-engine, render the chosen motion video, and drive your approved character with `anim omni-ref`. All background, canvas, and QA rules below still apply.
 
-先确定动作的用途、方向、单次或循环、是否需要控制终点，以及交付格式。每一步只在已有预算和执行授权内进行；任务恢复、输出目录与最终产物边界遵循[运行与产物规则](../../references/running-and-outputs.md)。以下命令使用 `<skill-dir>/meowa.py`（`<skill-dir>` 为本 Skill 所在目录），`<...>` 为待替换值，下一步输入从任务子目录的 `final_outputs.json` 获取。
+Lock action purpose, facing direction, one-shot vs. loop, endpoint requirements, and delivery format upfront. Stay strictly within approved budget and authorization; recovery, output folders, and deliverable rules follow [Running and Outputs](../../references/running-and-outputs.md). Read downstream inputs from each job's `final_outputs.json`.
 
-## 1. 准备动作姿态与首尾帧
+## 1. Prepare Action Poses and First and Last Frames
 
-### 生成前确认背景用途
+### Confirm Background Purpose Before Generating
 
-生成前先与用户确认：使用绿幕去背景、不用绿幕但需要去背景，还是用于宣传展示、无需抠图。用户已明确背景用途时直接沿用，不重复询问。
+Confirm upfront whether the animation uses **green-screen cutout**, **non-green-screen cutout**, or **promo showcase (no cutout)** — reuse the choice if already stated.
 
-- **免费绿幕抠图：** 使用绿色背景，先按下节准备干净透明母版再填绿；生成时关闭付费抠图，后续使用官网免费抠图工坊。
-- **不用绿幕但需要去背景：** 按素材准备背景与去背景方案，帧率建议见[高帧率选择](#4-生成小样高帧率与分辨率)。
-- **宣传展示、无需抠图：** 建议纯白背景，输入与首尾帧统一白底；生成时显式设置 `--remove-bg none --bg-color '#ffffff'`，并检查结果全程保持白底。已有透明母版可直接填白，无需先做绿幕。
+- **Free green-screen cutout:** Prepare a clean transparent master first, fill green screen, disable paid cutout during generation (`--remove-bg none`), and key later via local script or Meowa's free web Cutout Workshop.
+- **Non-green-screen cutout:** Choose backdrop and cutout tier by asset; see [High Frame Rate Guidance](#4-generate-prototypes-high-frame-rate-and-resolution).
+- **Promo showcase (no cutout):** Use solid white across all inputs and endpoints (`--remove-bg none --bg-color '#ffffff'`) and confirm every frame stays white. Fill a transparent master directly with white — skip green screen.
 
-绿幕只在需要透明背景时使用：抠绿后边缘可能残留绿色溢色或抠不干净，宣传展示不需要承担这个风险。
+Use green screen only when transparency is needed; promo clips should not risk green spill.
 
-### 先准备透明角色图，再填充绿幕
+### Prepare a Clean Transparent Sprite Before Adding Green Screen
 
-**用绿幕制作角色帧动画前，必须先完成生成图片的去背景与透明边缘验收，再填充绿幕。** 不能把带原背景的角色图直接铺到绿色底图上：原背景、白边和轮廓杂色会留在主体周围，并被动画生成带入后续帧，容易出现大量边缘残留；动画生成后再抠绿幕也很难清除这些非绿色残边。
+**Always remove the background and verify clean transparent edges BEFORE filling green screen.** Pasting an opaque-background character onto green traps original background specks and pale halos around the silhouette, which propagate across frames and resist green-screen keying afterward.
 
-采用绿幕流程时，角色母版尽量从第一次生图就输出透明背景，方便在确定动作画布后填充统一纯色。`image-2.5`、`image-2.6` 与 `nano-banana-3` 生图／编辑开启 `--remove-bg standard` 均为免费原生透明（生成与参考图仍正常计费）。已得到干净透明图时无需重复抠图，但必须检查实际 alpha 和轮廓；仅有透明通道或传入了去背景参数，不代表背景已清理干净。
+Generate masters with native transparency from the start when possible (`--remove-bg standard` is free on `image-2.5`, `image-2.6`, and `nano-banana-3`). Verify actual alpha and outlines — having an alpha channel or passing `--remove-bg` does not guarantee clean edges.
 
-已有角色图不透明时，先选择一种方式得到干净的透明角色：
+If an existing sprite is opaque, isolate it cleanly first via one of two routes:
 
-- **单独去背景：** 用 `meowa.py tools remove-bg`，按原图选择 `--style-mode pixel|hd`。静态图默认 `--remove-bg standard`（自研高精度抠图模型），效果不佳时可在授权预算内尝试 `--remove-bg advanced`；各模式档位与输入条件见[去背景说明](../../references/image-tools.md#background-removal-tools-remove-bg)。Pixel `advanced` 要求纯色源背景并传入准确 `--bg-color`；需要像素清理的图先完成像素化，再抠图。
-- **重绘去背景：** 用万能编辑选择 `--model image-2.5`（或 `image-2.6` / `nano-banana-3`）并开启 `--remove-bg standard`，提示“输出与参考图一模一样的角色，保持外观、姿态、配色和构图，只去掉背景，输出透明背景”。编辑本身计费，也可能改变原图，不能保证逐像素一致；必须精确保留原像素时优先用 `tools remove-bg`。详见[原生透明说明](../../references/pixel-and-hd-assets.md#native-transparency-tips-image-25-image-26-nano-banana-3)。
+- **Dedicated cutout:** Run `meowa.py tools remove-bg --style-mode pixel|hd`. Static images default to `--remove-bg standard` (self-developed matting); escalate to `--remove-bg advanced` if needed ([Background Removal](../../references/image-tools.md#background-removal-tools-remove-bg)). Pixel `advanced` requires a solid source background with exact `--bg-color`; pixelate pseudo-pixel art before cutout.
+- **Edit-based transparent redraw:** Run `tools edit` with `image-2.5`/`image-2.6`/`nano-banana-3` and `--remove-bg standard`, prompting to output the identical character on a transparent background. Because editing bills as a generation and can subtly alter pixels, prefer `tools remove-bg` whenever pixel-exact preservation matters ([Native Transparency Tips](../../references/pixel-and-hd-assets.md#native-transparency-tips-image-25-image-26-nano-banana-3)).
 
-透明图验收后，在同尺寸画布的底层填充绿幕，不覆盖主体，也不缩放角色。通常用 `#00b140`；主体含重要绿色时换成能分离的纯色。**去背景后和填色后都要实际打开检查：** 看发丝、衣摆、武器间隙与半透明区域是否残留原背景、误删主体或出现白边／杂色边；填绿后更容易暴露的残边应先修正或更换抠图方式，再付费生成动画。首尾帧使用一致背景；空白帧直接用相同纯色画布。设置动画命令的 `--bg-color` 不能清除输入图已有的不透明背景。
+Once transparent edges pass QA, composite green (`#00b140`, or another contrasting solid color if the character has green parts) strictly behind the sprite at the same canvas size without scaling. **Inspect both after cutout and after filling green** (hair strands, hems, weapon gaps, translucent areas) — green immediately reveals missed halos. Fix halos before paying for animation. Match backgrounds across first/last frames (blank frames use the same solid fill). Setting `--bg-color` on an `anim` command never removes an opaque background already baked into the input image.
 
-### 准备并复核动作姿态
+### Prepare and Verify Action Poses
 
-**先确认立绘能作为待机首帧。** 待机动作要符合怪物的特性、起始姿态和当前状态。例如低伏抬蹄的鹿可以用一只前蹄刨地，表现随时准备冲锋。立绘姿势与目标待机不符时，先用万能编辑调整，再生成动画。地面角色检查支撑脚和重心，飞行角色检查悬空姿态。保留角色设计、朝向和比例，复核改好的图，再用它作同状态各动作的衔接基准。
+**Confirm the character art works as an idle first frame.** Idle motion should fit the creature's anatomy and stance (e.g., a crouching stag pawing the ground ready to charge). Edit mismatched poses with `tools edit` first; verify planted feet and center of gravity for grounded characters or hover stance for flyers, then reuse that approved idle as the continuity anchor.
 
-普通动作通常只需首帧；需要严格限定起止状态时用首尾帧控制，再通过动作描述约束过程。用万能编辑（`meowa.py tools edit`）获得动作需要的姿态：
+Most actions only need a first frame; use first + last frames when both endpoints must be locked. Prepare action-ready poses with `tools edit`:
 
 ```bash
 python3 <skill-dir>/meowa.py tools edit \
   --source <approved-character.png> \
-  --prompt "保持角色、配色和绘制风格，将姿态改为向右挥剑前的蓄力，保持脚底锚点" \
+  --prompt "Preserve character, palette, and art style; change pose to a rightward sword-slash windup while keeping the foot anchor fixed" \
   --style-mode hd --model image-2.5 --remove-bg standard \
   --output-dir ./outputs/knight-attack-pose
 ```
 
-示例为高清编辑并请求免费原生去背景；像素素材使用 `--style-mode pixel`，模型按像素编辑需求选择。不要给大幅改姿态默认加 `--strict`；该选项适合必须严格保持像素结构的编辑。编辑后再次验收形象、真实尺寸、脚底位置与透明边缘；编辑可能重新引入背景，必要时按上面的流程清理。姿态和画布确定后，按已确认背景统一填色并检查；采用绿幕时，避免已清理的母版在后续编辑中又带回杂背景。
+Use `--style-mode pixel` for pixel sprites. Do not pass `--strict` on large pose changes (`--strict` locks existing pixel layout). Re-verify likeness, dimensions, foot anchor, and alpha edges after editing (edits can reintroduce backgrounds), then apply the confirmed solid fill.
 
-角色有容易在动作中丢失的独特特征时，在姿态编辑和动画提示词中简短写明，不只依赖参考图。例如“没有五官的人形，面部光滑，没有眼睛、鼻子和嘴”，或“面部只有一只巨大的竖眼，没有其他五官”。沿用已定稿的特征，不额外改设计；生成后仍需检查动作中是否保持。
+Explicitly restate unusual anatomy that tends to drift during motion (e.g., *"faceless smooth humanoid head with no eyes, nose, or mouth"* or *"single large vertical eye only"*) in both pose-edit and animation prompts, then verify retention in playback.
 
-根据动作选择帧约束：
+Choose frame endpoints by goal:
 
-| 动画目标 | 首帧 | 尾帧与动作描述 |
+| Animation Goal | First Frame | Last Frame & Prompt |
 |---|---|---|
-| 单次攻击 | 对应招式的准备姿态 | 通常只需首帧；描述出招一次并收势，使用非循环动作设计 |
-| 行走或可重复动作 | 双腿一前一后的行走姿态，或对应动作的准备姿态 | 通常只需首帧；描述完成一轮并衔接下一轮 |
-| 角色变身 | 原形态 | 用万能编辑生成变身后形态作为尾帧，描述一次清晰的变身 |
-| 特效凭空出现 | 空白帧 | 特效成形图作为尾帧，描述特效从无到有出现 |
-| 特效消散 | 特效成形图 | 空白帧作为尾帧，描述特效逐渐消失 |
+| Single attack | Action windup pose | Usually first frame only; describe one strike + recovery (`non_loop`) |
+| Walk / repeating loop | Mid-stride or ready stance | Usually first frame only; describe one full cycle connecting back smoothly |
+| Transformation | Base form | Edited transformed form as `--last-frame`; describe a clean transformation |
+| VFX appear | Blank solid canvas | Finished VFX still as `--last-frame`; describe appearing from empty air |
+| VFX dissipate | Finished VFX still | Blank solid canvas as `--last-frame`; describe fading away |
 
-空白帧使用与目标背景相同的纯色画布，例如绿幕；首尾帧必须保持相同尺寸、背景、视角和锚点。变身造成体型或武器变大时，为两帧统一增加足够的画布空间，不要分别缩放角色。首尾帧控制用于过渡，不强求循环。
+Blank frames use the exact target solid color; first and last frames must share identical dimensions, background, camera, and anchor. If a transformation grows larger, expand both frames identically without scaling either character. First+last transitions are `non_loop`.
 
-## 2. 按动作方向选择画布与留白
+## 2. Choose Canvas Size and Padding by Motion Direction
 
-**先估算动作的运动范围，再选画布比例；不要把整套动作放进同一个最大方形画布。** 原地行走不需要为向前移动预留半张画布，复杂连击也不代表需要增加头顶空间。无效空白会让角色在相同生成分辨率下占用更少细节；720P／1080P是生成清晰度档位，不要求输入也做成720px或方形。
+**Size each action's canvas to its actual motion envelope — never dump every action into one oversized square canvas.** In-place walks do not need half a screen of empty forward space, and horizontal combos do not need tall empty headroom. Wasted margin starves the character of effective resolution (`720p`/`1080p` are generation quality tiers, not required input sizes).
 
-先验收动作起始姿势，量出角色、装备和已持道具的内容边界，再估算全程最远的拳脚、武器、投射物和特效范围。以内容边界的宽高`w × h`为基准，分别决定左、右、上、下余量，画布为`(w + 左 + 右) × (h + 上 + 下)`。先去掉不需要的旧留白，避免在已扩大的母版上重复加padding；保持已验收的角色尺度，不靠缩小角色腾空间。
+Measure the approved starting pose's tight content box `w × h`, estimate maximum reach for limbs, weapons, projectiles, and VFX, and build `(w + left + right) × (h + top + bottom)`. Trim old unneeded margins first so you never double-pad, and never shrink the character to create room.
 
-| 动作 | 优先留出的空间 | 常见的浪费 |
+| Action | Priority Margin | Common Waste |
 |---|---|---|
-| 原地待机、行走、奔跑 | 少量四边余量，覆盖摆臂、迈腿和身体起伏 | 把朝向误当成整个人要横穿画面，在前方留大块空白 |
-| 轻攻击、重攻击、复杂连击 | 朝向前方的横向空间，覆盖拳脚、前探和武器；上方仅在上勾拳等动作确需时增加 | 因为动作复杂就把画布加高，头顶长期空着 |
-| 投掷 | 肩后蓄力与前方出手轨迹；投射物允许飞出画面时，不必容纳无限远的飞行 | 只增加头顶，或为了整个弹道把角色塞进极宽空画布 |
-| 跳跃 | 按跳高增加上方空间，底部留落地缓冲；原地跳不额外铺开横向 | 对所有动作都套用跳跃画布 |
-| 跳起飞扑、俯冲砸地 | 同时估算竖直轨迹、向前位移和落地冲击范围，按实际轨迹选比例 | 只看静态站姿，或四边等量盲加 |
-| 旋转、龙卷风 | 按伸臂后的旋转半径及气流范围留空间 | 没有上升动作却预留大段头顶空白 |
+| In-place idle, walk, run | Small margin all around for arm swing, stride, and bob | Huge empty forward space as if crossing the screen |
+| Light/heavy melee, combos | Forward horizontal reach for strikes/weapons; add headroom only for uppercuts/overhead swings | Oversized empty headroom on flat combos |
+| Throw | Backswing behind shoulder + release path (projectiles exiting frame need not fit full flight) | Empty headroom or ultra-wide canvas for the whole trajectory |
+| Jump | Headroom matching jump arc + landing buffer; keep tight width for in-place jump | Applying jump canvas height to non-jump moves |
+| Leap slam / dive attack | Estimate vertical arc, forward lunge, and ground impact radius together | Static-pose framing or blind equal margins |
+| Spin / whirlwind | Outstretched-arm spin radius + airflow | Extra headroom with zero upward lift |
 
-例如内容边界约`96×192px`、朝左的角色，可以从行走`120×208`（左右各12、上下各8）、横向连击`240×216`（左132、右12、上下各12）、跳跃`144×304`（左右各24、上96、下16）这类不同画幅开始估算。它们只是说明比例和四向分配的例子，不是默认参数或完整入框保证；实际按准备好的姿势、动作幅度和入口限制调整。跳跃的上方空间可先按角色身高约一半估算，再检查是否够用。
+For example, a left-facing character with a `96×192px` content box might start with `120×208` for walk (12 left/right, 8 top/bottom), `240×216` for a forward combo (132 left, 12 right, 12 top/bottom), and `144×304` for jump (24 left/right, 96 top, 16 bottom). Adjust these illustrative splits to your actual pose, reach, and endpoint caps (roughly half a body-height of headroom is a good starting estimate for jumps).
 
-**付费提交前打开每种动作的输入图检查。** 解释得出每个大块空白将被哪一阶段动作使用；若连击头顶空着大半、行走前方空着大半，却没有相应轨迹，就先收紧那一方向。确认完整轮廓、动作所需范围、少量安全边距和脚底／身体锚点，不把“未超过入口尺寸上限”当成画布已经合适。
+**Inspect every action's input image before paying.** Justify every large empty margin with a concrete motion phase; trim dead space, confirm intact silhouette/anchor, and never assume "under API size limit" means well-framed.
 
-**先试一两个代表动作，再逐批扩大。** 不要因为允许并发，就一开始提交整套动画。首轮选1～2个能暴露画布问题的动作，例如一个行走或出拳，以及一个运动范围较大的动作；检查整段动画是否够用、有无越界截断、是否留下大块无效空白，再调整画幅、四向余量和起始姿势。确认这一类动作的准备方式可用后，才逐步增加同类动作的数量，并遵守用户授权的并发与预算。行走通过不能证明跳跃、投掷或龙卷风也适用；切换运动方向或幅度明显不同的动作时，先做新的小样。试片验收顺序见[动画校验](#6-动画校验先整体动作与画布再看细节)。
+**Prototype 1–2 representative actions before batching.** Start with a walk/jab plus one high-reach action to expose canvas clipping or dead space early. Passing a walk never validates a jump, throw, or spin — prototype each distinct motion class before scaling out within approved concurrency/budget. Follow [Review Order](#6-review-order-motion-and-canvas-before-details).
 
-同一段动画的所有帧、首尾帧和相接片段必须使用一致画布、角色尺度和锚点；不同动作不必统一为最大的生成画布。需要在游戏里对齐时保留各自锚点／偏移，或在导出阶段按项目约定组织统一单元格，不为此降低生成阶段的主体占比。生成后复查全程运动范围和无效空白；如需裁边，应保留原件、整段统一裁切且不缩放，不逐帧自动紧裁造成抖动。用户要求保留现有画布时，只改后续准备方式。
+All frames, endpoints, and stitched segments of one clip must share identical canvas, scale, and anchor; different actions can use different generation canvases and unify later via metadata pivots or post-export padding without sacrificing generation detail. If trimming post-generation, preserve originals and apply one uniform crop across the whole clip (never per-frame tight cropping).
 
-V2 支持在提交时通过统一 `--padding N` **或**四向 `--padding-top`/`--padding-bottom`/`--padding-left`/`--padding-right`（配合 `--padding-alignment`）补边，但**统一 `--padding` 与四向 `--padding-*` 互斥**，同时传入会直接报错（exit code 2）。已在本地准备画布时避免再传提交 padding 以防重复加边。Pixel 与 HD 的输入限制分别按[帧动画参数说明](../../references/frame-animation.md)执行；像素专属尺寸建议见[像素动画约束](pixel.md#3-动画制作与像素专属约束)。
+`anim v2` accepts uniform `--padding N` **or** directional `--padding-top/--padding-bottom/--padding-left/--padding-right` (with `--padding-alignment`) — **they are mutually exclusive (exit code 2 if combined)**. Skip CLI padding when the input canvas is already padded locally. Check [Frame Animation Reference](../../references/frame-animation.md) and [Pixel-Specific Constraints](pixel.md#3-animation-production-and-pixel-specific-constraints) for limits.
 
-### 生成动画前，先让用户确认输入图
+### Get User Sign-Off on Input Frames First
 
-姿态、背景和动作画布准备好后，展示实际将提交的首帧；使用首尾帧时将两张图一起展示。简述动作方案、画布尺寸与留白用途，等用户确认后再生成动画。用户已确认这组最终输入图时无需重复询问；仅认可角色造型不等于确认了后续动作的首尾帧。
+Display the exact first frame (and last frame if used) with action plan, canvas size, and margin rationale for user sign-off before submitting paid generation. Skip re-asking only if these exact final inputs were already approved (character design approval alone does not cover pose/canvas inputs).
 
-## 3. 多方向优先复用、3D 骨骼同步或八向图
+## 3. Multi-Direction Strategy: Mirror, 3D Skeleton, or Turnaround
 
-- **左右可镜像时优先复用：** 横版过关角色且玩法允许翻转装备/武器时，优先生成一个方向后镜像复用。
-- **需要 4 向 / 8 向同步动作且动作命中内置预设时：** 优先用 **3D 骨骼动画**（`meowa.py anim skeleton-search` 或 `meowa.py anim skeleton-catalog` → `meowa.py anim skeleton --direction 4dir|8dir`），单次任务即可从一张角色图生成同步的多方向动画，详见[3D 骨骼动画](../../references/frame-animation.md#3d-skeleton-animation-anim-skeleton)。
-- **需要自定义多角度动作时：** 分别生成不同视角的 V2 动画难以保证动作和时序完全一致；先用角色八向图（`meowa.py tools multi-view`）统一各向造型和起始姿态，再分别生成动作并逐向验收。对不能镜像的非对称角色，按[八向角色说明](../../references/image-tools.md#eight-direction-turnaround-tools-multi-view)准备非镜像视角。
+- **Mirror left/right whenever gameplay allows:** For side-scrollers where equipment flipping is acceptable, generate one direction and mirror in-engine.
+- **Need synchronized 4dir/8dir humanoid actions matching built-in presets:** Use **3D Skeleton Animation** (`anim skeleton-search` / `anim skeleton-catalog` → `anim skeleton --direction 4dir|8dir`) to generate synchronized directions in one run ([3D Skeleton Animation](../../references/frame-animation.md#3d-skeleton-animation-anim-skeleton)).
+- **Custom multi-angle actions:** Independent V2 runs drift in timing and appearance; first lock consistent poses with [Eight-Direction Turnaround](../../references/image-tools.md#eight-direction-turnaround-tools-multi-view) (`tools multi-view`, using non-mirrored mode for asymmetric characters), then animate and inspect each angle.
 
-## 4. 生成小样：高帧率与分辨率
+## 4. Generate Prototypes: High Frame Rate and Resolution
 
-对 Agent 工作流，按已确认的背景与用途选择高帧率，不统一开启：
+Choose `--high-frame-rate` by confirmed background and purpose rather than toggling blindly:
 
-| 背景与用途 | 高帧率建议 | 去背景安排 |
+| Background & Purpose | High Frame Rate | Cutout Plan |
 |---|---|---|
-| 绿幕动画 | 开启 `--high-frame-rate`，保留全部生成帧 | 生成时关闭付费抠图，后续处理绿幕 |
-| 不用绿幕，但需要去背景 | 推荐关闭高帧率，不传 `--high-frame-rate` | 按实际素材选择去背景方式，减少逐帧处理量与费用 |
-| 宣传展示，无需去背景 | 开启 `--high-frame-rate` | 显式设置 `--remove-bg none`，保留已选背景 |
+| Green-screen animation | Enable `--high-frame-rate` to keep all generated frames | Disable paid cutout (`--remove-bg none`); key green screen locally or on web |
+| Non-green-screen needing cutout | Omit `--high-frame-rate` | Match cutout tier to asset to reduce per-frame matting cost |
+| Promo showcase (no cutout) | Enable `--high-frame-rate` | Explicit `--remove-bg none`; keep chosen backdrop |
 
-背景按生成前已确认的用途选择：需要免费绿幕抠图时使用绿色，后续将资源导入 [Meowa 官网](https://meowa.ai/) 的免费抠图工坊；宣传展示且无需抠图时建议白底。绿幕颜色应避开主体颜色，绿色角色可换成能分离的纯色并另验收抠图。独立发光特效可用纯黑背景，再做色度／亮度抠图并保留软透明；主体有重要黑色区域时不能把黑色直接全部删掉。输入背景也需处理为目标纯色或透明，不能只在提示词里要求背景色。
+Use green screen for free cutout via [meowa.ai](https://meowa.ai/) Cutout Workshop (switch solid color if the character is green) and white for promo clips. Standalone glowing VFX can use pure black with chroma/luma keying to keep soft alpha (never delete black if the subject relies on black fills). Always prepare the input background itself — prompting a background color alone is insufficient.
 
-**优先用角色本体表达施法和攻击。** 自主设计时先用动作、形体变化、局部变色或贴身微光表现力量。只有用户明确要求时才在提示词中指定外放特效，并为其预留画布空间。需要大范围表现时，可另做独立特效供游戏中叠加。
+**Express attacks and spells through body motion first:** Favor posture, form shifts, color accents, or close-body glow; add large outward VFX only when requested (and pad canvas accordingly) or generate standalone overlay VFX separately.
 
-高帧率模式本身不额外收取生成费用；如果同时启用付费抠图，按实际帧数计费，费用可能增加。教程示例显式关闭生成阶段抠图，保留绿幕供后处理；CLI 抠图是独立计费能力，不能等同于网页免费工坊。
+`--high-frame-rate` adds zero generation fee, though combining it with paid per-frame matting increases matting cost. Examples below disable cloud matting to keep green screen for local/web keying.
 
-按目标选择**动画生成分辨率**：
+Choose **generation resolution** by stage:
 
-- **方向未定时先低成本探索。** 用户尚未确定动作、提示词或设计方向时，可在已授权预算内用 480P（`--resolution 480p`）做少量快速试作，获得提示词和设计灵感；确认方向后再用较高分辨率制作最终版。若 480P 结果已经满足质量要求，直接采用，无需默认升级重做。
-- **质量优先时尝试 720P 与 1080P 快速版。** 提高生成分辨率通常能改善 Pixel 的动作清晰度、像素稳定性及 HD 细节，尤其有助于约 200×200px 及以上的较大像素角色。可结合预算尝试 720P 或 1080P 快速版（Speed，`--resolution 1080p`，非 Full），按实际效果选择。
-- **权衡 Speed 与 Full 的稳定性和耗时。** 1080P Full（`--resolution 1080p_full`）通常比 Speed 更稳定，但生成明显更慢，不作为默认选择；时间允许且更重视稳定性时可考虑。Speed 偶尔会出现背景色闪烁，需完整回放检查，不能只凭单帧判断背景稳定。
+- **Low-cost exploration (`--resolution 480p`):** Test direction, timing, and prompt wording cheaply; keep `480p` directly if quality already meets requirements.
+- **Quality focus (`720p` / `1080p` Speed):** Higher resolution sharpens pixel stability and HD detail — especially helpful on larger pixel sprites (`≥200×200px`). Choose between `720p` and `1080p` (Speed) by budget and visual inspection.
+- **Speed vs. Full (`1080p_full`):** `1080p_full` is more stable but noticeably slower; use when stability outweighs turnaround time. Speed can occasionally flicker background color — always watch full playback, never trust a single frame.
 
-生成分辨率与角色图的原始尺寸是两个概念，不需要为提高分辨率先放大输入角色；更高分辨率也不能弥补不合适的首帧。
+Generation resolution is independent of sprite size: never pre-upscale input sprites to justify higher resolution, and never expect resolution to fix a bad starting pose.
 
-以下是高清单次攻击示例；像素素材将 `--style-mode hd` 改为 `pixel`，并先核对[像素输入与预览约束](pixel.md#3-动画制作与像素专属约束)。单次攻击使用非循环动作设计；行走等重复动作按用途选择 `loop`。
+Example HD one-shot attack (switch to `--style-mode pixel` for pixel sprites after checking [Pixel-Specific Constraints](pixel.md#3-animation-production-and-pixel-specific-constraints); use `loop` for repeating cycles):
 
 ```bash
 python3 <skill-dir>/meowa.py anim v2 \
   --first-frame <approved-attack-pose.png> \
-  --prompt "角色向右挥剑一次，回到蓄力姿态，镜头固定" \
+  --prompt "Character performs one rightward sword slash and returns to windup stance, fixed camera" \
   --style-mode hd --resolution 720p \
   --frames 16 --animation-mode non_loop \
   --high-frame-rate \
@@ -133,19 +133,19 @@ python3 <skill-dir>/meowa.py anim v2 \
   --output-dir ./outputs/knight-attack-animation
 ```
 
-高帧率下 `--frames 16` 选择约 2 秒时长档位，不是要求最终只保留 16 帧；实际帧数和时序以下载结果为准。默认会启用提示词优化，音效描述可留空由优化步骤提炼主要声音。**注意：** 不要同时传显式 `--optimize-prompt` 和 `--idempotency-key`（会报 exit code 2）；需要幂等重试时，先用 `anim v2-prompt` 润色一次，再传 `--no-optimize-prompt --idempotency-key <key>` 原样提交（或省略 `--optimize-prompt`）。
+With `--high-frame-rate`, `--frames 16` selects the ~2s duration tier rather than forcing 16 output frames; check actual frame count and timings on disk. Prompt optimization runs by default (leave `--audio-description` blank so polishing selects the primary sound). **Exit-code-2 trap:** never combine explicit `--optimize-prompt` with `--idempotency-key`; for idempotent retries, polish once with `anim v2-prompt`, then submit verbatim via `--no-optimize-prompt --idempotency-key <key>` (or omit `--optimize-prompt`).
 
-提示词优化可能丢失细节：复杂动作可能被简化，或缺少原本要求的停顿、顺序与关键姿态。复杂动作在提示词里写清招式顺序、每招之后的停顿和必须出现的姿态；生成后若发现这些内容缺失，把它们补充进提示词再试，必要时措辞写得更明确。确认提示词已经是最终版本时，可用 `--no-optimize-prompt` 原样提交。
+Prompt polishing can occasionally strip pauses, combo order, or required poses. Write sequence order, pauses, and key poses explicitly; if anything drops, refine wording or submit finalized text verbatim with `--no-optimize-prompt`.
 
-模型只支持固定时长档位，按近似时长理解：用户要求 4 秒，实际得到 3.75 秒属于正常结果，不据此判定失败或默认补帧、变速、重做。交付时记录实际时长；只有项目明确要求精确时间轴时，再按项目要求处理。
+Duration tiers are approximate (e.g., 3.75s for a 4s request is normal) — log actual duration instead of auto-stretching unless exact timeline length is required.
 
-变身或特效出现时，改为首尾帧控制，例如：
+Transformation / VFX example using first + last frames (~3s default tier prevents mid-clip freeze):
 
 ```bash
 python3 <skill-dir>/meowa.py anim v2 \
   --first-frame <original-form.png> \
   --last-frame <transformed-form.png> \
-  --prompt "骑士被火焰包围，变为尾帧的火焰铠甲形态，镜头固定" \
+  --prompt "Flames engulf the knight as they transform into the blazing armor form in the final frame, fixed camera" \
   --style-mode hd --resolution 720p \
   --frames 24 --animation-mode non_loop \
   --high-frame-rate \
@@ -153,84 +153,78 @@ python3 <skill-dir>/meowa.py anim v2 \
   --output-dir ./outputs/knight-transformation
 ```
 
-特效出现时，将首帧换为同尺寸空白帧、尾帧换为特效图，并简短描述出现过程。首尾帧默认约 3 秒，示例显式使用该档位，避免过短导致中间冻结。具体分辨率、质量、抠图和音频行为见 [V2 参数说明](../../references/frame-animation.md)。
+For VFX appearing from nothing, swap `--first-frame` to a matching blank solid frame. Full V2 options live in [Frame Animation Reference](../../references/frame-animation.md).
 
-## 5. 连续动作与分段拼接
+## 5. Multi-Move Sequences and Segmented Assembly
 
-先确定游戏要怎样使用动作，再选生成方式。**一次按键对应一招时，交付应是可独立播放的单招；不应把直拳、上勾拳、下勾拳绑成必须播完的整段。** 这不要求每招都单独调用生成：可以分别生成，也可以在一段中制作清楚分隔的动作，再拆成单招。
+Match production method to gameplay controls. **When one button triggers one move, deliver independent single-move clips — never force players to watch an uninterruptible jab-uppercut-hook chain.** You can either generate each move separately or generate a paused sequence and slice it cleanly.
 
-| 制作方式 | 适用情况 | 主要验收点 |
+| Method | Best For | Primary Check |
 |---|---|---|
-| 每招单独生成 | 每招需要不同起手、力度、时长或画幅，或某一招需要单独迭代 | 每段只做目标招式，并有完整起手与收招；不同段的外观、尺度和准备姿势能衔接 |
-| 连续生成后拆分 | 同一角色、同一站位的一组动作，希望共用近似准备姿势 | 动作间有收势停顿，招式没有粘连，拆开后每段仍完整、可独立使用 |
-| 整段连续播放 | 游戏本就需要不可中断的整套连招，或用于演出 | 动作顺序、整体节奏及起止状态正确，不把它误作独立单招 |
+| Per-move generation | Different windup, weight, duration, or canvas per move, or solo iteration | Clean anticipation + recovery per clip; consistent scale and ready stance across clips |
+| Sequence-then-slice | Shared-stance attacks needing tight visual continuity | Clear recovery pauses between moves; zero bleed; every slice works standalone |
+| Uncut combo clip | Uninterruptible canned combos or cutscenes | Correct order, pacing, and endpoints; never mislabel as single moves |
 
-### 连续生成后拆成单招
+### Slicing a Multi-Move Sequence into Standalone Moves
 
-制作可拆分的原地攻击时，提示词说明角色朝向、站位和招式顺序，要求**每次只攻击一下，随后收回近似相同的准备姿势，短暂停顿，再开始下一招**。例如：“角色面朝左侧，原地依次打一记直拳、上勾拳、低位勾拳；每招后回到双拳胸前的准备姿势，停顿约0.2秒，再出下一招，镜头固定。”停顿时长只是起点，需在实际帧率下看是否留出了清楚切点；拳头伸在外面停住，不等于完成收招。连击这类单次动作生成时使用 `--animation-mode non_loop`，避免为了回到首帧而多出冗余的还原帧。
+State facing, stance, move order, and require **one attack at a time, returning to the same ready stance with a brief pause before the next move** (e.g., *"Facing left in place, throw a jab, an uppercut, and a low hook; return both fists to chest guard and pause ~0.2s after each strike, fixed camera"*). Use `--animation-mode non_loop` so the model does not inject redundant loop-return frames. Verify whether the pause gives a true cut point (an extended fist is not a recovery) and check for forward foot drift, height shift, or body morphing across strikes.
 
-每次出招可以有必要的重心变化，但应检查角色是否逐招向前漂移、脚底高度是否改变、身形与准备姿势是否越变越多。提示“原地不动”不保证锁定站位。格斗动作允许多少踏步或位移取决于设计；需要严格固定时，不能把明显漂移的片段直接当作合格原地动作。
+Validate the whole clip via [Review Order](#6-review-order-motion-and-canvas-before-details) first, then cut inside stable recovery pauses and test every slice standalone and chained into idle/other moves. Never slice blindly by equal timestamps; redo broken moves instead of forcing unusable cuts. Keep originals and log cut ranges, preserving exact pixels, canvas, frame durations, and matching WAV/backdrop trim ranges.
 
-先按[动画校验](#6-动画校验先整体动作与画布再看细节)判断整段动作与画布是否正确，再找各招之间已收势、姿态稳定的停顿区间作为切点。逐段回放，检查它能否独立起手、完成一次攻击并收招，再与准备姿势或其他招式试接。不要只按时长均分，也不要因为原片视觉连贯就假定拆开也可用；没有可用停顿、招式粘连或动作错误时，改制作要求或单独重做有问题的一招，不强行拆成成品。保留原片和切分范围；裁剪时保持像素、画布和所选帧的原时长，对应音效与背景版使用同一时间范围。
+Neither per-move nor sequence-then-slice wins universally — test a small batch first within budget before scaling.
 
-两条路线没有固定的胜负。一次原地格斗招式试作中，带收势停顿的连续版比独立生成的上勾拳更容易得到可拆分结果，但这只是该角色与这组动作的经验。首次制作可在授权预算内用少量动作比较实际招式、收招、站位与切点，再扩展整套；不要把一次生成的成败当作普遍成功率。
+### Generate Complex Motions in Segments and Stitch
 
-### 复杂过程分段生成，再拼接
+Multi-phase moves (leap → slash → land) can use ~4s (`--frames 32` tier; HFR keeps all frames) or split into three first+last segments sharing approved keyframe images `A`, `B`, `C`, `D` on identical canvas/scale/anchor:
 
-跳起、飞扑、下砸等复杂过程可选约4秒，给蓄力、腾空、攻击和落地留出时间，再用简洁提示词交代顺序。V2使用`--frames 32`选择约4秒档位；开启高帧率后保留实际生成帧，32不是最终帧数。时间更长提供动作空间，但不保证每个阶段正确；需要限定终点时加尾帧。
-
-连续复杂动作可拆成共享关键姿态的三段首尾帧生成：
-
-| 段落 | 首帧 → 尾帧 | 示例过程 |
+| Segment | First → Last | Example Phase |
 |---|---|---|
-| 1 | A → B | 站立蓄力，跳到空中 |
-| 2 | B → C | 从空中挥击，落到地面 |
-| 3 | C → D | 落地收势，回到待机 |
+| 1 | A → B | Crouch windup and launch airborne |
+| 2 | B → C | Mid-air slash and drop to ground |
+| 3 | C → D | Landing impact and recover to idle |
 
-先用万能编辑准备A、B、C、D并统一画布、背景、尺度和锚点；前一段尾帧与后一段首帧复用同一张已验收图片，每段用`--last-frame`控制终点。分别按复杂度选时长，不必每段都4秒。三段验收后按原时序拼接，检查接点是否跳位、停顿或速度突变；共享端点约束姿态，仍需检查运动是否连贯。循环目标可让D复用A，并另验收末尾到开头的衔接。
+Reuse each segment's approved end frame as the next segment's start frame (matching duration tier to each segment's complexity). After stitching in original timing order, inspect every seam for position pops, stalls, or velocity snaps (reuse `A` for `D` if looping, and inspect the wrap seam too).
 
-### 投掷与组合动作
+### Throws and Runtime Combos
 
-投掷道具或角色、替身合击等组合动作，在游戏里由逻辑实时组装，生成前就要按组装方式准备首尾帧。准备方法和生成后的处理见[帧动画后处理：组合动作](combo-assembly.md)；连击加速、裁掉抬手与还原帧等节奏处理见[加速与裁帧](speed-and-trim.md)。
+For throws, summons, and partner combos assembled live by game code, prepare endpoints upfront per [Combo Assembly](combo-assembly.md); for timing compression and trimming, see [Speed and Trim](speed-and-trim.md).
 
-## 6. 动画校验：先整体动作与画布，再看细节
+## 6. Review Order: Motion and Canvas Before Details
 
-生成后先快速完整回放，做必要的初步检查，再将原始动画或轻量预览展示给用户，简述效果、主要问题和建议方案，例如直接采用、扩大画布重生成或局部整理。先征求意见，等用户确认处理方向后，再投入大量逐帧排查、修边、抠图或打包，减少无效工作与 token 消耗；预览不标为已验收成品。
+Watch full playback right after generation and share the raw clip or lightweight preview with the user (summarizing strengths, issues, and recommended next step: accept, expand canvas & regenerate, or trim locally) **before** investing heavy frame-by-frame cleanup, keying, or packaging. Never mark unapproved previews as final.
 
-后续详细验收时，**先判断这是不是所需动作、动作是否完整、有没有不可接受的裁切，再关注小瑕疵。** 建议按以下顺序验收：
+During full QA, **evaluate whole action, completeness, and clipping BEFORE micro-artifacts**:
 
-1. **整体动作与用途。** 招式、方向、次数和顺序是否正确，起手、主要发力与收势是否齐全；行走／奔跑的步态是否成立，跳跃是否包含起跳与落地。上勾拳变成踢腿、一次攻击变成多次攻击、关键阶段冻结或缺失，都属于整体不合格；不应先花时间修小像素或抠图边缘。
-2. **运动范围与裁切。** 检查头、手、脚、武器及需要完整保留的特效，在最远动作处是否碰边或被截断；同时看是否有明显多余留白。按用途判断能否接受：少量火花、光点等次要特效略微出画可以接受，不因碰边就一律重做；扔出的瓶子飞出边缘也可以是预期。人物的手、脚或主要攻击效果被切掉则应提出处理方案，不用局部修边掩盖缺失动作。
-3. **角色与画面稳定性。** 检查脸、体型、服装、道具和配色是否保持，背景是否持续符合要求，站位、脚底高度与角色尺度是否有明显漂移。凭空出现领带、背景从绿幕变色或身形明显缩小，都需要单独说明并处理，不能只因文件生成成功就通过验收。
-4. **局部质量。** 前三项满足用途后，再检查像素抖动、偶发亮帧、轻微轮廓变形、特效残留与音画同步。按实际游戏尺度判断影响，不让不影响使用的小瑕疵盖过整体动作是否可用。
+1. **Whole action & intent:** Correct move, direction, hit count, order, anticipation, impact, and recovery; valid walk/run gait or jump launch+landing. Wrong moves, extra hits, or frozen phases fail immediately — do not polish pixels on a failed action.
+2. **Reach & clipping:** Check hands, feet, head, weapon, and core VFX at peak extension for edge clipping and check for excessive dead margin. Minor sparks or thrown projectiles exiting the frame may be acceptable; clipped limbs or primary strikes require a canvas/regeneration plan, not edge cleanup.
+3. **Character & scene stability:** Check face, proportions, outfit, props, palette, background stability, foot line, and scale drift. Spurious accessories, background color shifts, or shrinking characters must be flagged.
+4. **Local polish:** Only after items 1–3 pass, check pixel shimmer, stray bright frames, minor line wobble, VFX ghosts, and audio sync at real game scale.
 
-画布不足造成不可接受的裁切时，优先沿越界方向扩大输入画布，保持角色尺度、统一首尾帧尺寸，在入口尺寸限制和已有预算内重新生成一次并复核；不要只给已裁切的成片补边。更新后的输入图和重生成方案仍按上述流程交用户确认。其他整体动作问题再按原因调整姿势、动作描述或时长，不直接扩大整批生成。动作通过后，再进入拆分、循环整理和背景处理。任何整理或抠图之后都要重新回放，确认没有损坏已通过的动作。
+When insufficient canvas causes unacceptable clipping, expand the **input** canvas along the clipped direction (keeping scale and matching first/last sizes) and regenerate once within limits/budget after user sign-off — never pad a clipped output to hide missing limbs. Re-watch full playback after any trim, slice, or cutout.
 
-### 以待机为基准串播验收
+### Chain-Playback QA Anchored on Idle
 
-角色通常从当前待机状态进入动作。展示单动作时同时给一版同锚点串播，按实际速度看「待机 → 攻击或受击 → 待机」。终结动作看「待机 → 倒地」，进化看「一阶段待机 → 进化 → 二阶段待机」。有地面和空中形态时，用动作实际进入的待机状态，保留有意的位移。
+Because players enter moves from idle, preview every single action alongside an anchor-matched chain at real game speed: `Idle → Attack/Hit → Idle`, `Idle → Knockdown`, or `Phase-1 Idle → Transform → Phase-2 Idle` (using airborne idle for aerial moves and preserving intentional displacement).
 
-首尾可复用合适的待机帧，去掉交接处重复的停留。回放时检查站位、姿态、运动方向和节奏。单段能播而切换时跳位或顿住，就回查动作的起手、收势和锚点。循环不顺、孤立坏帧、出招偏软或跳坠距离不足时，先按[节奏与画面后处理](speed-and-trim.md)试修一版，再重看单动作和串播。需要调整打击风格时，可把前后效果给用户比较。
+Reuse matching idle frames at transitions to strip redundant pauses, checking foot position, stance, direction, and pacing. Fix bad loop seams, stray glitch frames, weak impact, or sluggish falls via [Speed and Trim](speed-and-trim.md) and re-check both solo and chained playback.
 
-## 7. 循环动作整理
+## 7. Loop Cleanup
 
-循环整理适用于行走、奔跑、待机等需要不断重复的动作。WebP带有循环播放标记，或生成时选择了`--animation-mode loop`，都不代表首尾已经连贯；单次攻击和首尾帧过渡也不应为了循环而删掉必要的起手或收势。
+Applies to walk, run, idle, and other cyclic actions. Having a WebP loop flag or `--animation-mode loop` never guarantees a seamless loop; never trim essential windup/recovery off one-shot moves just to force a loop.
 
-1. **先找不连贯的原因。** 完整播放原片及末尾接开头的过渡，再查看步态各阶段。区分起步过渡、多余停顿、重复动作、首尾阶段不匹配与本身错误的动作；奔跑常有开头从准备姿势进入跑姿的额外帧，行走也可能有起步或重复阶段，不要只检查奔跑。
-2. **按完整周期选帧。** 选择姿态、运动方向、速度和身体位置能自然衔接的一轮或多轮动作，裁去确实破坏重复节奏的前后过渡。不要只因首末截图相似就决定切点，也不要为了凑8／16／24帧而删帧；步态阶段和动态衔接比目标帧数重要。
-3. **保持时序与像素。** 保留下载原件，另存整理版并记录保留帧范围。保持所选帧的原始时长、画布、alpha和像素尺寸，不默认插帧、变速或缩放。对应背景版用同一组帧；独立WAV按保留帧对应的起止时间裁剪，不能只改动画而让音效错位。
-4. **重新连续回放。** 至少看几个循环，检查接缝是否跳位、突然加速／停顿、闪亮或出现异常脚步节奏。开头一两帧只有确属异常亮帧且不承担必要动作时才移除；裁帧不能修复错误步态或严重变形，仍不合格时应回到动作制作，而不是强行标成无缝循环。
+1. **Diagnose the seam:** Watch full playback across the wrap point and inspect gait phases for startup lead-in frames, dead stalls, duplicated beats, or phase mismatch (runs and walks both frequently have startup transition frames).
+2. **Select a complete cycle:** Cut on matching pose, motion direction, velocity, and body placement across one or more full cycles — never cut solely by visual thumbnail similarity or force arbitrary 8/16/24-frame counts over clean gait continuity.
+3. **Preserve pixels & timing:** Keep the original download, save the trimmed copy with frame indices, and keep native frame durations, canvas, alpha, and pixel size without auto-interpolating or rescaling. Apply identical frame slices to backdrop copies and matching timestamp trims to standalone WAVs.
+4. **Verify multi-cycle playback:** Watch several cycles for pops, stutters, flashes, or uneven footfalls. Only drop 1–2 anomalous bright startup frames if they carry no essential motion; trimming cannot rescue broken gaits or morphing.
 
-## 8. 抠图、复核和交付
+## 8. Cutout, Review, and Delivery
 
-通过整体动作与画布校验后，再按已确认的用途处理背景。白底宣传素材无需抠图；需要透明素材时，Agent可在本地从已声明的最终动画做绿幕抠图，保持画布、锚点、时序和像素边缘；检查绿色残边、主体误删和半透明特效。需要半透明火焰或光效时，不要把有意义的软alpha全部二值化。也可交由用户使用官网免费抠图工坊；保留绿幕交付也是一种明确的资产选择，不能称为透明成品。
+Handle backgrounds only after motion and canvas pass QA. White-background promo clips need no cutout. For transparent assets, key green screen locally from the declared final clip while preserving canvas, anchor, frame timings, and edges (check for green spill, bitten silhouettes, and intentional soft alpha on fire/glow — never binarize meaningful translucency), or hand off to Meowa's free web Cutout Workshop. Delivering a green-screen clip is valid when requested, but never label it transparent.
 
-若生成动画的背景色在帧间乱变，导致难以干净抠图，应尽早考虑在已有授权和预算内重新生成，避免反复强抠损伤主体。用户追求最高质量时，优先重新生成并检查背景是否稳定。也可以先另存一个尽力抠图的候选版本，展示残留、轮廓损失等问题，请用户确认是否可以接受，再决定采用；未经确认不作为合格成品。不能根据一帧背景色假设整段都是同色幕。
+If the generated backdrop shifts color across frames and resists clean keying, regenerate early within approved budget instead of over-keying and damaging the sprite. You may save a best-effort cutout candidate clearly noting spill/loss for user decision, never as an approved final without sign-off. Never assume frame 0's backdrop color holds for every frame.
 
-保留下载原件，清理或拆分结果另存。重新回放最终文件，核对实际尺寸、帧数、总时长、alpha、边缘和动作完整性；Pixel 预览用最近邻整数倍放大，HD 保留平滑边缘；不要把高清软透明套成像素硬边。若有独立WAV，检查与最终动画的时长和主要声音同步，不能宣称WebP内嵌音频。
+Keep original downloads and save cleaned/sliced results separately. Re-open finals to verify dimensions, frame count, duration, alpha, edges, and completeness (nearest-neighbor integer zoom for Pixel; smooth edges for HD — never force hard binary edges onto HD soft alpha). Verify standalone WAV sync and duration (never claim WebP embeds audio).
 
-**同一角色的一套动作还必须做跨动作位置验收。** 不同 padding 会使角色相对画布中心偏移，单段正常不代表切换时不会瞬移。交付前读取[帧动画处理：跨动作锚点验收与位置矫正](animation-alignment.md)，先 review，再决定是否为每段应用固定平移并补 padding，统一身体根锚点与地面线；已对齐则无需矫正。保留跳跃、击退等真实运动，不逐帧按重心居中。
+**Run cross-action anchor alignment before delivering a multi-action set:** Different padding shifts the character relative to canvas center, causing teleporting between moves. Follow [Cross-Action Anchor Alignment](animation-alignment.md) to review transitions and apply one fixed integer translation + padding per clip where needed (preserving real jumps/knockbacks; skip if already aligned).
 
-将验收后的最终动画登记到本地`final_outputs.json`再交付；提取帧、掩码、调试文件和上游角色参考图不作为动画最终交付物。对保留的局限和参考候选明确标注，不把未通过的招式包装成合格单招。通用下载与恢复规则见[运行与产物规则](../../references/running-and-outputs.md)，V2参数及模式边界见[帧动画参考](../../references/frame-animation.md)。
-
-用户要求导出到指定目录时，先按[动画导出](animation-export.md)确认游戏资源或宣传资源用途，再整理格式、尺寸与音效。
+Record approved finals in local `final_outputs.json` before handoff (never deliver extracted temp frames, masks, debug files, or upstream references, and label unresolved limitations clearly). General download/recovery rules: [Running and Outputs](../../references/running-and-outputs.md); full V2 flags: [Frame Animation Reference](../../references/frame-animation.md); directory exports: [Animation Export](animation-export.md).

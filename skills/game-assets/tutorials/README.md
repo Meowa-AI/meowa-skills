@@ -6,15 +6,15 @@
 
 | Workflow / Guide | Language | When to Read |
 |---|---|---|
-| [pixel-game-guide.md](pixel-game-guide.md) | ZH | **Required first read for pixel-art games:** end-to-end pixel mode, sizing hierarchy, palette unification, engine nearest-neighbor setup, demo-first pacing, `<project-root>/pixel-spec/`, Pixel V2 templates, and pseudo-pixel cleanup |
-| [hd-to-pixel.md](hd-to-pixel.md) | ZH | Converting HD art to pixel art (3D intermediate redraw + `pixel exact-size` / `pixel template-generate`) and comparing the 4 pixel generation paths |
+| [pixel-game-guide.md](pixel-game-guide.md) | EN | **Required first read for pixel-art games:** end-to-end pixel mode, sizing hierarchy, palette unification, engine nearest-neighbor setup, demo-first pacing, `<project-root>/pixel-spec/`, Pixel V2 templates, and pseudo-pixel cleanup |
+| [hd-to-pixel.md](hd-to-pixel.md) | EN | Converting HD art to pixel art (3D intermediate redraw + `pixel exact-size` / `pixel template-generate`) and comparing the 4 pixel generation paths |
 
 ## Character Layering & Live2D
 
 | Workflow / Kit | Language | When to Read |
 |---|---|---|
-| [layer-split/character-layer-split.md](layer-split/character-layer-split.md) | ZH | **Character & outfit layer splitting:** foreground-only layers (`role: "foreground"`), pixel outline preservation, `marks` / `--region` localized focus, and multi-pass boundaries |
-| [live2d/README.md](live2d/README.md) | ZH | **Live2D hybrid layering & soft-body rigging (self-contained):** `tools layer-split` PNGs + pure-vector SVG eyes/mouth + local slicing + `rig.json` v2 physics + bundled offline preview player with hairdryer toy, **layered PSD export** (Live2D Cubism / Photoshop), and **portable ZIP export** |
+| [layer-split/character-layer-split.md](layer-split/character-layer-split.md) | EN | **Character & outfit layer splitting:** foreground-only layers (`role: "foreground"`), pixel outline preservation, `marks` / `--region` localized focus, and multi-pass boundaries |
+| [live2d/README.md](live2d/README.md) | EN | **Live2D hybrid layering & soft-body rigging (self-contained):** `tools layer-split` PNGs + pure-vector SVG eyes/mouth + local slicing + `rig.json` v2 physics + bundled offline preview player with hairdryer toy, **layered PSD export** (Live2D Cubism / Photoshop), and **portable ZIP export** |
 
 ## Character Frame Animation Pipeline
 
@@ -22,19 +22,19 @@ Open only the stage you need (see the full stage map in [frame-animation/README.
 
 | Stage | Tutorial | Language |
 |---|---|---|
-| Character design prep (Pixel & HD) | [frame-animation/character-design.md](frame-animation/character-design.md) | ZH |
-| Pixel end-to-end pipeline | [frame-animation/pixel.md](frame-animation/pixel.md) | ZH |
-| Standard V2 pose, canvas, generation & review | [frame-animation/animation-production.md](frame-animation/animation-production.md) | ZH |
-| 3D mannequin playtest → Omni-Reference transfer | [frame-animation/mannequin-motion.md](frame-animation/mannequin-motion.md) | ZH |
-| Large pixel still cutout animation (strong-vision agents) | [frame-animation/large-pixel-animation.md](frame-animation/large-pixel-animation.md) | ZH |
-| Post-processing overview, speed/trim & combo handoff | [frame-animation/postprocess.md](frame-animation/postprocess.md) | ZH |
-| Cross-action anchor alignment | [frame-animation/animation-alignment.md](frame-animation/animation-alignment.md) | ZH |
-| Game vs showcase export | [frame-animation/animation-export.md](frame-animation/animation-export.md) | ZH |
-| Game-engine integration (anchors, hitboxes, feel) | [frame-animation/game-integration.md](frame-animation/game-integration.md) | ZH |
+| Character design prep (Pixel & HD) | [frame-animation/character-design.md](frame-animation/character-design.md) | EN |
+| Pixel end-to-end pipeline | [frame-animation/pixel.md](frame-animation/pixel.md) | EN |
+| Standard V2 pose, canvas, generation & review | [frame-animation/animation-production.md](frame-animation/animation-production.md) | EN |
+| 3D mannequin playtest → Omni-Reference transfer | [frame-animation/mannequin-motion.md](frame-animation/mannequin-motion.md) | EN |
+| Large pixel still cutout animation (vision-capable frontier agents) | [frame-animation/large-pixel-animation.md](frame-animation/large-pixel-animation.md) | EN |
+| Post-processing overview, speed/trim & combo handoff | [frame-animation/postprocess.md](frame-animation/postprocess.md) | EN |
+| Cross-action anchor alignment | [frame-animation/animation-alignment.md](frame-animation/animation-alignment.md) | EN |
+| Game vs showcase export | [frame-animation/animation-export.md](frame-animation/animation-export.md) | EN |
+| Game-engine integration (anchors, hitboxes, feel) | [frame-animation/game-integration.md](frame-animation/game-integration.md) | EN |
 
 ## Maps & Scene Assets
 
 | Workflow | Language | When to Read |
 |---|---|---|
-| [maps/map-beautification-and-asset-consistency.md](maps/map-beautification-and-asset-consistency.md) | ZH | **Map beautification & style/scale-consistent scene assets (Pixel & HD):** anchor style, proportion, and perspective on an in-game scene screenshot (`tools edit` → `tools layer-split` + `scripts/split-components.py` + `scripts/palette-remap.py`) |
-| [layer-split/map-layer-split.md](layer-split/map-layer-split.md) | ZH | Splitting a complete HD or pixel map into terrain + batched non-overlapping asset layers (`tools layer-split` + `scripts/split-components.py`) without serial quality loss |
+| [maps/map-beautification-and-asset-consistency.md](maps/map-beautification-and-asset-consistency.md) | EN | **Map beautification & style/scale-consistent scene assets (Pixel & HD):** anchor style, proportion, and perspective on an in-game scene screenshot (`tools edit` → `tools layer-split` + `scripts/split-components.py` + `scripts/palette-remap.py`) |
+| [layer-split/map-layer-split.md](layer-split/map-layer-split.md) | EN | Splitting a complete HD or pixel map into terrain + batched non-overlapping asset layers (`tools layer-split` + `scripts/split-components.py`) without serial quality loss |

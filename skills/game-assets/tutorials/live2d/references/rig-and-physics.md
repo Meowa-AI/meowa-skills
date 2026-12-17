@@ -1,8 +1,8 @@
-# `rig.json` v2 Schema 与柔体物理指南
+# `rig.json` v2 Schema & Soft-Body Physics Guide
 
-本技能中，模型**亲手编写** `rig.json`（禁止自动扫图绑骨脚本），再由 `scripts/build_preview.py` 绑定内置物理引擎与通用播放器。可用只读辅助工具 `scripts/rig_grid.py --image <图层.png> --rig <out>/rig.json --part <id> --out <检查图.png>` 叠加肉眼核查骨链位置与胶囊影响半径。
+Author `rig.json` **by hand** (never run auto-rigging image scanners), then bind the built-in physics engine and player via `scripts/build_preview.py`. Verify bone-chain placement and capsule radii visually with read-only `scripts/rig_grid.py --image <layer.png> --rig <out>/rig.json --part <id> --out <rig_check.png>`.
 
-## 1. 完整 `rig.json` v2 Schema 与示例
+## 1. Full `rig.json` v2 Schema & Example
 
 ```json
 {
@@ -122,46 +122,46 @@
 }
 ```
 
-### 字段说明
+### Field Reference
 
-- **`groups`**：层级刚体变换。支持 `parent` 级联、`pivot: [x, y]`、`breathY`、`breathScaleY`、`swayDeg`、`nodY`。`head` 组还会响应交互鼠标视线轻微转头。
-- **`parts`**：必须按 `zIndex` 严格递增排列。
-  - `id`：唯一部件标识；`file`：相对交付目录路径（`layers/...`）；`kind`：`"png"` 或 `"svg"`；`zIndex`：递增整数。
-  - `group`：所属刚体组；`pivot`：参考枢轴 `[x, y]`；`clipBy`（SVG 部件）：引用 `<clipPath id>`（如 `"aperture_R"`）。
-  - `blendMode`（PNG 柔体部件）：默认 `"isolated"`（单链或互不相连的多束发/饰品）；宽幅连续整片布料或整片后发设为 `"sheet"`。
-  - `meshCols` / `meshRows`：可选手动指定 LBS 网格分辨率（默认按长宽比自适应 8–14）。
-- **`eyes`**：支持路径插值眨眼（`apertureOpenPath`/`apertureClosedPath`、`lidUpperOpenPath`/`lidUpperClosedPath`）与椭圆压缩眨眼（`openCenterY`、`openRy`、`closedY`）两种模式；`range` 指定 `lookX`/`lookY` 可用平移范围。
-- **`chains`**：每条柔体骨链含 `id`、`partId`、`group`（通常与部件一致）、`material`（8 档之一）、`points`（从根到梢 `>= 2` 个 `[x, y]` 画布像素点，建议 4–6 点）、`radius`（胶囊影响半径，默认 38）、`pinRoot`（默认 `true`，将 `points[0]` 严格钉死在父组）、可选 `sheetGroup` 与 `overrides`。
+- **`groups`:** Hierarchical rigid transforms (`parent`, `pivot: [x, y]`, `breathY`, `breathScaleY`, `swayDeg`, `nodY`). The `head` group also tilts subtly toward mouse gaze.
+- **`parts`:** Strictly increasing `zIndex` order.
+  - `id`: unique part ID; `file`: path relative to `<out>` (`layers/...`); `kind`: `"png"` or `"svg"`; `zIndex`: strictly ascending integer.
+  - `group`: parent rigid group; `pivot`: reference `[x, y]`; `clipBy` (SVG): `<clipPath id>` reference (e.g. `"aperture_R"`).
+  - `blendMode` (PNG soft-body): default `"isolated"` (single chain or separate hair/ornament locks); `"sheet"` for wide continuous fabric or back hair.
+  - `meshCols` / `meshRows`: optional LBS mesh resolution (defaults adaptively to 8–14 by aspect ratio).
+- **`eyes`:** Supports path-interpolated blink (`apertureOpenPath`/`apertureClosedPath`, `lidUpperOpenPath`/`lidUpperClosedPath`) or ellipse-squeeze blink (`openCenterY`, `openRy`, `closedY`); `range` bounds `lookX`/`lookY` translation.
+- **`chains`:** Each chain defines `id`, `partId`, `group` (usually matching the part), `material` (one of 8 presets), `points` (`>= 2` root-to-tip `[x, y]` pixels; 4–6 recommended), `radius` (capsule influence radius, default 38), `pinRoot` (default `true`, pins `points[0]` strictly to parent group), plus optional `sheetGroup` and `overrides`.
 
-## 2. 八档物理材质预设对照表
+## 2. Eight Physical Material Presets
 
-物理引擎按真实质量与迎风面积分离计算空气动力（风力与面积/段长成正比，重力与惯性与干质量 `mass` 成正比，法向附加流体质量 `addedMass` 塑造飘带空气阻力感但不歪曲静力平衡角）。
+The physics solver decouples dry `mass` (gravity/inertia) from aerodynamic surface area (`windCatch`, scaling with segment length), while normal-axis fluid `addedMass` shapes billowing drag without skewing static rest deflection.
 
-| `material` | 中文 | `mass` | `windCatch` | 微风(140 px/s) 表现 | 强风(750–850 px/s) 表现 | 适用部件 |
+| `material` | Type | `mass` | `windCatch` | Breeze (140 px/s) | Blast (750–850 px/s) | Best For |
 |---|---|---:|---:|---|---|---|
-| `metal_chain` | 金属链条 | `6.5` | `0.26` | 几乎垂坠不动（~1–3°） | 沉重单摆（~14–24°），关风迅速回落 | 金银链条、金属耳坠、怀表链、刀剑挂坠 |
-| `heavy_tassel` | 垂坠流苏 | `3.2` | `0.62` | 轻微晃动（~5–8°） | 稳重摆荡，尾端略沉（`massTipRatio=1.3`） | 粗绳流苏、玉佩穗、厚穗饰、皮带扣端 |
-| `cape` | 厚重披风 | `1.9` | `0.92` | 舒缓起伏（~13–18°） | 饱满鼓风掀动，带空气阻尼与滞后 | 斗篷、宽大披风、大衣下摆、厚重外套 |
-| `long_hair` | 顺滑长发 | `1.3` | `0.58` | 柔和飘逸（~10–16°） | 发根硬挺、发梢灵动飞扬（根梢刚度衰减） | 长后发、鬓发、马尾、长刘海 |
-| `soft_cloth` | 轻柔布料 | `1.0` | `0.88` | 轻盈波动（~22–30°） | 明显飘卷，柔软翻折 | 百褶裙摆、轻纱衣袖、围巾、围裙 |
-| `silk_ribbon` | 真丝飘带 | `0.45` | `0.95` | 明显飘扬（~40–52°） | 高扬翻飞，带强空气托举波浪感（`addedMass=1.45`） | 丝带、发带、轻薄绶带、仙气飘纱 |
-| `feather` | 轻盈羽毛 | `0.28` | `0.92` | 极易浮起（~44–56°） | 羽轴有弹性、羽尖极轻（低重力比 `0.24`） | 羽毛头饰、羽翼装饰、毛绒尾尖 |
-| `antenna` | 弹性呆毛 | `0.55` | `0.58` | 弹跳微晃（~20–28°） | 强根部弯曲刚度（`rootEI=4.5e6`），迅速回弹 | 呆毛、触角、竖耳尖、翘起发簇 |
+| `metal_chain` | Metal chain | `6.5` | `0.26` | Nearly vertical (~1–3°) | Heavy pendulum (~14–24°), drops back fast | Gold/silver chains, metal earrings, pocket-watch chains, sword charms |
+| `heavy_tassel` | Heavy tassel | `3.2` | `0.62` | Slight sway (~5–8°) | Weighted swing with heavier tip (`massTipRatio=1.3`) | Thick cord tassels, jade pendants, heavy fringe, belt tails |
+| `cape` | Heavy cape | `1.9` | `0.92` | Slow roll (~13–18°) | Full billowing lift with air damping & lag | Cloaks, wide capes, heavy coat hems, mantles |
+| `long_hair` | Smooth long hair | `1.3` | `0.58` | Soft flow (~10–16°) | Firm roots, lively streaming tips (tapered stiffness) | Long back hair, sidelocks, ponytails, long bangs |
+| `soft_cloth` | Soft fabric | `1.0` | `0.88` | Light ripple (~22–30°) | Pronounced billowing and soft folds | Pleated skirts, sheer sleeves, scarves, aprons |
+| `silk_ribbon` | Silk ribbon | `0.45` | `0.95` | Strong flutter (~40–52°) | High airy waves with strong lift (`addedMass=1.45`) | Ribbons, hair ties, light sashes, flowing gossamer |
+| `feather` | Light feather | `0.28` | `0.92` | Lifts effortlessly (~44–56°) | Elastic shaft, ultra-light tip (`gravityScale=0.24`) | Feather headwear, wing accents, fluffy tail tips |
+| `antenna` | Springy ahoge | `0.55` | `0.58` | Bouncy wobble (~20–28°) | High root stiffness (`rootEI=4.5e6`), snaps back fast | Ahoge, antennae, upright animal ear tips, perky hair tufts |
 
-> **关键警示**：选材质看实物克重，不要把所有垂饰都标成 `silk_ribbon`。特别是金属链条与金属挂坠，若误标为 `silk_ribbon` 或 `feather`，不仅视觉发飘失真，还会直接触发门禁 `physics_mass_order` FAIL。
+> **Warning:** Match preset to real physical mass — never tag every dangling part as `silk_ribbon`. Assigning `silk_ribbon` or `feather` to metal chains causes floaty motion and immediately fails the `physics_mass_order` QA gate.
 
-### 可选 `overrides` 微调键
+### Optional `overrides` Keys
 
-仅在预设略有偏差时少量覆盖（所有值须为合法有限数，质量与比例类须 `> 0`，阻尼/风阻类须 `>= 0`）：
-- 质量分布：`mass`、`massTipRatio`、`massTaperPower`、`gravityScale`
-- 弯曲刚度与阻尼：`rootEI`、`eiTipRatio`、`eiTaperPower`、`bendDamping`、`maxAngleDeg`
-- 气动与惯性：`windCatch`、`normalDrag`、`linearDrag`、`tangentDragRatio`、`addedMass`、`airDamping`、`worldInertia`
+Override sparingly only when a preset needs minor tuning (all finite numbers; mass/ratios `> 0`, drag/damping `>= 0`):
+- Mass distribution: `mass`, `massTipRatio`, `massTaperPower`, `gravityScale`
+- Bending stiffness & damping: `rootEI`, `eiTipRatio`, `eiTaperPower`, `bendDamping`, `maxAngleDeg`
+- Aerodynamics & inertia: `windCatch`, `normalDrag`, `linearDrag`, `tangentDragRatio`, `addedMass`, `airDamping`, `worldInertia`
 
-## 3. 多链整片模式（`blendMode: "sheet"` + `sheetGroup`）
+## 3. Multi-Chain Sheet Mode (`blendMode: "sheet"` + `sheetGroup`)
 
-宽披风、大裙摆、围巾、宽阔后发若只放 1 条骨链，左右边缘会僵硬或变形扭曲；若放多条独立骨链而不耦合，风吹时相邻链容易交叉折叠导致网格翻面。**注意：`sheet` 只适用于连续整片布料或整片后发；前发刘海与鬓发应按发簇拆成独立图层并保持默认 `"isolated"`，不要用 `sheet` 把一排刘海绑成一块布。**正确做法：
+Wide capes, skirts, scarves, and full back hair distort if driven by a single chain, yet fold and self-intersect if driven by uncoupled chains. **Use `sheet` only for continuous fabrics or full back hair — split front bangs/sidelocks into individual `"isolated"` layers so bangs do not deform as one sheet.** Setup:
 
-1. 在该 PNG 部件上设 `"blendMode": "sheet"`（可选 `"meshCols": 12, "meshRows": 10`）；
-2. 沿布料宽度从左到右等距手工布置 **2–4 条平行骨链**（根节点沿肩线/领口/发际线排布，且 `pinRoot: true`）；
-3. 为这几条骨链填相同的 `"sheetGroup"`（例如 `"cape"` 或 `"back_hair"`），物理引擎会自动建立横向纬线约束与防交叉投影，使整片布料既能随吹风机局部鼓起，又永不撕裂或打结。
-4. 节点数建议 **4–5 个点**（3–4 段），段长约 40–70 px；节点尽量沿实际像素中线分布，根点紧贴衣领或发根，确保根部边缘无缝锚定。
+1. Set `"blendMode": "sheet"` on the PNG part (optional `"meshCols": 12, "meshRows": 10`).
+2. Place **2–4 evenly spaced parallel bone chains** left-to-right across the fabric (roots along collar/shoulder/hairline with `pinRoot: true`).
+3. Assign one shared `"sheetGroup"` (e.g. `"cape"` or `"back_hair"`) so the solver adds lateral weft constraints and anti-crossing projection — letting hairdryer wind billow locally without tearing or tangling.
+4. Use **4–5 points** (3–4 segments, ~40–70 px per segment) following the actual pixel centerline, with roots anchored snugly on the collar or hairline for seamless seams.

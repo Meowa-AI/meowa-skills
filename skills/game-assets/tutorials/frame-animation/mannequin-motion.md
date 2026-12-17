@@ -1,76 +1,76 @@
-# 先用白模试玩，再用全能参考做帧动画
+# Mannequin Playtest & Omni-Reference Motion Transfer
 
-白模是能播放骨骼动作的素色角色。想让角色按指定步频奔跑、在跳跃顶点收膝，或在落地后顺畅接跑时，先把白模当作临时角色放进游戏。**用实际操作选动作，用白模视频给出动作过程，用定稿立绘确定人物外观。** 全能参考能更明确地表达每一步怎么动，成片仍要逐帧核对。
+A white mannequin is an untextured rigged 3D character for testing skeletal motions. When you need a character to run at an exact cadence, tuck knees at jump apex, or blend smoothly from landing into run, drop a mannequin into your game first. **Pick motions by live feel, capture the motion arc as a mannequin video, and supply character appearance via your approved sprite.** Omni-Reference enforces timing and pose transitions far more accurately, though outputs still require frame-by-frame review.
 
-只需从立绘出发或约束首尾姿势时，沿用[帧动画 V2](animation-production.md)。内置动作和机位已经合适时，可用 `anim skeleton-search`（或 `anim skeleton-catalog`）选预设，再用 `anim skeleton`。需要自选动作、修改中间姿势或复用实机验证过的节奏时，走下面的 `anim omni-ref` 流程。
+For sprite-only or first+last animation, use [Frame Animation V2](animation-production.md). When a built-in 3D motion preset and camera already fit, use `anim skeleton-search` / `anim skeleton-catalog` → `anim skeleton`. Use the `anim omni-ref` workflow below when picking custom motions, tuning mid-clip poses, or locking playtested gameplay cadence.
 
-## 1. 找到能用的白模和动作
+## 1. Source a Usable Mannequin and Motions
 
-- [Adobe Mixamo](https://www.mixamo.com/) 适合快速比较人形动作。选角色，在 **Animations** 搜索 `Jog`、`Sprint` 或 `Jump`，点击缩略图试播，按需调速度和手臂间距，再点 **Download**。操作见 [Adobe 动画指南](https://helpx.adobe.com/creative-cloud/help/animate-characters-mixamo.html)。[Mixamo 附加条款](https://wwwimages2.adobe.com/content/dam/cc/en/legal/servicetou/Mixamo-Addl-Terms-en_US-20210623.pdf) 对 AI/ML 用途有专门限制，下载权限不能直接当作向外部生成服务提交参考视频的许可。
-- [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 提供人形动作预览，发布页标注 CC0，免费版包含部分动作。可下载配套模型和动作，优先用同一骨架的 GLB 或 FBX。也可以用自己制作的白模和动作。
+- [Adobe Mixamo](https://www.mixamo.com/): fast for browsing humanoid clips (`Jog`, `Sprint`, `Jump`), tweaking speed/arm spacing, and downloading ([Adobe Guide](https://helpx.adobe.com/creative-cloud/help/animate-characters-mixamo.html)). Note: [Mixamo Additional Terms](https://wwwimages2.adobe.com/content/dam/cc/en/legal/servicetou/Mixamo-Addl-Terms-en_US-20210623.pdf) restrict AI/ML uses — download access does not automatically authorize uploading reference videos to external generative services.
+- [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html): humanoid motion previews labeled CC0 (free pack covers core actions). Prefer matching-skeleton GLB/FBX pairs, or use your own mannequin and animations.
 
-分别核对模型、动作和立绘的来源与使用权限，记录下载页、许可和动作名。外部生成用途不明确时，只在许可范围内本地试动作，提交时换用权利明确的素材。
+Audit licenses for model, animation, and character art separately and log source URL, license, and clip name. When external generative rights are unclear, test locally only and swap to clearly licensed inputs before cloud submission.
 
-在 Blender 或游戏引擎里导入模型，选中骨架播放动作。只有骨骼轨道时先加载配套模型，骨架不同则先做动作重定向。对照立绘检查头身比、肩到髋的距离和腿长，再看屈膝时腰背能否连到两条腿。改比例后播放整段，检查动画里的缩放轨道有没有把比例改回去。四足或飞行角色找不到匹配骨架时，优先用定稿图走 V2。
+Import into Blender or your engine and play the rig (retarget first if skeleton differs). Compare head-to-body ratio, torso height, and leg length against your character art, check knee-bend alignment, and verify animation scale tracks do not override your proportion edits. For quadrupeds or flyers lacking matching rigs, go straight to V2 with approved art.
 
-## 2. 先在关卡里试，暂不生成
+## 2. Playtest in Your Level Before Generating
 
-横版用固定正交侧视，先渲染几张关键姿势就能试。2D 项目把这些姿势导出为透明帧或小图集，沿用正式角色的站高、脚底锚点和朝向。**只替换绘制，保留同一套输入、碰撞、速度和镜头。** 没有关卡时，用一条地面线和一个台阶搭最小试验场，按目标尺寸和速度播放。
+For side-scrollers, render key poses from a fixed orthographic side camera into transparent frames or a mini sheet matching your character's height, foot anchor, and facing. **Swap only the visuals while keeping real input, physics, speed, and camera.** Without a level yet, build a minimal test stage with one ground line and one ledge at real scale and speed.
 
-先原速操作，再暂停在同一物理时刻切换候选。关掉特效，看游戏尺寸的剪影。若两只脚叠成一团，先在骨架上错开脚踝，再补中间帧。放大后才看得清的姿势，在关卡里很难读出来。
+Playtest at native speed, then pause on identical physics timestamps to compare candidates without VFX at true game scale. If both boots overlap into one silhouette blob, offset the ankles on the rig before filling in-betweens — poses only legible when zoomed in fail in-game.
 
-| 试玩动作 | 具体怎么试 | 看什么、怎么调 |
+| Action | How to Playtest | What to Check & Tune |
 |---|---|---|
-| 奔跑 | 从待机加速，跑几步后松键，再试满速反向 | 支撑脚踩地时应留在同一地面位置。按实际移动距离推进跑步周期，调整每周期行进距离。转身后整个人还在往前滑时，先查速度和镜头跟随。 |
-| 原地跳和助跑跳 | 定格在顶点比较轮廓，再分别从站立和奔跑起跳 | 前跳像跨步时，试双膝提起、脚跟后收。两种跳法可以共用顶点，助跑起跳保留前倾，跳过直身准备。 |
-| 落地和踏空 | 第一遍一直按方向，第二遍在顶点松键，第三遍直接走下台阶 | 续跑时触地屈膝后接同侧支撑脚，松键时播完整缓冲。踏空直接进入下落，省去主动蹬地。 |
+| Run | Accelerate from idle, run several strides, release input, then reverse at full speed | Planted foot must not slide on ground; drive cycle phase by traveled distance and tune stride length. If turning slides forward, check velocity/camera follow. |
+| Standing vs. running jump | Freeze at apex to compare silhouettes; jump from idle and from sprint | If forward jump looks like a step, try knees tucked and heels back. Both jumps can share apex; running jump keeps forward lean and skips upright crouch. |
+| Landing & step-off | Hold direction through landing; release at apex; walk straight off a ledge | Run-through lands into a knee bend matching the planted run leg; neutral release plays full settle. Step-off enters fall directly without push-off. |
 
-**每个方向的位移只算一次。** 游戏控制前进时，去掉跑步的水平根位移，保留身体起伏。参考片可以演示跳高，接入时若物理已算跳高，就用腰带或骨盆轨迹扣掉画面里的整体升降，保留收腿和伸展。腾空时别把每帧最低点当脚底锚点，否则一收膝，躯干就会被拉低。
+**Apply displacement once per axis.** Strip horizontal root motion when game code drives forward travel, keeping vertical body bob. If physics calculates jump height, cancel overall vertical lift via hip/pelvis tracking while preserving leg tuck and extension. Never anchor airborne frames on the lowest visible pixel, or knee tucks will drag the torso downward.
 
-## 3. 从选中的动作导出参考视频
+## 3. Render the Reference Video
 
-1. 固定机位、人物尺度和地面基准。跑步截取整数个完整周期，去掉与开头重复的闭环帧。跳跃保留蹬地、最高点、伸脚、触地和缓冲。记下这些事件的时间，方便与成片对照。
-2. 按[动作范围留白](animation-production.md#2-按动作方向选择画布与留白)。跑步覆盖摆臂和跨步，跳跃覆盖最高点。白模没有马尾和衣摆，也要为定稿角色的轮廓留空间。整段共用画布，关闭骨骼标记、地面、投影、文字和特效。
-3. 本例导出纯绿 `#00b140` 的 MP4。把验收过透明边缘的角色母稿另存一份，按相同朝向、站高和脚底基准铺同色背景。主体含绿色时，视频、图片、提示词、背景参数和后续取色一起换。每条动作都从同一份干净母稿出发，避免反复重绘造成造型漂移。
+1. Lock camera, character scale, and ground line. Render an exact integer number of run cycles (dropping the duplicate loop-closing frame). For jumps, include push-off, apex, leg extension, touchdown, and recovery, logging each event timestamp.
+2. Pad margins per [Canvas Size and Padding](animation-production.md#2-choose-canvas-size-and-padding-by-motion-direction) — add extra space for ponytails, capes, or weapons absent on the mannequin. Keep one canvas across the clip and turn off bones, floor, shadows, text, and VFX.
+3. Render a clean `#00b140` green-screen MP4. Composite your transparency-verified character master onto the exact same green backdrop at matching facing, standing height, and ground line (swap colors everywhere together if the sprite contains green). Always start every action from the same pristine master to prevent drift.
 
-例如，`Sprint_Loop` 在本次试跑中以 24 fps 采样，每 16 帧跑一轮。将一轮排三次，渲染第 0–47 帧，正好 2 秒。若导出了从 `0000.png` 开始的连续绿幕帧，可在帧目录里合成视频。换动作时用实际采样帧率和总帧数。
+Example: `Sprint_Loop` at 24 fps with a 16-frame cycle repeated 3 times = frames `0–47` (exactly 2s):
 
 ```bash
 ffmpeg -framerate 24 -start_number 0 -i '%04d.png' -frames:v 48 -c:v libx264 -pix_fmt yuv420p -crf 16 run.mp4
 ```
 
-## 4. 用全能参考试一条
+## 4. Test One Clip with Omni-Reference
 
-以下示例使用 `<skill-dir>/meowa.py`（`<skill-dir>` 为本 Skill 所在目录）。准备 `run.mp4`（向右原地跑，2 秒 3 轮）与 `hero.png`（定稿角色绿幕图），路径按实际位置修改。向用户展示将要提交的视频和立绘，按[动画制作](animation-production.md)确认方案和预算。下面只询价。
+Prepare `run.mp4` (2s, 3 in-place rightward run cycles) and `hero.png` (green-screen master). Show both inputs to the user and confirm plan and budget per [Animation Production](animation-production.md). Quote first:
 
 ```bash
 python3 <skill-dir>/meowa.py anim omni-ref \
   --ref-video ./run.mp4 --ref-image ./hero.png \
-  --prompt "让 @图片 1 的角色按 @视频 1 向右原地跑完三轮。照视频的前倾、摆臂、蹬地、腾空和落脚时刻，首尾连贯。保留图片的比例、服饰和画风。固定侧视，全身入画，纯绿背景，无地面和投影。" \
+  --prompt "Make the character from @Image 1 perform three in-place rightward run cycles following @Video 1. Match the video's forward lean, arm swing, push-off, airborne phase, and footfall timing seamlessly. Preserve the image's proportions, outfit, and art style. Fixed side view, full body in frame, solid green background, no floor or shadows." \
   --style-mode hd --resolution 720p --high-frame-rate \
   --output-size-reference video:1 --remove-bg none --bg-color '#00b140' \
   --output-dir ./outputs/run-study --quote
 ```
 
-省略 `--duration` 让时长跟随视频。`video:1` 以视频为画幅参考，高帧率保留更多姿势供挑选。下载成片后核实实际尺寸、帧数和触地时刻。`--remove-bg none` 保留绿幕，之后自行抠绿。视频限制和其他模式见[全能参考参数](../../references/frame-animation.md#omni-reference-animation-anim-omni-ref)。
+Omitting `--duration` follows the video length; `video:1` locks output framing to the video; `--high-frame-rate` preserves more frames for picking. Check actual dimensions, frame count, and footfalls after download. Full flags and limits: [Omni-Reference Animation](../../references/frame-animation.md#omni-reference-animation-anim-omni-ref).
 
-**跳跃顶点有明确设计时**，换成跳跃视频，依次传 `--ref-image ./hero.png --ref-image ./apex.png`。第二张图只管顶点姿势。按白模的实际时刻改写提示词，并重新询价。
+**Locking a custom jump apex:** Swap in your jump video and pass `--ref-image ./hero.png --ref-image ./apex.png` (Image 2 controls apex pose only), matching mannequin timestamps and re-quoting:
 
-> 用 @图片 1 的角色和画风，按 @视频 1 的固定侧视和节奏原地跳一次。0.40 秒蹬地，0.73 秒到达 @图片 2 的收膝姿势，双靴错开，1.07 秒触地，屈膝后站稳。全身入画，纯绿背景，无投影。
+> Animate the character and style from @Image 1 performing one in-place jump matching @Video 1's fixed side camera and timing. Push off at 0.40s, hit the knee-tuck pose from @Image 2 with staggered boots at 0.73s, touch down at 1.07s, bend knees, and settle upright. Full body in frame, solid green background, no shadows.
 
-核对报价中的视频时长，若提示探测失败，先用 ffprobe 核实时长并修复探测。获授权后将 `--quote` 换成 `--max-credits <批准上限> --idempotency-key <本次唯一键>`，只生成一条。中断后按[任务恢复说明](../../references/running-and-outputs.md)查原任务。
+Check the probed duration in `--quote` (fix with `ffprobe` if probing fails). Once approved, replace `--quote` with `--max-credits <approved> --idempotency-key <unique-key>` and run one clip. Recover interruptions via [Running and Outputs](../../references/running-and-outputs.md).
 
-## 5. 按动作事件选帧，再回关卡复测
+## 5. Pick Frames by Motion Events and Re-Playtest
 
-先并排原速播放，再按时间暂停检查。固定帧率视频的第 N 帧从 `N / fps` 秒开始。WebP 则累加前 N 帧的实际时长。以下两个样例都从第 0 帧计数。
+Watch side-by-side at native speed, then pause by timestamp (fixed-fps video frame `N` starts at `N / fps`; WebP sums durations of frames `0..N-1`; examples zero-indexed):
 
-| 实测 | 白模输入 | 全能参考成片 | 本地处理 |
+| Test | Mannequin Input | Omni-Ref Output | Local Selection |
 |---|---|---|---|
-| 奔跑 | 2 秒，24 fps，48 帧，3 轮 | 2 秒，56 帧。第 0、18、36、54 帧姿势相近，第 54、55 帧几乎重合，整片循环会顿一下 | 取中间一轮第 18–35 帧，共 18 帧，播满原来一轮的 2/3 秒。由此算出 27 fps，仅适用于这次选帧。 |
-| 跳跃 | 2 秒，30 fps，60 帧。第 22 帧到顶，第 32 帧触地，约 1067 ms | 2 秒，56 帧。第 20 帧到顶，第 29 帧触地，约 1036 ms，比参考早约 31 ms | 原地跳从第 11 帧开始，助跑跳从第 15 帧开始，共用顶点。松键播第 29–36 帧，续跑用第 31 帧接跑姿。 |
+| Run | 2s, 24 fps, 48f, 3 cycles | 2s, 56f; frames 0, 18, 36, 54 match poses, 54–55 duplicate causing a loop hitch | Extract middle cycle frames 18–35 (18f across the original 2/3s cycle → 27 fps for this clip) |
+| Jump | 2s, 30 fps, 60f; apex f22, touchdown f32 (~1067 ms) | 2s, 56f; apex f20, touchdown f29 (~1036 ms, ~31 ms early) | Standing jump starts f11, running jump f15, sharing apex; neutral landing f29–36, run-through hands off at f31 |
 
-跑步还要比较左右脚交替、支撑时长和循环接缝。跳跃可按竖直速度选上升姿势，按从顶点到预计落地面的下落进度选下降姿势。把落地音效绑到游戏实际触地事件。饰品单独绘制时，在成片上重新量挂点，重剪时同步更新。
+Verify left/right stride symmetry, stance duration, and loop seam on runs. On jumps, select ascent frames by vertical velocity and descent frames by fall progress to the predicted ground; trigger landing SFX on the real engine touchdown event, and re-measure separate accessory attachment points after any trim.
 
-抠绿后在深浅底检查发梢、衣摆、四肢间隙和裁切。用第 2 节的同一组输入回放，比较白模与成片。白模就不顺，先改动作或控制逻辑。成片漏了关键姿势，先修参考或补姿势图。姿势齐全但节奏不对，先[裁帧和调时长](speed-and-trim.md)，再做[跨动作对齐](animation-alignment.md)和[实机验收](game-integration.md)。
+Inspect green-screen cutout on light and dark checkerboards (hair tips, hems, limb gaps, clipping), then replay the exact Step 2 test inputs comparing mannequin vs. final sprite. Fix broken feel in mannequin/physics first, missing key poses via references/pose images, and timing issues via [Speed and Trim](speed-and-trim.md), followed by [Cross-Action Anchor Alignment](animation-alignment.md) and [Game-Engine Integration](game-integration.md).
 
-保留原片，另存选帧结果。记录动作来源、输入版本、关键事件时间、选帧区间、锚点和位移由谁控制。标明哪些姿势来自生成，哪些衔接由本地剪辑或游戏代码完成，再决定是否扩展到同类动作。
+Preserve originals alongside trimmed selections, logging source clip, input version, event timestamps, frame ranges, anchors, and displacement ownership before scaling to additional actions.

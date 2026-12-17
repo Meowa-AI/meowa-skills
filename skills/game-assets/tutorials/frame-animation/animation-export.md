@@ -1,27 +1,27 @@
-# 动画导出：游戏资源与宣传资源
+# Animation Export: Game Assets vs. Promo Assets
 
-从已验收的最终素材导出，保留原件，处理结果另存。生成前的背景确认见[动画制作](animation-production.md#生成前确认背景用途)。
+Export only from approved finals; always keep originals and write exports separately. For pre-generation background planning, see [Confirm Background Purpose](animation-production.md#confirm-background-purpose-before-generating).
 
-## 1. 先确认导出用途
+## 1. Confirm Export Purpose First
 
-用户要求导出到某个目录、用途不明时，可先询问是游戏资源，还是宣传／社交媒体传播资源；用途已明确时直接执行。再按用途确认格式、尺寸、背景和是否合入音效。
+When asked to export to a directory without stated purpose, ask whether it is for **game integration** or **promo/social showcase**; proceed directly if already specified. Confirm format, scale, backdrop, and whether to mux audio.
 
-## 2. 游戏资源
+## 2. Game Assets
 
-按项目要求导出尺寸、透明度、格式、帧序列／图集、循环、锚点与音频，不自动放大或改成白底。需要多个动作切换时，按[跨动作锚点验收](animation-alignment.md)处理。模型时长档位是近似值，只有项目要求精确时间轴时才另行调整。
+Follow project specs for native dimensions, transparency, format, frame sequence / sprite sheet, loop flag, anchor metadata, and separate WAV audio — never auto-upscale or force a white background. For multi-action character sets, run [Cross-Action Anchor Alignment](animation-alignment.md). Duration tiers are approximate; only resample timelines when the project explicitly requires exact durations.
 
-## 3. 宣传/社交媒体资源
+## 3. Promo and Social Media Assets
 
-- **背景：** 无需抠图时建议白底。已有透明素材可逐帧合成到白底；已有不透明背景不能仅靠填白透明区域替换。
-- **像素放大：** 可按展示需要用邻近采样做整数倍放大，例如宽高各 2 倍。静态图与动图所有帧采用相同倍数，保持每帧时长、顺序和循环设置；放大在导出阶段进行，不为宣传尺寸放大动画生成输入。
-- **组合动作：** 游戏里由多段实时组装的动作（三连击、传送的消失与出现、倒地与起身等），单看某一段看不出效果。宣传导出时可按游戏里的顺序合成一个动图：各段按锚点对齐到同一画布，保持各段原有帧时长，需要停留的姿势可加停顿，结尾稍作停留再循环；合成后裁去多余留白。组装方式见[组合动作](combo-assembly.md)。
-- **图片格式：** 可交付 PNG 与无损 WebP。需要保证无损时检查实际编码与解码像素，不能仅凭 `.webp` 扩展名判断。
-- **带音效视频：** 可将最终动画与对应 WAV 合成 MP4，用于音画一起播放。常用 H.264 视频与 AAC 音频；保留无损图片原件，不把常用 MP4 编码当作无损母版。
+- **Background:** Prefer solid white when transparency is unneeded. Composite approved transparent clips onto white frame-by-frame (do not merely fill transparent pixels on an already opaque backdrop).
+- **Pixel upscaling:** Apply uniform **nearest-neighbor integer scaling** (e.g., `2×` or `4×`) across all static sprites and animation frames at export time, preserving per-frame durations, order, and loop flags — never upscale generation inputs for promo size.
+- **Combo showcases:** Runtime-assembled sequences (3-hit combos, teleport out/in, knockdown/get-up) read best when composited into one showcase clip aligned by shared anchor, keeping native frame durations, optional pose holds, and a short ending pause before looping, then trimming excess dead margin ([Combo Assembly](combo-assembly.md)). Always keep single-segment files for game use.
+- **Image formats:** Deliver PNG and lossless WebP — verify actual lossless encoding and decoded pixels rather than trusting the `.webp` extension.
+- **Video with audio:** Mux final animations with paired WAV audio into MP4 (typically H.264 + AAC) while retaining lossless image masters (never treat H.264 MP4 as a lossless master).
 
-合成 MP4 时，使用最终动画的逐帧时间累计视频时间戳，与音效对齐起点，保留末帧停留。源动画经过裁切或变速时，使用同步处理后的音效。不要仅指定固定帧率而丢帧或改变节奏；导出后完整播放，核对尺寸、实际时长、音轨与主要声画事件。
+When muxing MP4, accumulate exact per-frame display timestamps from the final animation, align audio start, and preserve the final frame's hold duration (using trimmed audio if the animation was trimmed/sped up). Never force a flat FPS that drops frames or shifts timing; play back the full MP4 to verify size, duration, audio track, and sync.
 
-## 4. 目录整理与复核
+## 4. Folder Organization and Final Check
 
-可按“静态图／动图／视频／音效”分目录，只建立本次需要的目录；用角色或怪物名称对应命名，有多个动作时追加动作名。按用户要求提供设计说明，并同步实际尺寸、背景与时长。
+Group outputs cleanly only into folders needed for the handoff (e.g. `stills/`, `animations/`, `videos/`, `audio/`), named by character/monster and action. Include any requested design notes with actual dimensions, background type, and durations.
 
-保留原版备份，只收录已选定的最终版本；中间帧、调试文件和失败候选不混入交付目录。重新打开导出文件，确认背景、像素边缘、帧时序、循环与音效符合已确认的用途。
+Keep raw backups outside the handoff folder and include only approved finals (no temp frames, debug masks, or rejected drafts). Re-open every exported file to confirm background, edges, frame timing, loop seam, and audio sync.

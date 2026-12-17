@@ -13,7 +13,7 @@ Use `python3 <skill-dir>/meowa.py maps <action>` for map expansion, 3-layer side
 | **Seamless top-down RPG** | Generate a complete cohesive scene → extract buildings, props, and plants into clean movable layers → place freely over the ground in-engine | `image generate` / `pixel general` → **`tools layer-split`** ([image-tools.md](image-tools.md), [map-layer-split.md](../tutorials/layer-split/map-layer-split.md)) |
 | **Map beautification & consistent scene asset library (Pixel or HD)** | Capture a real semi-open in-game scene as a style/scale anchor → populate open ground with matching buildings, trees, foliage, and props → split & slice into clean transparent PNGs | **`tools edit`** → **`tools layer-split`** + `scripts/split-components.py` ([map-beautification-and-asset-consistency.md](../tutorials/maps/map-beautification-and-asset-consistency.md)) |
 | **HD-2D** *(great for newcomers)* | Build or code the 3D terrain directly in **Blender** (or your 3D engine — freely tweakable in code), place Meowa pixel/HD 2D characters & props on top, and enable camera **Depth of Field (DOF)** | Blender / Godot 3D terrain + Meowa 2D characters & animations |
-| **DNF-style beat-'em-up / diorama 2.5D** | Generate a large ground playfield + **`maps expand`**, then separately generate distant backdrops and foreground/interactive objects to layer on top | `maps expand` + separate prop/backdrop generation |
+| **2.5D belt-scroller / beat-'em-up diorama** | Generate a large ground playfield + **`maps expand`**, then separately generate distant backdrops and foreground/interactive objects to layer on top | `maps expand` + separate prop/backdrop generation |
 | **Grid-based strategy / strict autotiling tilemap** | Use the structured tile/texture/tileset commands below (Dual-Grid, iso, hex) | `maps tile-library`, `texture-library`, `flat-tileset`, `pixel-iso`, etc. |
 
 ## Capability Summary
@@ -83,7 +83,7 @@ python3 <skill-dir>/meowa.py maps flat-tileset \
   --platform-side-description "weathered brick side edge" \
   --remove-bg standard --output-dir ./outputs/platform-tiles
 
-# Full-tile cliff (dual terrain only; returns one 4x7 map of 27 tiles — see tutorial for tile key table)
+# Full-tile cliff (dual terrain only; returns one 4x7 map of 27 tiles — see cliff-tall-tileset.md for the tile key table)
 python3 <skill-dir>/meowa.py maps flat-tileset \
   --tile-size 64 --terrain-mode dual --relief cliff_tall \
   --foreground-texture ./grass-64.png --background-texture ./dirt-64.png \

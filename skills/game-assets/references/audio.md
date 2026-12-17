@@ -20,10 +20,10 @@ Search the library before generating common UI/combat/pickup effects:
 
 ```bash
 # Search offline bundled synth library only (zero network, no API key)
-python3 <skill-dir>/meowa.py audio sfx-search --q "按钮 点击" --kind synth --limit 20
+python3 <skill-dir>/meowa.py audio sfx-search --q "button click" --kind synth --limit 20
 
 # Search both offline synth and cloud model libraries (default --kind all queries Meowa API)
-python3 <skill-dir>/meowa.py audio sfx-search --q "按钮 点击" --limit 20
+python3 <skill-dir>/meowa.py audio sfx-search --q "button click" --limit 20
 python3 <skill-dir>/meowa.py audio sfx-download --id pf_click --id ui_click/ui_click_01 --quote
 python3 <skill-dir>/meowa.py audio sfx-download \
   --id pf_click --id ui_click/ui_click_01 --output-dir ./outputs/sfx
@@ -84,29 +84,29 @@ Use TTS and voice cloning for NPC dialogue, story narration, tutorials, combat b
 ```bash
 # Optional: polish text & voice direction first (recommended before retrying with --idempotency-key)
 python3 <skill-dir>/meowa.py audio tts-prompt \
-  --text "勇士，前方的古代遗迹非常危险！" \
-  --voice-hint "沉稳温和的老学者，语速适中" \
-  --language zh
+  --text "Traveler, the ancient ruins ahead are far too dangerous!" \
+  --voice-hint "Calm, warm elderly scholar speaking at a measured pace" \
+  --language en
 
 # Generate speech clip
 python3 <skill-dir>/meowa.py audio tts \
-  --text "今天天气真不错，我们一起出去玩吧！" \
-  --voice "可爱的小女孩，明亮欢快" \
-  --language zh --optimize-prompt \
+  --text "What a bright morning — let's head out and explore!" \
+  --voice "Cheerful young adventurer, bright and energetic" \
+  --language en --optimize-prompt \
   --output-dir ./outputs/line-01
 ```
 
   - `--text`: up to 200 trimmed characters per job (keep combat barks short and punchy; split long dialogues by sentence so game dialogue boxes advance cleanly).
   - `--language`: ISO code (`auto|zh|en|ja|ko|fr|de|es|pt|ru|it`, default `zh`; full names like `Chinese`/`English` normalize automatically). Billing scales by character count (`en` bills by whitespace-separated word); verify with `--quote`.
-  - **Idempotency trap (exit code 2):** `--optimize-prompt` (default false) cannot be combined with `--idempotency-key` because polishing is non-deterministic. To retry safely with polished text, run `meowa.py audio tts-prompt --text "..." --voice-hint "..." --language zh` first, then submit the polished text with `--idempotency-key` and without `--optimize-prompt`.
+  - **Idempotency trap (exit code 2):** `--optimize-prompt` (default false) cannot be combined with `--idempotency-key` because polishing is non-deterministic. To retry safely with polished text, run `meowa.py audio tts-prompt --text "..." --voice-hint "..." --language en` first, then submit the polished text with `--idempotency-key` and without `--optimize-prompt`.
 
 - **Voice cloning (`audio voice-clone` — lock one consistent voice across all of a character's lines):**
 
 ```bash
 python3 <skill-dir>/meowa.py audio voice-clone \
-  --text "勇者啊，前方的洞穴里藏着传说中的宝藏。" \
+  --text "Hero, a legendary relic lies hidden inside the cavern ahead." \
   --ref ./voice/line-01.wav --ref ./voice/line-02.mp3 \
-  --language zh --emotion "坚定" --emotion-intensity 0.8 \
+  --language en --emotion "determined" --emotion-intensity 0.8 \
   --output-dir ./outputs/clone-01
 ```
 

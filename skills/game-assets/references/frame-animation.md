@@ -63,7 +63,7 @@ Animate only a sub-region of a static still image (`--local-region '{"x":64,"y":
 
 ## Omni-Reference Animation (`anim omni-ref`)
 
-For gameplay-verified motion transfer, see [../tutorials/frame-animation/mannequin-motion.md](../tutorials/frame-animation/mannequin-motion.md). Accepts 0–1 reference video (MP4 or animated GIF/WebP, `≤4.5s`, `≤32 MiB`) and 0–3 reference images (at least one media input). Reference slots in `--prompt` as `@Video 1` / `@Image 1..3` (canonical in every language; legacy `@视频 1` / `@图片 1..3` are still accepted):
+For gameplay-verified motion transfer, see [../tutorials/frame-animation/mannequin-motion.md](../tutorials/frame-animation/mannequin-motion.md). Accepts 0–1 reference video (MP4 or animated GIF/WebP, `≤4.5s`, `≤32 MiB`) and 0–3 reference images (at least one media input). Reference slots in `--prompt` with canonical ASCII tokens `@Video 1` / `@Image 1..3`:
 
 ```bash
 # Optional prompt polish
@@ -88,7 +88,7 @@ Generates synchronized single-direction (`single`), 4-direction (`4dir`, default
 
 ```bash
 # Search the full 3D motion library (2,600+ motions, no auth required)
-python3 <skill-dir>/meowa.py anim skeleton-search --q "挥剑" --page-size 12
+python3 <skill-dir>/meowa.py anim skeleton-search --q "sword slash" --page-size 12
 
 # Or inspect core presets, camera presets, layouts, and pose-tweak specs (no auth required)
 python3 <skill-dir>/meowa.py anim skeleton-catalog

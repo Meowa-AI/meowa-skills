@@ -1,113 +1,109 @@
-# 帧动画接入游戏
+# Game-Engine Integration for Frame Animations
 
-本文说明把已验收的帧动画放进游戏或可交互演示时要注意什么。按接入顺序分成小章节，每节独立，后续可单独扩展。只讲方法，不规定具体数值，数值按游戏类型和实际手感调。
+This guide covers integrating approved frame animations into a playable game or interactive demo. Each section stands on its own and focuses on method rather than hardcoded numbers — tune exact values to genre and game feel.
 
-动画的生成与验收见[动画制作](animation-production.md)，节奏压缩与组合动作的准备见[帧动画后处理](postprocess.md)。
+For animation generation and review, see [Animation Production](animation-production.md); for pacing trims and runtime combos, see [Post-Processing Overview](postprocess.md).
 
-## 1. 接入前先约定
+## 1. Lock Integration Contracts First
 
-- **游戏视角与朝向：** 横版、俯视还是斜视；素材默认朝向哪边，另一边是否用镜像。
-- **坐标与放置基准：** 角色的世界坐标指向脚底锚点还是身体中心；地面线在哪里。
-- **渲染方式：** 像素风还是高清，画面缩放倍数，背景颜色。
-- **动作清单：** 每个动作的用途、触发方式、是单次、循环还是停在末帧。
+- **Perspective & facing:** Side-view, top-down, or isometric; default facing direction and whether opposite facing mirrors.
+- **Origin & ground line:** Whether entity world position points to foot anchor or body center, and where the ground line sits.
+- **Rendering:** Pixel art vs. HD, integer zoom factor, and stage backdrop color.
+- **Action roster:** Purpose, trigger, and playback mode (one-shot, loop, or hold last frame) for every clip.
 
-这些约定决定了后面每一步怎么做，先和用户或项目确认。
+When motion feel is still undecided, prototype with a [mannequin in your level](mannequin-motion.md) first (keeping input, physics, and camera fixed while swapping visuals across run-through landings and neutral stops), then verify final sprites against the same test inputs.
 
-动作还没定稿时，可以先用[白模在关卡里试玩](mannequin-motion.md)。固定输入、物理和镜头，只换绘制帧，分别试落地续跑和松键停步。正式帧替换白模后，重放同一组输入核对衔接。
+## 2. Deliver Metadata Alongside Frames
 
-## 2. 交付给游戏的不只是图片
+Pair every animation clip with engine metadata:
 
-每个动作除了帧图片，还要带上游戏需要的信息：
+- **Anchor:** Foot or body-root pixel coordinate on the canvas for placement and alignment.
+- **Keyframes:** Impact/hit, jump launch, touchdown, and projectile release frames.
+- **Attack reach:** Distance from anchor to peak strike extension for hitbox sizing.
+- **Event triggers:** Exact frames for summons, buffs, or skill activation.
+- **Playback flags:** Speed multiplier, one-shot/loop, and hold-last-frame behavior.
 
-- **锚点：** 脚底或身体根部在画布中的位置，用来放置和对齐。
-- **关键帧：** 命中帧、起跳帧、落地帧、投射物出手帧等。
-- **出手距离：** 攻击伸出最远处到锚点的距离，用于判定攻击范围。
-- **时间点：** 召唤物出现、技能开始生效等需要和代码同步的帧。
-- **播放方式：** 播放速度、单次或循环、是否停在末帧。
+Auto-extract obvious markers (e.g., max horizontal reach for straight strikes), and manually specify and verify vertical, rear, or special hits.
 
-能从帧里自动提取的就自动提取，例如命中帧取攻击伸得最远的一帧。向上打的招式、背身出招等无法自动判断的，人工指定并复核。
+## 3. Placement and Cross-Action Alignment
 
-## 3. 放置与跨动作对齐
+- Always position sprites by **anchor**, never canvas center or bounding-box edge.
+- Eliminate transition pops before handoff via [Cross-Action Anchor Alignment](animation-alignment.md).
+- **Root motion:** Apply displacement once per axis. When an attack steps forward via art, transfer displacement into world position and subtract it from draw offset so returning to idle never snaps backward. When engine physics drives running or jumping, strip macro travel from frames while keeping relative body bob.
+- **Mirroring:** Flip left/right strictly around the **anchor X**, never canvas center.
 
-- 按锚点放置角色，不按画布中心或图片边界。
-- 同一角色的动作之间切换不能瞬移，交付前按[跨动作锚点验收](animation-alignment.md)统一锚点。
-- **根位移：** 每个方向只应用一次位移。由动作带动角色向前踏步时，把位移转入世界坐标并从绘制偏移中扣除，避免回到待机时弹回。游戏物理已经控制前进或跳高时，去掉帧里对应的整体位移，保留身体相对根部的起伏。
-- **镜像：** 左右翻转时以锚点为轴，不以画布中心为轴。
+## 4. Playback Pacing
 
-## 4. 播放节奏
+- Judge feel only at live game playback speed, never raw generation speed.
+- Tighten sluggish clips via [Speed and Trim](speed-and-trim.md) (raise speed multiplier, trim anticipation/recovery, preserve clear active impact).
+- Bind hitboxes, VFX, and SFX strictly to **event keyframes**, never clip start time.
 
-- 按游戏实际速度预览动作，不要只看生成时的原速。
-- 动作偏慢时，按[加速与裁帧](speed-and-trim.md)处理：整体提速、裁掉起手和收招，发力段保持清楚。
-- 判定、特效、音效都对齐到关键帧，而不是动作开始的时间。
+## 5. Action State Machine and Transitions
 
-## 5. 动作状态与切换
+- **Lock & unlock:** Ignore movement inputs during active moves until recovery completes.
+- **Input buffering:** Queue inputs pressed briefly before unlock and fire them immediately on unlock so controls feel crisp.
+- **Cancel windows:** Allow follow-up cancels (combos, launchers, supers) during designated post-hit frames.
+- **Hold last frame:** Knockdown, guard, and barrier states hold their final pose awaiting the next command.
+- **Hold-to-maintain:** Block/charge states persist while input is held and exit on release.
 
-用状态来管理动作，常见规则包括：
+These rules constrain art: hold states need a clean static end frame, and cancellable combos need a crisp recovery pose as the cancel beat.
 
-- **锁定与解锁：** 出招期间不响应移动，动作结束后解锁。
-- **输入缓冲：** 锁定期间按下的指令短暂保留，解锁后立即执行，避免手感发粘。
-- **取消：** 攻击命中后的若干帧可以接下一招（连击、升龙、大招），取消窗口通常从命中之后开始。
-- **停在末帧：** 倒地、护罩等动作播完停在最后一帧，等待下一个指令。
-- **按住保持：** 格挡、护罩这类动作按住时保持，松开才退出。
+## 6. Displacement and Airborne Actions
 
-这些规则会反过来要求素材：要能停住的动作需要稳定的末帧；要能取消的连击需要清楚的收势帧作为切点。
+- **Code drives jump height:** Art conveys takeoff, apex, and landing silhouettes while physics owns actual height and air control for responsive tuning.
+- **Air attacks:** Start from current altitude and land cleanly on the impact frame along a code-driven arc.
+- **Physics-driven knockback/launch:** Avoid instant teleporting on hit — apply a brief hitstop freeze, launch acceleration, gravity arc through apex into fall, and ground/wall bounce with settle pause.
+- Enforce body collision and stage boundaries so entities never pass through opponents or leave bounds.
 
-## 6. 位移与空中动作
+## 7. Hit Detection
 
-- **跳跃高度由代码控制。** 素材负责表现起跳、腾空、落地的姿态，实际高度和空中移动由代码决定，便于调手感。
-- **空中攻击** 从当前高度开始，在命中帧落地，下落轨迹由代码计算。
-- **击退与击飞要符合物理。** 不要一受击就瞬间飞出去。先有一个受力的停顿，再加速飞出，在重力作用下减速、到达最高点、加速下落，落地或撞墙时有反弹和停顿。
-- 位移要考虑身体碰撞和场景边界，角色不能穿过对手或飞出画面。
+- **Attack range** = `attack reach + target half-width + small tolerance`. Debug those three terms before inflating hitboxes.
+- **Direction matches active limb:** Punches hit forward; rear hip/tail attacks project hitboxes behind the attacker.
+- **Air targets:** Test against the opponent's actual altitude; give anti-air moves dedicated upward boxes.
+- **Knockback vector:** Always push from attacker toward defender, regardless of attacker facing.
+- **Projectiles:** Collide against defender body bounds; steer homing projectiles smoothly across flight frames.
 
-## 7. 命中判定
+## 8. Game Feel (Impact & Juice)
 
-- **攻击范围** = 出手距离 + 对手身体半宽 + 少量余量。打不到对手时，先检查这三项，不要直接放大判定。
-- **方向看有效部位：** 拳头打向前方；背身用屁股、尾巴攻击的招式，判定方向相反。
-- **空中目标** 按对手当前的实际高度判定；对空招式专门用来打空中目标。
-- **击退方向** 一律从攻击者指向受击者，不依赖攻击者的朝向。
-- **投射物** 按对手身体的范围判定；需要追踪目标时，飞行中逐步修正方向。
+Layer feedback scaled to attack weight:
 
-## 8. 打击感
+- **Hitstop:** Freeze attacker and defender briefly on contact to convey weight; align hit SFX to freeze onset.
+- **Hit feedback:** Flash defender tint briefly in code alongside hitstun, recoil, or knockback.
+- **Screen shake:** Reserve for heavy hits, slams, and supers; omit or minimize on light hits.
+- **Hit sparks:** Spawn at contact point at restrained size (never obscure silhouettes) with high contrast against the backdrop.
+- **Launch physics:** Use real acceleration and gravity curves, never linear constant-speed knockback (see Section 6).
+- **SFX:** Differentiate whiff, hit, block, and heavy impact sounds locked to keyframes.
+- **Landing weight:** Spawn contact dust/debris + thud SFX on touchdown; optionally add brief damped render-offset shake on heavy landings while keeping the collider pinned to ground.
+- **Afterimages:** Highlight fast combos, dashes, and high-speed strikes.
 
-打击感来自多个手段的叠加，每一项都要按招式轻重分级：
+## 9. VFX Ownership Split
 
-- **顿帧：** 实际命中时短暂停一下攻击者和受击者的动作，表现接触阻力。按招式轻重调，命中音效和停顿起点对齐。
-- **受击反馈：** 受击者可以短暂变红，同时用硬直、后仰或击退表现力度。着色可由运行时代码控制。
-- **震屏：** 重击、落地、大招时震动屏幕，轻击可以没有或很弱。
-- **命中特效：** 在接触点出现，大小要克制，不要盖住角色；颜色要和背景区分开，白底上淡色特效看不见。
-- **力量感：** 击飞要体现加速和重力，而不是匀速移动（见第 6 节）。
-- **音效：** 挥空、命中、格挡、重击各有不同的声音，和关键帧同步。
-- **落地反馈：** 首次触地时，在接触点播放冲击尘、碎屑或地面冲击特效，并同步播放砸地音效。重物可叠加一次低幅、快速衰减的角色震动或轻微回弹。用渲染偏移表现震动，碰撞体保持在物理落点。
-- **残影：** 给快速连击、冲刺等需要强调速度的动作使用。
+- **Tight body-bound accents** (sparks on fists, glowing blades) can stay baked inside character animations.
+- **Large spatial VFX** (shockwaves, pillars, ground waves) work best as standalone static/first-last VFX sprites controlled in code for spawn location, scale, travel, and fade.
+- Verify clean cutout on every VFX sprite before animating or integrating.
+- Draw secondary particles, speedlines, and debris procedurally in code.
 
-## 9. 特效的分工
+## 10. Multi-Character Coordination
 
-- **贴着角色的小特效**（放电、武器发光）可以直接留在动画里。
-- **大面积特效**（冲击波、光柱、岩浪）单独制作：用生成的静态素材或首尾帧特效动画作主视觉，由代码负责出现位置、缩放、移动和消失。
-- 特效素材先确认抠图干净，再做动画或放进游戏。
-- 粒子、速度线、碎屑这类辅助效果可以由代码绘制。
+For partners, stands, summons, and tag combos:
 
-## 10. 多角色协同
+- Drive partner frame indices from the lead character's keyframe timeline ([Multi-Character Combos](combo-assembly.md#3-multi-character-combos-generate-separately-sync-playback)).
+- Keep the partner near the lead, dashing into strike range and back on recovery.
+- Reset the partner immediately to idle whenever the lead is interrupted or changes state.
+- Clamp summon spawn points inside stage bounds (flipping to the open side when near a wall).
 
-替身、召唤物、合击这类多个角色一起行动时：
+## 11. Pixel-Art Rendering
 
-- 以主角色为准，从属角色的关键帧和主角色对齐，方法见[组合动作](combo-assembly.md#3-多角色合击分别生成同步播放)。
-- 站位贴近主角色，出招时移动到能打中的位置，收招后回来。
-- 主角色被打断或切换动作时，从属角色同步回到待机。
-- 召唤或登场时，落点不能出画；空间不够时换到另一侧。
+- Use nearest-neighbor sampling and integer viewport scaling so pixels never blur or distort.
+- Match canvas backing store to device pixel ratio for crisp edges.
+- Render code-drawn VFX and pixel fonts at the exact same texel density as characters.
 
-## 11. 像素画面的渲染
+## 12. Live Integration QA
 
-- 使用临近采样，画面缩放用整数倍，避免像素被平滑或变形。
-- 按屏幕像素密度设置画布实际大小，保证像素清晰。
-- 代码绘制的特效、文字也按相同像素颗粒绘制，和角色保持一致。
+- **Transitions:** Cycle every action at a fixed spot checking for pops or flicker.
+- **Hitboxes:** Step frame-by-frame at contact to confirm visual strike matches hit detection.
+- **Feel:** Playtest live combos, cancels, and input buffering at target speed.
+- **Multi-character:** Confirm synced impact beats and synchronized interrupt resets.
+- **Boundaries:** Test attacks, summons, and VFX at screen edges for clipping or out-of-bounds spawns.
 
-## 12. 接入后的验收
-
-- **切换：** 在固定位置连续切换各动作，检查有没有跳位、闪烁。
-- **命中：** 逐帧检查命中帧时攻击是否真的碰到对手，判定和画面一致。
-- **节奏：** 按实际速度连续操作，检查连击衔接、取消、缓冲是否顺手。
-- **多角色：** 主从角色的关键帧是否同时发生，打断后是否一起复位。
-- **边界：** 角色、特效、召唤物在场景边缘时是否出画或穿模。
-
-演示视频需要稳定复现时，可以固定随机数、逐帧推进游戏并逐帧导出画面，音效按触发时间单独混音，这样每次录制结果一致，便于反复调整时机。
+For reproducible showcase captures, seed RNG, step simulation deterministically frame-by-frame, export image frames, and mix SFX offline by exact trigger timestamps.
