@@ -289,7 +289,7 @@ def test_pixel_reskin_action_quote_does_not_upload_or_send_source_id():
     assert request.call_args.args == ("POST", "/api/v2/pricing/estimate")
     assert request.call_args.kwargs["json_body"]["params"] == {
         "template_id": "modern_01", "reskin_mode": "actions", "action_ids": ["water_front", "water_side"],
-        "resolution": "1K", "remove_bg_method": "none",
+        "resolution": "1K", "background_color": "green", "remove_bg_method": "none",
     }
 
 
