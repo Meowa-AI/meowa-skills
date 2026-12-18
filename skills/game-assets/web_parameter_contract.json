@@ -1103,6 +1103,13 @@
     },
     "pixel_character_reskin": {
       "command": "pixel reskin",
+      "templates_command": "pixel reskin-templates",
+      "plan_endpoint": "/api/v2/pixel/character-reskin/templates/{template_id}/plan",
+      "custom_catalog_endpoint": "/api/v2/pixel/character-reskin/custom-templates",
+      "custom_template": {
+        "required": ["template_revision", "action_ids", "plan_fingerprint"],
+        "mode_by_source": {"source_asset_id": "stage1", "source_job_id": "actions"}
+      },
       "web_sources": [
         "components/SettingsPanel.tsx",
         "components/Workspace.tsx",
@@ -1113,6 +1120,14 @@
           "flag": "--template",
           "default": "wuxia_01",
           "request_field": "template_id"
+        },
+        "template_revision": {
+          "flag": "--template-revision",
+          "request_field": "template_revision"
+        },
+        "plan_fingerprint": {
+          "flag": "--plan-fingerprint",
+          "request_field": "plan_fingerprint"
         },
         "reference_image": {
           "flag": "--source",

@@ -129,7 +129,7 @@ python3 <skill-dir>/meowa.py pixel reskin \
 ```
 
 - Default `wuxia_01` exports 42×42 4-direction walk and run sheets + WebP clips. `--bg-color`: `green` (default), `white`, or `magenta`. `--remove-bg`: `none` (default) or `standard`.
-- **Workspace action templates (e.g. `modern_01`):** read `actions[].id` from `pixel reskin-templates`. Initial generation includes `stage1_action_ids`; repeat `--action-id` for extras. To append only selected actions to an existing completed job in the same template, project, and task scope (while its reference and appearance anchor remain available), pass `--source-job-id JOB_ID --reskin-mode actions --action-id ...` (or `--reskin-mode stage1` to regenerate the base set):
+- **Built-in workspace action templates (e.g. `modern_01`):** read `actions[].id` from `pixel reskin-templates`. Initial generation includes `stage1_action_ids`; repeat `--action-id` for extras. To append only selected actions to an existing completed job in the same template, project, and task scope (while its reference and appearance anchor remain available), pass `--source-job-id JOB_ID --reskin-mode actions --action-id ...` (or `--reskin-mode stage1` to regenerate the base set):
 
 ```bash
 python3 <skill-dir>/meowa.py pixel reskin --template modern_01 --source ./character.png --action-id water_front --action-id water_side --quote
@@ -137,6 +137,37 @@ python3 <skill-dir>/meowa.py pixel reskin --template modern_01 --source-job-id J
 ```
 
 Always `--quote` the exact action selection and resolution first (sheet packing determines billable sheets), then pass `--max-credits <approved>`.
+
+### Custom character actions
+
+Run `python3 <skill-dir>/meowa.py pixel reskin-templates --custom` with authentication. Choose an authorized template and copy `template_id`, `template_revision` and one or more `actions[].id` values from the same item. Only selected actions are delivered. Each single-frame action produces a PNG and each animation produces a lossless WebP.
+
+```bash
+python3 <skill-dir>/meowa.py pixel reskin \
+  --template "$TEMPLATE_ID" --template-revision "$TEMPLATE_REVISION" \
+  --source ./character.png --action-id "$ACTION_ID" \
+  --resolution 1K --remove-bg standard --quote
+```
+
+Repeat `--action-id` for more actions. Choose `--bg-color white|green|magenta` (default green). `--remove-bg none` (default) keeps that color. `--remove-bg standard` produces transparent frames. Each packed sheet costs 10 credits at 1K or 15 at 2K, plus 5 per sheet for standard removal. Changing color is free. To append actions replace `--source ./character.png` with `--source-job-id "$JOB_ID" --reskin-mode actions` in both calls, keeping the same project and task scope.
+
+The quote sends the revision, selection, resolution, background color, removal method and optional source job to `POST /api/v2/pixel/character-reskin/templates/{template_id}/plan`. It uploads no reference and submits no job. Show `credit_cost` for approval. For the approved selection replace `--quote` with `--plan-fingerprint "$PLAN_FINGERPRINT" --max-credits "$APPROVED_LIMIT"` using the returned `plan_fingerprint`. If the template, selection, resolution or removal method changes, request another quote and confirm the total again.
+
+### Authoring through the authenticated V2 API
+
+The web template editor and API use the same private drafts. Paths below are relative to `/api/v2/pixel/character-reskin/custom-templates`. The server computes the reference poses, packing and prompts.
+
+| Request | Input and result |
+|---|---|
+| `POST /drafts` | Send `title` and `view_profile`, for example `{"camera":"iso","mode":"eight"}`. Keep the returned `template_id` and draft `revision`. |
+| `GET /drafts` and `GET /{template_id}/draft` | List your drafts or load one for editing. |
+| `POST /{template_id}/assets` | Upload one horizontal PNG strip in multipart field `file`, with integer `frame_count`. Keep `asset_id`. |
+| `PUT /{template_id}/draft` | Send `revision`, `title`, `view_profile` and ordered `actions`. Each action needs `asset_id`, `name` and `frame_count`. Preserve existing action IDs. Optional fields include `description`, `facing`, `durations` in ms, `fps`, `loop`, `anchor` and `motion`. Keep the returned revision. |
+| `POST /{template_id}/publish` | Send the latest numeric draft `revision`. Use the resulting published `template_revision` string for generation. |
+| `GET /` and `GET /{template_id}` | List authorized published templates or read a specific template. |
+| `GET /{template_id}/access` | Only the owner can read the current `emails` list. |
+| `PUT /{template_id}/access` | Only the owner can replace the list. Send the complete approved `emails` array (up to 256 registered email addresses). Access takes effect immediately without sending an email or asking recipients to confirm. Include the previously read addresses as `expected_emails` to prevent overwriting another change. On 409, reload and review the list before retrying. |
+| `DELETE /{template_id}` | Only the owner can delete a template. This removes its draft and catalog entry and revokes shared access. Existing jobs retain their published revision. |
 
 ## Standalone Pixelation & Pindou Bead Art
 

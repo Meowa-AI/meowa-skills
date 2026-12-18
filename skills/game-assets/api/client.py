@@ -40,7 +40,7 @@ from api.download import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.17.1"
+MEOWA_CLI_VERSION = "2026.12.18.2"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
@@ -110,7 +110,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "pixel/exact-size-generate": frozenset({"width", "height", "resolution", "content_mode", "strong_mode", "remove_bg_method", "model", "generation_speed"}),
     "pixel/pixelate": frozenset(),
     "pixel/character-reskin/template-generate": frozenset({
-        "template_id", "resolution", "remove_bg_method", "reskin_mode", "action_ids",
+        "template_id", "resolution", "background_color", "remove_bg_method", "reskin_mode", "action_ids",
     }),
     "pixel/pindou": frozenset({"style_mode", "resolution", "generation_speed", "model"}),
     "hd/template-generate": frozenset({"template_id", "template_config", "direction", "hd_mode", "model", "quality", "resolution", "remove_bg_method", "generation_speed", "reference_asset_ids", "reference_image_count"}),
@@ -159,6 +159,8 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
 
 def filter_quote_params(operation: str, params: dict[str, Any]) -> dict[str, Any]:
     allowed = QUOTE_PARAM_KEYS.get(operation)
+    if operation == "pixel/character-reskin/template-generate" and params.get("template_revision"):
+        allowed = allowed | {"template_revision", "source_job_id"}
     if allowed is None:
         filtered = {k: v for k, v in params.items() if v is not None}
     else:
@@ -1274,6 +1276,7 @@ class MeowaClient:
         filtered = filter_quote_params(operation, params or {})
         effective_auth_required = bool(
             auth_required or operation == "custom-workflows/template-generate"
+            or (operation == "pixel/character-reskin/template-generate" and filtered.get("template_revision"))
         )
         if effective_auth_required:
             self.ensure_auth()

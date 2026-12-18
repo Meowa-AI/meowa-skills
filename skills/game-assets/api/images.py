@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import re
 from typing import Any
+from urllib.parse import quote
 
 from api.client import (
     MeowaClient,
@@ -107,6 +109,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     px.set_defaults(handler=_handle_pixel_pixelate)
 
     rt = sp.add_parser("reskin-templates", help="List available pixel character reskin templates.")
+    rt.add_argument("--custom", action="store_true", help="Show authorized custom templates and published revisions.")
     add_common_execution_args(rt, with_job_controls=False)
     rt.set_defaults(handler=_handle_pixel_reskin_templates)
 
@@ -117,10 +120,13 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     rs.add_argument("--reskin-mode", choices=("stage1", "actions"), help="Generate the base set or append actions.")
     rs.add_argument("--action-id", action="append", dest="action_ids", help="Action from reskin-templates. Repeat for more.")
     rs.add_argument("--template", default="wuxia_01", help="Reskin template ID (default: wuxia_01).")
+    rs.add_argument("--template-revision", help="Published template_revision from reskin-templates --custom.")
+    rs.add_argument("--plan-fingerprint", help="Custom template plan_fingerprint from the approved --quote.")
     rs.add_argument("--prompt", default="", help="Optional extra visual instruction.")
     rs.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
     rs.add_argument("--bg-color", choices=("white", "green", "magenta"), default="green", help="Background color (default: green).")
-    rs.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
+    rs.add_argument("--remove-bg", choices=("none", "standard"), default="none",
+                    help="Keep the selected background (none, default) or remove it (standard, billed per sheet).")
     add_common_execution_args(rs)
     rs.set_defaults(handler=_handle_pixel_reskin)
 
@@ -289,7 +295,8 @@ def _handle_pixel_pixelate(client: MeowaClient, args: argparse.Namespace) -> dic
 
 
 def _handle_pixel_reskin_templates(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
-    _, payload = client.request_json("GET", "/api/v2/pixel/character-reskin/templates", auth_required=False)
+    catalog = "custom-templates" if args.custom else "templates"
+    _, payload = client.request_json("GET", f"/api/v2/pixel/character-reskin/{catalog}", auth_required=args.custom)
     return payload
 
 
@@ -314,7 +321,26 @@ def _handle_pixel_reskin(client: MeowaClient, args: argparse.Namespace) -> dict[
         body["action_ids"] = args.action_ids
     if args.source_job_id:
         body["source_job_id"] = args.source_job_id
-    elif not quote_only:
+    if args.template.startswith("usr4175_"):
+        if not args.template_revision or not args.action_ids:
+            raise ValueError("Custom templates require --template-revision and at least one --action-id")
+        mode = "actions" if args.source_job_id else "stage1"
+        if args.reskin_mode and args.reskin_mode != mode:
+            raise ValueError("Custom templates use --source for stage1 and --source-job-id for actions")
+        body.update(template_revision=args.template_revision, reskin_mode=mode)
+        if quote_only:
+            keys = ("template_revision", "action_ids", "resolution", "background_color", "remove_bg_method", "source_job_id")
+            _, plan = client.request_json(
+                "POST", f"/api/v2/pixel/character-reskin/templates/{quote(args.template, safe='')}/plan",
+                auth_required=True, json_body={k: body[k] for k in keys if k in body},
+            )
+            return plan
+        if not re.fullmatch("[a-f0-9]{64}", args.plan_fingerprint or ""):
+            raise ValueError("Run --quote first and pass the approved --plan-fingerprint")
+        body["plan_fingerprint"] = args.plan_fingerprint
+    elif args.template_revision or args.plan_fingerprint:
+        raise ValueError("Only custom templates accept a revision or plan fingerprint")
+    if not args.source_job_id and not quote_only:
         body["source_asset_id"] = client.ensure_asset_id(args.source, kind="image", project_id=project_id)
     return client.submit_and_run(
         "/api/v2/pixel/character-reskin/template-generate",
