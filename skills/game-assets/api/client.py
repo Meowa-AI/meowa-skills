@@ -16,7 +16,8 @@ import tempfile
 import threading
 import time
 from typing import Any, Callable
-from urllib.parse import quote, urlparse, urlsplit
+from urllib.parse import parse_qsl, quote, urlparse, urlsplit
+import uuid
 
 import requests
 
@@ -36,11 +37,45 @@ from api.download import (
     save_v2_job_outputs,
     validate_zip_archive,
 )
+from api.routing import (
+    DISCOVERY_FAILURE_RETRY_TTL_MS,
+    DOMESTIC_API_BASE,
+    DOMESTIC_API_HOST,
+    DOMESTIC_API_ORIGIN,
+    DOMESTIC_DISCOVERY_FALLBACK_TIMEOUT,
+    MEDIA_STORAGE_PATH,
+    PRIMARY_API_BASE,
+    PRIMARY_API_HOST,
+    PRIMARY_API_ORIGIN,
+    ROUTE_CACHE_TTL_MS,
+    ROUTING_DISCOVERY_PATH,
+    TRANSIENT_GATEWAY_STATUSES,
+    TRUSTED_PRODUCTION_API_ORIGINS,
+    RouteAttemptMeta,
+    RouteState,
+    assert_headers_allowed_for_origin,
+    can_fallback_v2_request,
+    domestic_attempt_timeout,
+    emit_routing_diagnostics_if_enabled,
+    is_lightweight_domestic_probe,
+    is_unhandled_edge_proxy_403,
+    load_cached_route_state,
+    mark_domestic_edge_failure,
+    normalize_country_code,
+    normalize_route_preference,
+    observe_response_route_headers,
+    order_public_media_urls,
+    record_manual_or_header_route_update,
+    resolve_effective_route,
+    rewind_multipart_files,
+    save_cached_route_state,
+    split_clean_pathname,
+)
 
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.18.2"
+MEOWA_CLI_VERSION = "2026.12.18.3"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
@@ -66,6 +101,25 @@ _MAX_UPLOAD_BYTES_BY_KIND: dict[str, int] = {
 }
 _AUDIO_FILE_SUFFIXES = frozenset({".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac", ".opus", ".wma", ".aiff"})
 _VIDEO_FILE_SUFFIXES = frozenset({".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi", ".ogv"})
+_UNSIGNED_MEOWA_MEDIA_HOSTS = frozenset({"media.meowa.ai", "media.meowjito.com", "media-cn.meowjito.com"})
+_UNSIGNED_MEOWA_MEDIA_EXTENSIONS = frozenset(
+    {
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif",
+        ".mp3", ".wav", ".ogg", ".m4a",
+        ".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi", ".mpeg", ".mpg", ".3gp", ".ogv",
+        ".zip",
+    }
+)
+_BUNDLED_PUBLIC_PREVIEW_RE = re.compile(
+    r"^/public/(?:"
+    r"workflow-assets/texture-gen/|"
+    r"workflows/(?:hd_)?side_scrolling_map_gen/prefabs/|"
+    r"mapeditor/|"
+    r"games/game-sfx-final-compact-20261129/audio/|"
+    r"frontend/(?:pixel-template-reskin/|character-sprites/modern_01/)|"
+    r"frontend/example/image-layer-split/v1/(?:elf(?:-[0-3])?|harbor(?:-marked-[01])?|live2d-cat(?:-[0-4])?)\.webp$"
+    r")"
+)
 
 _MODEL_ALIASES: dict[str, str] = {
     "image-2.5": "image-2.5",
@@ -501,11 +555,11 @@ def normalize_api_base(api_base: str) -> str:
     if parsed.query or parsed.fragment or parsed.path not in ("", "/"):
         raise ValueError("invalid Meowa service URL")
     scheme, hostname, _port = origin
-    is_production = origin == ("https", AUTH_HEADER_HOST, 443)
+    is_production = origin in TRUSTED_PRODUCTION_API_ORIGINS
     is_loopback_http = scheme == "http" and hostname in _LOOPBACK_API_HOSTS
     if not (is_production or is_loopback_http):
         raise ValueError(
-            "the distributed Skill only connects to https://api.meowa.ai "
+            "the distributed Skill only connects to https://api.meowa.ai or https://api-cn.meowa.ai "
             "(or an explicitly configured loopback http://127.0.0.1, http://localhost, or http://[::1] base)"
         )
     return raw.rstrip("/")
@@ -842,6 +896,7 @@ class MeowaClient:
     wait_timeout: int = DEFAULT_WAIT_TIMEOUT
     verify: bool = True
     as_json: bool = False
+    auto_route: bool = False
 
     def __post_init__(self) -> None:
         self.api_base = normalize_api_base(self.api_base)
@@ -852,6 +907,7 @@ class MeowaClient:
         self._asset_cache: dict[tuple[str, int, int, str, str], str] = {}
         self.last_latest_version: str = ""
         self.suppress_version_warnings: bool = False
+        self.last_route_meta: RouteAttemptMeta | None = None
 
     @property
     def is_task_token(self) -> bool:
@@ -861,6 +917,21 @@ class MeowaClient:
     @property
     def auth_host(self) -> str:
         return self.api_origin[1]
+
+    def _trusted_api_origins(self) -> frozenset[tuple[str, str, int]]:
+        if self.api_origin in TRUSTED_PRODUCTION_API_ORIGINS:
+            return TRUSTED_PRODUCTION_API_ORIGINS
+        return frozenset({self.api_origin})
+
+    def _can_use_auto_routing(self, token: str) -> bool:
+        return bool(
+            self.auto_route
+            and _paid_submission_hook is None
+            and self.api_origin in TRUSTED_PRODUCTION_API_ORIGINS
+            and token
+            and not token.startswith(_DEV_AUTH_PREFIX)
+            and not is_task_token(token)
+        )
 
     def ensure_auth(self) -> str:
         if not self.api_key:
@@ -876,7 +947,12 @@ class MeowaClient:
                 return ""
         return self.api_key
 
-    def build_url(self, path: str) -> str:
+    def _build_url_for_base(
+        self,
+        base: str,
+        expected_origin: tuple[str, str, int],
+        path: str,
+    ) -> str:
         clean = str(path or "").strip()
         if (
             not clean.startswith("/api/v2")
@@ -885,10 +961,27 @@ class MeowaClient:
             or any(ord(c) < 32 or ord(c) == 127 or c.isspace() for c in clean)
         ):
             raise ValueError(f"V2 client only permits /api/v2/* paths, got: {clean}")
-        full = f"{self.api_base}{clean}"
-        if parse_origin(full) != self.api_origin:
+        full = f"{base}{clean}"
+        if parse_origin(full) != expected_origin:
             raise ValueError("built URL origin mismatch")
         return full
+
+    def build_url(self, path: str) -> str:
+        return self._build_url_for_base(self.api_base, self.api_origin, path)
+
+    def _observe_version_headers(
+        self,
+        response: Any,
+        *,
+        source_url: str = "",
+        target_origin: tuple[str, str, int] | None = None,
+    ) -> None:
+        effective_origin = self.api_origin if target_origin is None else target_origin
+        latest = _extract_latest_version_header(response, source_url=source_url, api_origin=effective_origin)
+        if latest:
+            self.last_latest_version = latest
+        if not self.suppress_version_warnings:
+            _check_version_headers(response, source_url=source_url, api_origin=effective_origin)
 
     def _raw_http_json(
         self,
@@ -900,13 +993,16 @@ class MeowaClient:
         params: dict[str, Any] | None = None,
         files: Any = None,
         data: Any = None,
-        timeout: float | None = None,
+        timeout: float | tuple[float, float] | None = None,
         verify: bool | None = None,
+        expected_origin: tuple[str, str, int] | None = None,
     ) -> tuple[requests.Response, dict[str, Any]]:
+        target_origin = self.api_origin if expected_origin is None else expected_origin
+        assert_headers_allowed_for_origin(headers, target_origin)
         req_timeout = self.timeout if timeout is None else timeout
         req_verify = self.verify if verify is None else verify
         prepared_url, prepared_origin = prepare_validated_url(url, method=method, params=params)
-        if prepared_origin != self.api_origin:
+        if prepared_origin != target_origin:
             raise ValueError("refusing API request to mismatched origin")
 
         if requests.request is _ORIG_CLIENT_REQUESTS_REQUEST:
@@ -917,11 +1013,11 @@ class MeowaClient:
                     req_kwargs["data"] = data
             elif json_body is not None:
                 req_kwargs["json"] = json_body
-            with NoDrainRedirectSession(loopback=self.api_origin[1] in _LOOPBACK_API_HOSTS) as session:
+            with NoDrainRedirectSession(loopback=target_origin[1] in _LOOPBACK_API_HOSTS) as session:
                 prepared_req = session.prepare_request(
                     requests.Request(method.upper(), prepared_url, **req_kwargs)
                 )
-                if parse_origin(str(prepared_req.url or "")) != self.api_origin:
+                if parse_origin(str(prepared_req.url or "")) != target_origin:
                     raise ValueError("refusing API request whose transport-prepared origin changed")
                 response = session.send_prepared(
                     prepared_req,
@@ -930,11 +1026,7 @@ class MeowaClient:
                     stream=True,
                 )
                 try:
-                    latest = _extract_latest_version_header(response, source_url=prepared_url, api_origin=self.api_origin)
-                    if latest:
-                        self.last_latest_version = latest
-                    if not self.suppress_version_warnings:
-                        _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
+                    self._observe_version_headers(response, source_url=prepared_url, target_origin=target_origin)
                     status_code = int(getattr(response, "status_code", 0) or 0)
                     if 300 <= status_code < 400:
                         return response, {}
@@ -962,11 +1054,7 @@ class MeowaClient:
         elif json_body is not None:
             kwargs["json"] = json_body
         response = requests.request(method.upper(), url, **kwargs)
-        latest = _extract_latest_version_header(response, source_url=prepared_url, api_origin=self.api_origin)
-        if latest:
-            self.last_latest_version = latest
-        if not self.suppress_version_warnings:
-            _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
+        self._observe_version_headers(response, source_url=prepared_url, target_origin=target_origin)
         status_code = int(getattr(response, "status_code", 0) or 0)
         if 300 <= status_code < 400:
             safe_close_response(response)
@@ -979,56 +1067,7 @@ class MeowaClient:
             payload = {"detail": sanitize_download_error_text(response.text, limit=300)}
         return response, payload
 
-    def request_json(
-        self,
-        method: str,
-        path: str,
-        *,
-        json_body: Any = None,
-        params: dict[str, Any] | None = None,
-        files: Any = None,
-        data: Any = None,
-        extra_headers: dict[str, str] | None = None,
-        auth_required: bool = True,
-        is_paid_submission: bool = False,
-        timeout: float | None = None,
-    ) -> tuple[int, dict[str, Any]]:
-        """Execute one /api/v2 JSON request.
-
-        ``paid_submission_hook`` is invoked ONLY when ``is_paid_submission=True`` so container
-        runners never journal ``POST /api/v2/assets`` or read-only lookups as paid mutations.
-        """
-        url = self.build_url(path)
-        token = self.ensure_auth() if auth_required else self.api_key
-        headers = base_headers(token)
-        headers["Accept"] = "application/json"
-        if extra_headers:
-            headers.update(extra_headers)
-
-        if is_paid_submission and _paid_submission_hook is not None:
-            response, payload = _paid_submission_hook(
-                self._raw_http_json,
-                method=method.upper(),
-                url=url,
-                headers=headers,
-                json_body=json_body,
-                params=params,
-                timeout=self.timeout if timeout is None else timeout,
-                verify=self.verify,
-            )
-        else:
-            response, payload = self._raw_http_json(
-                method=method.upper(),
-                url=url,
-                headers=headers,
-                json_body=json_body,
-                params=params,
-                files=files,
-                data=data,
-                timeout=timeout,
-                verify=self.verify,
-            )
-
+    def _raise_for_api_error_status(self, response: Any, payload: dict[str, Any]) -> int:
         status_code = int(getattr(response, "status_code", 0) or 0)
         if 300 <= status_code < 400:
             raise MeowaApiError(
@@ -1073,6 +1112,416 @@ class MeowaClient:
                 error_code=safe_code,
                 payload=payload,
             )
+        return status_code
+
+    def _parse_routing_discovery_payload(
+        self,
+        payload: dict[str, Any],
+        *,
+        now_ms: int,
+        breaker_until_ms: int = 0,
+    ) -> RouteState:
+        pref = normalize_route_preference(payload.get("preference"))
+        country = normalize_country_code(payload.get("country_code"))
+        raw_eff = str(payload.get("effective_route") or "").strip().lower()
+        eff = raw_eff if raw_eff in {"domestic", "overseas"} else resolve_effective_route(pref, country)
+        return RouteState(
+            preference=pref,
+            country_code=country,
+            effective_route=eff,
+            updated_at_ms=now_ms,
+            expires_at_ms=now_ms + ROUTE_CACHE_TTL_MS,
+            breaker_until_ms=breaker_until_ms,
+            provisional=False,
+        )
+
+    def _discover_route_state(
+        self,
+        token: str,
+        *,
+        existing: RouteState | None,
+        now_ms: int,
+    ) -> RouteState:
+        headers = base_headers(token)
+        headers["Accept"] = "application/json"
+        breaker_until = (
+            existing.breaker_until_ms
+            if (existing is not None and existing.breaker_until_ms > now_ms)
+            else 0
+        )
+
+        if breaker_until <= now_ms:
+            dom_url = self._build_url_for_base(DOMESTIC_API_BASE, DOMESTIC_API_ORIGIN, ROUTING_DISCOVERY_PATH)
+            try:
+                resp, payload = self._raw_http_json(
+                    method="GET",
+                    url=dom_url,
+                    headers=headers,
+                    timeout=domestic_attempt_timeout("GET", ROUTING_DISCOVERY_PATH, self.timeout),
+                    verify=self.verify,
+                    expected_origin=DOMESTIC_API_ORIGIN,
+                )
+                code = int(getattr(resp, "status_code", 0) or 0)
+                if code == 200:
+                    state = self._parse_routing_discovery_payload(payload, now_ms=now_ms, breaker_until_ms=0)
+                    save_cached_route_state(token, state)
+                    return state
+                if is_unhandled_edge_proxy_403(resp, payload) or code in TRANSIENT_GATEWAY_STATUSES:
+                    marked = mark_domestic_edge_failure(token, now_ms=now_ms)
+                    breaker_until = marked.breaker_until_ms if marked is not None else (now_ms + 60_000)
+                elif code in {401, 403, 426, 429}:
+                    self._raise_for_api_error_status(resp, payload)
+            except requests.RequestException:
+                marked = mark_domestic_edge_failure(token, now_ms=now_ms)
+                breaker_until = marked.breaker_until_ms if marked is not None else (now_ms + 60_000)
+
+        prim_url = self._build_url_for_base(PRIMARY_API_BASE, PRIMARY_API_ORIGIN, ROUTING_DISCOVERY_PATH)
+        try:
+            resp, payload = self._raw_http_json(
+                method="GET",
+                url=prim_url,
+                headers=headers,
+                timeout=DOMESTIC_DISCOVERY_FALLBACK_TIMEOUT,
+                verify=self.verify,
+                expected_origin=PRIMARY_API_ORIGIN,
+            )
+            code = int(getattr(resp, "status_code", 0) or 0)
+            if code == 200:
+                state = self._parse_routing_discovery_payload(
+                    payload,
+                    now_ms=now_ms,
+                    breaker_until_ms=breaker_until,
+                )
+                save_cached_route_state(token, state)
+                return state
+            if code in {401, 403, 426, 429}:
+                self._raise_for_api_error_status(resp, payload)
+        except requests.RequestException:
+            pass
+
+        provisional = RouteState(
+            preference=existing.preference if existing is not None else "auto",
+            country_code=existing.country_code if existing is not None else None,
+            effective_route="overseas",
+            updated_at_ms=now_ms,
+            expires_at_ms=now_ms + DISCOVERY_FAILURE_RETRY_TTL_MS,
+            breaker_until_ms=breaker_until,
+            provisional=True,
+        )
+        save_cached_route_state(token, provisional)
+        return provisional
+
+    def _ensure_route_state(self, token: str) -> RouteState:
+        now_ms = int(time.time() * 1000)
+        cached = load_cached_route_state(token)
+        if cached is not None and cached.expires_at_ms > now_ms:
+            return cached
+        return self._discover_route_state(token, existing=cached, now_ms=now_ms)
+
+    def current_effective_route(self) -> str:
+        if self.api_origin == DOMESTIC_API_ORIGIN:
+            return "domestic"
+        token = self.try_ensure_auth()
+        if self._can_use_auto_routing(token):
+            return self._ensure_route_state(token).effective_route
+        if (
+            token
+            and not token.startswith(_DEV_AUTH_PREFIX)
+            and not is_task_token(token)
+            and self.api_origin in TRUSTED_PRODUCTION_API_ORIGINS
+        ):
+            cached = load_cached_route_state(token)
+            if cached is not None:
+                return cached.effective_route
+        return "overseas"
+
+    def current_active_api_base(self) -> str:
+        token = self.try_ensure_auth()
+        if self._can_use_auto_routing(token):
+            state = self._ensure_route_state(token)
+            if state.effective_route == "domestic" and state.breaker_until_ms <= int(time.time() * 1000):
+                return DOMESTIC_API_BASE
+            return PRIMARY_API_BASE
+        return self.api_base
+
+    def _sync_route_cache_after_response(
+        self,
+        *,
+        token: str,
+        method: str,
+        pathname: str,
+        json_body: Any,
+        response: Any,
+        payload: dict[str, Any],
+    ) -> None:
+        if (
+            not token
+            or token.startswith(_DEV_AUTH_PREFIX)
+            or is_task_token(token)
+            or self.api_origin not in TRUSTED_PRODUCTION_API_ORIGINS
+        ):
+            return
+        code = int(getattr(response, "status_code", 0) or 0)
+        raw_headers = getattr(response, "headers", None)
+        if 200 <= code < 300 and pathname == ROUTING_DISCOVERY_PATH and method == "GET":
+            now_ms = int(time.time() * 1000)
+            existing = load_cached_route_state(token)
+            breaker_until = (
+                existing.breaker_until_ms
+                if (existing is not None and existing.breaker_until_ms > now_ms)
+                else 0
+            )
+            save_cached_route_state(
+                token,
+                self._parse_routing_discovery_payload(payload, now_ms=now_ms, breaker_until_ms=breaker_until),
+            )
+            return
+        if 200 <= code < 300 and pathname == MEDIA_STORAGE_PATH and method in {"PUT", "PATCH"}:
+            resp_eff: str | None = None
+            if raw_headers is not None and hasattr(raw_headers, "items"):
+                for hk, hv in raw_headers.items():
+                    if str(hk).strip().lower() == "x-meowa-effective-route":
+                        cand = str(hv or "").strip().lower()
+                        if cand in {"domestic", "overseas"}:
+                            resp_eff = cand
+            req_site = (json_body or {}).get("media_storage_site") if isinstance(json_body, dict) else None
+            record_manual_or_header_route_update(
+                token,
+                preference=str(payload.get("media_storage_site") or req_site or "auto"),
+                effective_route=resp_eff,
+                reset_breaker=True,
+            )
+            return
+        observe_response_route_headers(token, raw_headers)
+
+    def request_json(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: Any = None,
+        params: dict[str, Any] | None = None,
+        files: Any = None,
+        data: Any = None,
+        extra_headers: dict[str, str] | None = None,
+        auth_required: bool = True,
+        is_paid_submission: bool = False,
+        timeout: float | None = None,
+    ) -> tuple[int, dict[str, Any]]:
+        """Execute one /api/v2 JSON request.
+
+        ``paid_submission_hook`` is invoked ONLY when ``is_paid_submission=True`` so container
+        runners never journal ``POST /api/v2/assets`` or read-only lookups as paid mutations.
+        """
+        upper_method = method.upper()
+        pathname = split_clean_pathname(path)
+        token = self.ensure_auth() if auth_required else self.try_ensure_auth()
+        headers = base_headers(token)
+        headers["Accept"] = "application/json"
+        if extra_headers:
+            headers.update(extra_headers)
+
+        has_idempotency_key = any(
+            k.lower() == "idempotency-key" and str(v or "").strip()
+            for k, v in headers.items()
+        ) or (
+            isinstance(json_body, dict)
+            and bool(str(json_body.get("client_operation_id") or "").strip())
+        )
+
+        if not self._can_use_auto_routing(token):
+            url = self.build_url(path)
+            started_mono = time.monotonic()
+            if is_paid_submission and _paid_submission_hook is not None:
+                response, payload = _paid_submission_hook(
+                    self._raw_http_json,
+                    method=upper_method,
+                    url=url,
+                    headers=headers,
+                    json_body=json_body,
+                    params=params,
+                    timeout=self.timeout if timeout is None else timeout,
+                    verify=self.verify,
+                )
+            else:
+                response, payload = self._raw_http_json(
+                    method=upper_method,
+                    url=url,
+                    headers=headers,
+                    json_body=json_body,
+                    params=params,
+                    files=files,
+                    data=data,
+                    timeout=timeout,
+                    verify=self.verify,
+                )
+            self._sync_route_cache_after_response(
+                token=token,
+                method=upper_method,
+                pathname=pathname,
+                json_body=json_body,
+                response=response,
+                payload=payload,
+            )
+            pinned_route = "domestic" if self.api_origin == DOMESTIC_API_ORIGIN else "overseas"
+            self.last_route_meta = RouteAttemptMeta(
+                intended_route=pinned_route,
+                actual_route=pinned_route,
+                api_host=self.api_origin[1],
+                fallback=False,
+                attempts=1,
+                latency_ms=max(0, int((time.monotonic() - started_mono) * 1000)),
+            )
+            emit_routing_diagnostics_if_enabled(self.last_route_meta)
+            status_code = self._raise_for_api_error_status(response, payload)
+            return status_code, payload
+
+        now_ms = int(time.time() * 1000)
+        if pathname == ROUTING_DISCOVERY_PATH and upper_method == "GET":
+            cached = load_cached_route_state(token)
+            if cached is not None and cached.expires_at_ms > now_ms:
+                intended_route = cached.effective_route
+                try_domestic = intended_route == "domestic" and cached.breaker_until_ms <= now_ms
+            else:
+                intended_route = "domestic"
+                try_domestic = cached is None or cached.breaker_until_ms <= now_ms
+        elif pathname == MEDIA_STORAGE_PATH and upper_method in {"PUT", "PATCH"} and isinstance(json_body, dict):
+            req_pref = normalize_route_preference(json_body.get("media_storage_site"))
+            if req_pref == "overseas":
+                intended_route = "overseas"
+                try_domestic = False
+            elif req_pref == "domestic":
+                intended_route = "domestic"
+                try_domestic = True
+            else:
+                state = self._ensure_route_state(token)
+                intended_route = state.effective_route
+                try_domestic = intended_route == "domestic" and state.breaker_until_ms <= now_ms
+        else:
+            state = self._ensure_route_state(token)
+            intended_route = state.effective_route
+            try_domestic = intended_route == "domestic" and state.breaker_until_ms <= int(time.time() * 1000)
+
+        base_req_timeout = self.timeout if timeout is None else timeout
+        started_mono = time.monotonic()
+        attempts = 0
+        used_fallback = False
+
+        if try_domestic:
+            attempts += 1
+            dom_url = self._build_url_for_base(DOMESTIC_API_BASE, DOMESTIC_API_ORIGIN, path)
+            dom_timeout = domestic_attempt_timeout(upper_method, path, base_req_timeout)
+            try:
+                response, payload = self._raw_http_json(
+                    method=upper_method,
+                    url=dom_url,
+                    headers=headers,
+                    json_body=json_body,
+                    params=params,
+                    files=files,
+                    data=data,
+                    timeout=dom_timeout,
+                    verify=self.verify,
+                    expected_origin=DOMESTIC_API_ORIGIN,
+                )
+            except requests.RequestException as exc:
+                if not isinstance(exc, requests.ReadTimeout) or is_lightweight_domestic_probe(upper_method, path):
+                    mark_domestic_edge_failure(token)
+                rewound = rewind_multipart_files(files)
+                if not can_fallback_v2_request(
+                    upper_method,
+                    path,
+                    has_idempotency_key=has_idempotency_key,
+                    files_rewindable=rewound,
+                ):
+                    self.last_route_meta = RouteAttemptMeta(
+                        intended_route=intended_route,
+                        actual_route="domestic",
+                        api_host=DOMESTIC_API_HOST,
+                        fallback=False,
+                        attempts=attempts,
+                        latency_ms=max(0, int((time.monotonic() - started_mono) * 1000)),
+                    )
+                    emit_routing_diagnostics_if_enabled(self.last_route_meta)
+                    raise
+                used_fallback = True
+            else:
+                dom_status = int(getattr(response, "status_code", 0) or 0)
+                if dom_status in TRANSIENT_GATEWAY_STATUSES or is_unhandled_edge_proxy_403(response, payload):
+                    mark_domestic_edge_failure(token)
+                    rewound = rewind_multipart_files(files)
+                    if can_fallback_v2_request(
+                        upper_method,
+                        path,
+                        has_idempotency_key=has_idempotency_key,
+                        files_rewindable=rewound,
+                    ):
+                        used_fallback = True
+                    else:
+                        self.last_route_meta = RouteAttemptMeta(
+                            intended_route=intended_route,
+                            actual_route="domestic",
+                            api_host=DOMESTIC_API_HOST,
+                            fallback=False,
+                            attempts=attempts,
+                            latency_ms=max(0, int((time.monotonic() - started_mono) * 1000)),
+                        )
+                        emit_routing_diagnostics_if_enabled(self.last_route_meta)
+                        status_code = self._raise_for_api_error_status(response, payload)
+                        return status_code, payload
+                else:
+                    self._sync_route_cache_after_response(
+                        token=token,
+                        method=upper_method,
+                        pathname=pathname,
+                        json_body=json_body,
+                        response=response,
+                        payload=payload,
+                    )
+                    self.last_route_meta = RouteAttemptMeta(
+                        intended_route=intended_route,
+                        actual_route="domestic",
+                        api_host=DOMESTIC_API_HOST,
+                        fallback=False,
+                        attempts=attempts,
+                        latency_ms=max(0, int((time.monotonic() - started_mono) * 1000)),
+                    )
+                    emit_routing_diagnostics_if_enabled(self.last_route_meta)
+                    status_code = self._raise_for_api_error_status(response, payload)
+                    return status_code, payload
+
+        attempts += 1
+        prim_url = self._build_url_for_base(PRIMARY_API_BASE, PRIMARY_API_ORIGIN, path)
+        response, payload = self._raw_http_json(
+            method=upper_method,
+            url=prim_url,
+            headers=headers,
+            json_body=json_body,
+            params=params,
+            files=files,
+            data=data,
+            timeout=base_req_timeout,
+            verify=self.verify,
+            expected_origin=PRIMARY_API_ORIGIN,
+        )
+        self._sync_route_cache_after_response(
+            token=token,
+            method=upper_method,
+            pathname=pathname,
+            json_body=json_body,
+            response=response,
+            payload=payload,
+        )
+        self.last_route_meta = RouteAttemptMeta(
+            intended_route=intended_route,
+            actual_route="overseas",
+            api_host=PRIMARY_API_HOST,
+            fallback=bool(used_fallback or intended_route == "domestic"),
+            attempts=attempts,
+            latency_ms=max(0, int((time.monotonic() - started_mono) * 1000)),
+        )
+        emit_routing_diagnostics_if_enabled(self.last_route_meta)
+        status_code = self._raise_for_api_error_status(response, payload)
         return status_code, payload
 
     # ------------------------------------------------------------------
@@ -1393,14 +1842,44 @@ class MeowaClient:
     # ------------------------------------------------------------------
     # Signed Media Access (version=2; NEVER called under mjob_!)
     # ------------------------------------------------------------------
+    def _is_unsigned_routed_media_url(self, url_origin: tuple[str, str, int] | None, parsed: Any) -> bool:
+        if (
+            url_origin is None
+            or url_origin[0] != "https"
+            or url_origin[2] != 443
+            or url_origin[1] not in _UNSIGNED_MEOWA_MEDIA_HOSTS
+        ):
+            return False
+        if parsed.fragment or not parsed.path.startswith("/public/"):
+            return False
+        lower_path = parsed.path.lower()
+        dot_idx = lower_path.rfind(".")
+        if dot_idx < 0 or lower_path[dot_idx:] not in _UNSIGNED_MEOWA_MEDIA_EXTENSIONS:
+            return False
+        if _BUNDLED_PUBLIC_PREVIEW_RE.search(parsed.path):
+            return False
+        if parsed.query:
+            pairs = parse_qsl(parsed.query, keep_blank_values=True)
+            if any(k != "v" for k, _ in pairs):
+                return False
+        return True
+
+    def _check_trusted_version_headers(self, response: Any, *, source_url: str = "") -> None:
+        effective_url = str(source_url or getattr(response, "url", "") or "").strip()
+        parsed_origin = parse_origin(effective_url) if effective_url else None
+        if effective_url and parsed_origin not in self._trusted_api_origins():
+            return
+        self._observe_version_headers(response, source_url=source_url, target_origin=parsed_origin)
+
     def resolve_media_url(self, raw_url: str) -> tuple[str, dict[str, str] | None]:
         """Resolve a V2 output URL into (download_url, optional_auth_headers).
 
         - Resolves configured auth BEFORE checking ``is_task_token``.
         - Under ``mjob_`` task tokens, NEVER calls ``/api/v2/media/access`` — uses the
           inline pre-signed URLs from ``GET /api/v2/jobs/{id}`` directly.
-        - Under normal API keys, resolves protected Meowa media paths via
-          ``POST /api/v2/media/access`` (``version=2``).
+        - Under normal API keys, resolves protected Meowa media paths and unsigned
+          ``media.meowa.ai`` / ``media.meowjito.com`` / ``media-cn.meowjito.com`` ``/public/*``
+          deliverables via ``POST /api/v2/media/access`` (``version=2``).
         - Enforces authorized origin allowlist on every returned destination URL.
         """
         url = str(raw_url or "").strip()
@@ -1418,8 +1897,14 @@ class MeowaClient:
         url_origin = None if is_relative else parse_origin(url)
         if not is_relative and url_origin is None:
             raise ValueError("refusing invalid or ambiguous media URL")
-        is_api_origin = url_origin == self.api_origin
-        is_protected_meowa = is_relative or (is_api_origin and parsed.path.startswith("/api/"))
+        trusted_api_origins = self._trusted_api_origins()
+        is_api_origin = url_origin in trusted_api_origins
+        is_unsigned_media_host = self._is_unsigned_routed_media_url(url_origin, parsed)
+        is_protected_meowa = (
+            is_relative
+            or (is_api_origin and parsed.path.startswith("/api/"))
+            or is_unsigned_media_host
+        )
 
         if self.is_task_token:
             if is_relative:
@@ -1429,7 +1914,7 @@ class MeowaClient:
                 if parse_origin(full) != self.api_origin:
                     raise ValueError("refusing unexpected relative media path")
                 return full, base_headers(self.api_key)
-            if is_api_origin:
+            if url_origin == self.api_origin:
                 return url, base_headers(self.api_key)
             if not is_authorized_media_url(url, auth_origin=self.api_origin):
                 raise ValueError("refusing unauthorized media download origin")
@@ -1457,20 +1942,44 @@ class MeowaClient:
                 continue
             delivery = str(payload.get("delivery") or "").strip().lower()
             if delivery == "proxy":
-                full = f"{self.api_base}{url}" if is_relative else url
-                if parse_origin(full) != self.api_origin:
-                    raise ValueError("refusing unauthorized proxy media origin")
-                return full, base_headers(self.ensure_auth())
-            for candidate_key in ("url", "url_cn", "fallback_url"):
+                if is_relative or is_api_origin:
+                    rel_target = url if is_relative else access_target
+                    proxy_base = (
+                        self.current_active_api_base()
+                        if rel_target.startswith("/api/v2/")
+                        else self.api_base
+                    )
+                    full = f"{proxy_base}{rel_target}"
+                    if parse_origin(full) not in trusted_api_origins:
+                        raise ValueError("refusing unauthorized proxy media origin")
+                    return full, base_headers(self.ensure_auth())
+                if not is_authorized_media_url(url, auth_origin=self.api_origin):
+                    raise ValueError("refusing unauthorized media download origin")
+                return url, None
+            key_order = (
+                ("url_cn", "url", "fallback_url")
+                if self.current_effective_route() == "domestic"
+                else ("url", "url_cn", "fallback_url")
+            )
+            for candidate_key in key_order:
                 signed = str(payload.get(candidate_key) or "").strip()
                 if signed and is_authorized_media_url(signed, auth_origin=self.api_origin):
                     return signed, None
             break
 
-        full = f"{self.api_base}{url}" if is_relative else url
+        if is_relative or is_api_origin:
+            rel_target = url if is_relative else access_target
+            proxy_base = (
+                self.current_active_api_base()
+                if rel_target.startswith("/api/v2/")
+                else self.api_base
+            )
+            full = f"{proxy_base}{rel_target}"
+        else:
+            full = url
         if not is_authorized_media_url(full, auth_origin=self.api_origin):
             raise ValueError("refusing unauthorized media download origin")
-        if parse_origin(full) == self.api_origin:
+        if parse_origin(full) in trusted_api_origins:
             return full, base_headers(self.ensure_auth())
         return full, None
 
@@ -1511,6 +2020,8 @@ class MeowaClient:
             extra_headers["X-Max-Credits"] = str(int(max_credits))
 
         clean_body = {k: v for k, v in body.items() if v is not None}
+        if not idem and not clean_body.get("dry_run") and not self.is_task_token:
+            extra_headers["Idempotency-Key"] = str(uuid.uuid4())
         status_code, receipt = self.request_json(
             "POST",
             path,
@@ -1611,7 +2122,7 @@ class MeowaClient:
             allow_empty_outputs=allow_empty_outputs,
             require_ui_package=require_ui_package,
             submit_receipt=submit_receipt,
-            on_version_headers=lambda r: _check_version_headers(r, api_origin=self.api_origin),
+            on_version_headers=lambda r: self._check_trusted_version_headers(r),
         )
 
     def download_binary_post(
@@ -1625,10 +2136,6 @@ class MeowaClient:
         zip_kind: str = "generic",
     ) -> dict[str, Any]:
         """Download a synchronous binary POST export with exclusive atomic staging and strict validation."""
-        url = self.build_url(path)
-        prepared_url, prepared_origin = prepare_validated_url(url, method="POST")
-        if prepared_origin != self.api_origin:
-            raise ValueError("refusing export request to mismatched origin")
         token = self.ensure_auth()
         headers = base_headers(token)
         clean_body = {k: v for k, v in body.items() if v is not None}
@@ -1643,36 +2150,118 @@ class MeowaClient:
         # can legitimately take >60s before the first response byte arrives.
         req_timeout = min(max(float(self.timeout), 180.0), remaining_before)
 
+        targets: list[tuple[str, tuple[str, str, int], float | tuple[float, float], str]] = []
+        intended_route = "domestic" if self.api_origin == DOMESTIC_API_ORIGIN else "overseas"
+        if self._can_use_auto_routing(token):
+            state = self._ensure_route_state(token)
+            intended_route = state.effective_route
+            if intended_route == "domestic" and state.breaker_until_ms <= int(time.time() * 1000):
+                targets.append(
+                    (
+                        DOMESTIC_API_BASE,
+                        DOMESTIC_API_ORIGIN,
+                        domestic_attempt_timeout("POST", path, req_timeout),
+                        "domestic",
+                    )
+                )
+            targets.append((PRIMARY_API_BASE, PRIMARY_API_ORIGIN, req_timeout, "overseas"))
+        else:
+            targets.append((self.api_base, self.api_origin, req_timeout, intended_route))
+
         session: requests.Session | None = None
         response: Any = None
         timer: threading.Timer | None = None
         partial: Path | None = None
         deadline_triggered = threading.Event()
+        attempts = 0
+        used_fallback = False
+        actual_route = intended_route
+        actual_host = self.api_origin[1]
         try:
-            if requests.post is _ORIG_CLIENT_REQUESTS_POST:
-                session = NoDrainRedirectSession(loopback=self.api_origin[1] in _LOOPBACK_API_HOSTS)
-                prepared_req = session.prepare_request(
-                    requests.Request("POST", prepared_url, json=clean_body, headers=headers)
-                )
-                if parse_origin(str(prepared_req.url or "")) != self.api_origin:
-                    raise ValueError("refusing export request whose transport-prepared origin changed")
-                response = session.send_prepared(
-                    prepared_req,
-                    timeout=req_timeout,
-                    verify=self.verify,
-                    stream=True,
-                )
-            else:
-                response = requests.post(
-                    prepared_url,
-                    json=clean_body,
-                    headers=headers,
-                    timeout=req_timeout,
-                    verify=self.verify,
-                    stream=True,
-                    allow_redirects=False,
-                )
-            _check_version_headers(response, source_url=prepared_url, api_origin=self.api_origin)
+            for idx, (target_base, target_origin, attempt_timeout, route_name) in enumerate(targets):
+                remaining_attempt = total_deadline - time.monotonic()
+                if remaining_attempt <= 0:
+                    raise TimeoutError("Export transfer deadline exceeded")
+                if isinstance(attempt_timeout, tuple):
+                    bounded_attempt_timeout: float | tuple[float, float] = (
+                        min(float(attempt_timeout[0]), remaining_attempt),
+                        min(float(attempt_timeout[1]), remaining_attempt),
+                    )
+                else:
+                    bounded_attempt_timeout = min(float(attempt_timeout), remaining_attempt)
+                attempts += 1
+                actual_route = route_name
+                actual_host = target_origin[1]
+                assert_headers_allowed_for_origin(headers, target_origin)
+                url = self._build_url_for_base(target_base, target_origin, path)
+                prepared_url, prepared_origin = prepare_validated_url(url, method="POST")
+                if prepared_origin != target_origin:
+                    raise ValueError("refusing export request to mismatched origin")
+                try:
+                    if requests.post is _ORIG_CLIENT_REQUESTS_POST:
+                        session = NoDrainRedirectSession(loopback=target_origin[1] in _LOOPBACK_API_HOSTS)
+                        prepared_req = session.prepare_request(
+                            requests.Request("POST", prepared_url, json=clean_body, headers=headers)
+                        )
+                        if parse_origin(str(prepared_req.url or "")) != target_origin:
+                            raise ValueError("refusing export request whose transport-prepared origin changed")
+                        response = session.send_prepared(
+                            prepared_req,
+                            timeout=bounded_attempt_timeout,
+                            verify=self.verify,
+                            stream=True,
+                        )
+                    else:
+                        response = requests.post(
+                            prepared_url,
+                            json=clean_body,
+                            headers=headers,
+                            timeout=bounded_attempt_timeout,
+                            verify=self.verify,
+                            stream=True,
+                            allow_redirects=False,
+                        )
+                except requests.RequestException:
+                    safe_close_response(response)
+                    response = None
+                    if session is not None:
+                        session.close()
+                        session = None
+                    if target_origin == DOMESTIC_API_ORIGIN and idx + 1 < len(targets):
+                        mark_domestic_edge_failure(token)
+                        used_fallback = True
+                        continue
+                    raise
+
+                self._check_trusted_version_headers(response, source_url=prepared_url)
+                status_code = int(getattr(response, "status_code", 0) or 0)
+                if (
+                    target_origin == DOMESTIC_API_ORIGIN
+                    and idx + 1 < len(targets)
+                    and status_code in TRANSIENT_GATEWAY_STATUSES
+                ):
+                    mark_domestic_edge_failure(token)
+                    used_fallback = True
+                    safe_close_response(response)
+                    response = None
+                    if session is not None:
+                        session.close()
+                        session = None
+                    continue
+                break
+
+            if self.api_origin in TRUSTED_PRODUCTION_API_ORIGINS:
+                observe_response_route_headers(token, getattr(response, "headers", None))
+            self.last_route_meta = RouteAttemptMeta(
+                intended_route=intended_route,
+                actual_route=actual_route,
+                api_host=actual_host,
+                fallback=bool(used_fallback or (self._can_use_auto_routing(token) and intended_route == "domestic" and actual_route != "domestic")),
+                attempts=attempts,
+                latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+            )
+            emit_routing_diagnostics_if_enabled(self.last_route_meta)
+
             status_code = int(getattr(response, "status_code", 0) or 0)
             if 300 <= status_code < 400:
                 raise MeowaApiError(
@@ -1764,11 +2353,12 @@ class MeowaClient:
         return {"path": str(target_path), "content_type": ct, "byte_size": target_path.stat().st_size}
 
     def download_public_media(self, urls: list[str], target_path: Path) -> str:
-        """Download a public dual-origin HTTPS asset (trying url, url_cn fallback)."""
+        """Download a public dual-origin HTTPS asset (ordering domestic vs overseas by effective route)."""
+        ordered_urls = order_public_media_urls(urls, effective_route=self.current_effective_route())
         last_exc: Exception | None = None
-        for url in urls:
+        for url in ordered_urls:
             origin = parse_origin(str(url or ""))
-            if origin is None or (origin[0] != "https" and origin != self.api_origin):
+            if origin is None or (origin[0] != "https" and origin not in self._trusted_api_origins()):
                 continue
             try:
                 return download_file(
@@ -1779,10 +2369,10 @@ class MeowaClient:
                     headers=None,
                     auth_origin=self.api_origin,
                     require_media=True,
-                    on_version_headers=lambda r: _check_version_headers(r, api_origin=self.api_origin),
+                    on_version_headers=lambda r: self._check_trusted_version_headers(r),
                 )
             except (requests.RequestException, ValueError) as exc:
                 last_exc = exc
         raise last_exc or ValueError(
-            f"no reachable HTTPS media URL ({redact_url_for_diagnostics(urls[0] if urls else '')})"
+            f"no reachable HTTPS media URL ({redact_url_for_diagnostics(ordered_urls[0] if ordered_urls else '')})"
         )

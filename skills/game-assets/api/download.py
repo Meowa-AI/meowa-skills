@@ -46,6 +46,17 @@ _ORIG_REQUESTS_GET = requests.get
 
 
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_PRIMARY_PRODUCTION_API_ORIGIN: tuple[str, str, int] = ("https", "api.meowa.ai", 443)
+_DOMESTIC_PRODUCTION_API_ORIGIN: tuple[str, str, int] = ("https", "api-cn.meowa.ai", 443)
+_TRUSTED_PRODUCTION_API_ORIGINS: frozenset[tuple[str, str, int]] = frozenset(
+    {_PRIMARY_PRODUCTION_API_ORIGIN, _DOMESTIC_PRODUCTION_API_ORIGIN}
+)
+
+
+def _trusted_api_origins_for(api_origin: tuple[str, str, int]) -> frozenset[tuple[str, str, int]]:
+    if api_origin in _TRUSTED_PRODUCTION_API_ORIGINS:
+        return _TRUSTED_PRODUCTION_API_ORIGINS
+    return frozenset({api_origin})
 
 
 class NoDrainRedirectSession(requests.Session):
@@ -476,7 +487,7 @@ def is_authorized_media_url(
     if origin is None:
         return False
     api_origin = normalize_auth_origin(auth_origin, auth_host)
-    if origin == api_origin:
+    if origin in _trusted_api_origins_for(api_origin):
         return True
 
     scheme, hostname, port = origin
@@ -883,7 +894,7 @@ def _should_send_auth_headers(
     origin = parse_origin(url)
     if origin is None:
         return False
-    return origin == normalize_auth_origin(auth_origin, auth_host)
+    return origin in _trusted_api_origins_for(normalize_auth_origin(auth_origin, auth_host))
 
 
 def validate_zip_archive(path: Path, *, kind: str = "generic") -> None:
@@ -1063,10 +1074,11 @@ def download_file(
 ) -> str:
     """Download one HTTPS final file safely with exclusive atomic staging, strict MIME check, and retries."""
     api_origin = normalize_auth_origin(auth_origin, auth_host)
+    trusted_api_origins = _trusted_api_origins_for(api_origin)
     initial_origin = parse_origin(url)
     if initial_origin is None:
         raise ValueError("refusing invalid or ambiguous download URL")
-    if initial_origin[0] != "https" and initial_origin != api_origin:
+    if initial_origin[0] != "https" and initial_origin not in trusted_api_origins:
         raise ValueError("refusing non-HTTPS download")
     if not is_authorized_media_url(url, auth_origin=api_origin):
         raise ValueError("refusing unauthorized media download origin")
@@ -1111,13 +1123,20 @@ def download_file(
 
                 # Validate transport-prepared origin BEFORE attaching credentials or sending.
                 prepared_url, prepared_origin = prepare_validated_url(current_url, method="GET")
-                if prepared_origin[0] != "https" and prepared_origin != api_origin:
+                if prepared_origin[0] != "https" and prepared_origin not in trusted_api_origins:
                     raise ValueError("refusing non-HTTPS download")
                 if not is_authorized_media_url(prepared_url, auth_origin=api_origin):
                     raise ValueError("refusing unauthorized media download origin")
 
-                is_api_hop = prepared_origin == api_origin
+                is_api_hop = prepared_origin in trusted_api_origins
                 hop_headers = dict(headers) if (headers and is_api_hop) else None
+                if hop_headers and prepared_origin == _DOMESTIC_PRODUCTION_API_ORIGIN:
+                    for hname in list(hop_headers.keys()):
+                        low = hname.lower()
+                        if low == "x-dev-key":
+                            raise ValueError("refusing X-Dev-Key transmission to domestic proxy origin")
+                        if low == "authorization" and "mjob_" in str(hop_headers.get(hname) or ""):
+                            raise ValueError("refusing task-token transmission to domestic proxy origin")
 
                 if requests.get is _ORIG_REQUESTS_GET:
                     hop_session = NoDrainRedirectSession(loopback=prepared_origin[1] in _LOOPBACK_HOSTS)
@@ -1178,7 +1197,7 @@ def download_file(
                 next_origin = parse_origin(next_url)
                 if next_origin is None:
                     raise ValueError("refusing invalid or ambiguous redirect URL")
-                if next_origin[0] != "https" and next_origin != api_origin:
+                if next_origin[0] != "https" and next_origin not in trusted_api_origins:
                     raise ValueError("refusing non-HTTPS redirect")
                 if not is_authorized_media_url(next_url, auth_origin=api_origin):
                     raise ValueError("refusing unauthorized media redirect origin")
@@ -1321,6 +1340,15 @@ def download_file(
                 raise
             if attempt >= total_max_attempts - 1 or time.monotonic() >= active_retry_deadline:
                 raise
+            if (
+                parse_origin(url) == _DOMESTIC_PRODUCTION_API_ORIGIN
+                and _PRIMARY_PRODUCTION_API_ORIGIN in trusted_api_origins
+                and (not isinstance(exc, requests.HTTPError) or status in {502, 503, 504})
+            ):
+                parsed_u = urlsplit(url)
+                suffix = f"?{parsed_u.query}" if parsed_u.query else ""
+                url = f"https://api.meowa.ai{parsed_u.path}{suffix}"
+                continue
             backoff = (0.25 * (2 ** attempt)) + random.uniform(0, 0.1)
             backoff = min(backoff, max(0.0, active_retry_deadline - time.monotonic()))
             time.sleep(backoff)

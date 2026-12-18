@@ -30,6 +30,20 @@ from api.download import (
     safe_close_response,
     validate_and_save_game_source_zip,
 )
+from api.routing import (
+    DOMESTIC_API_BASE,
+    DOMESTIC_API_ORIGIN,
+    PRIMARY_API_BASE,
+    PRIMARY_API_ORIGIN,
+    TRANSIENT_GATEWAY_STATUSES,
+    TRUSTED_PRODUCTION_API_ORIGINS,
+    RouteAttemptMeta,
+    assert_headers_allowed_for_origin,
+    domestic_attempt_timeout,
+    emit_routing_diagnostics_if_enabled,
+    mark_domestic_edge_failure,
+    observe_response_route_headers,
+)
 
 _ORIG_WORKSPACE_REQUESTS_POST = requests.post
 
@@ -74,6 +88,10 @@ def _register_account(subparsers: argparse._SubParsersAction) -> None:
     mss.add_argument("--media-storage-site", choices=("auto", "domestic", "overseas"), default="auto", help="Storage preference (default: auto).")
     add_common_execution_args(mss, with_job_controls=False)
     mss.set_defaults(handler=_handle_media_storage_set)
+
+    rt = sp.add_parser("routing", help="Inspect detected exit-IP country, account route preference, and effective API/media route.")
+    add_common_execution_args(rt, with_job_controls=False)
+    rt.set_defaults(handler=_handle_account_routing)
 
     pl = sp.add_parser("palettes", help="List custom account palettes, quota, and pinned keys.")
     add_common_execution_args(pl, with_job_controls=False)
@@ -135,6 +153,18 @@ def _handle_media_storage_set(client: MeowaClient, args: argparse.Namespace) -> 
         json_body={"media_storage_site": args.media_storage_site},
         auth_required=True,
     )
+    return payload
+
+
+def _handle_account_routing(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    _, payload = client.request_json("GET", "/api/v2/account/routing", auth_required=True)
+    meta = client.last_route_meta
+    if meta is not None:
+        return {
+            **payload,
+            "api_host": meta.api_host,
+            "fallback": meta.fallback,
+        }
     return payload
 
 
@@ -647,10 +677,7 @@ def _handle_gdev_preview(client: MeowaClient, args: argparse.Namespace) -> dict[
 
 def _handle_gdev_export(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     pid = _require_project_id(args)
-    url = client.build_url(f"/api/v2/game-dev/projects/{quote(pid, safe='')}/source")
-    prepared_url, prepared_origin = prepare_validated_url(url, method="POST")
-    if prepared_origin != client.api_origin:
-        raise ValueError("refusing export request to mismatched origin")
+    path = f"/api/v2/game-dev/projects/{quote(pid, safe='')}/source"
     token = client.ensure_auth()
     headers = base_headers(token)
     maximum = 32 * 1024 ** 2 + 2000 * 1200
@@ -663,34 +690,116 @@ def _handle_gdev_export(client: MeowaClient, args: argparse.Namespace) -> dict[s
         raise TimeoutError("source export transfer deadline exceeded")
     req_timeout = min(float(client.timeout), remaining_before)
 
+    targets: list[tuple[str, tuple[str, str, int], float | tuple[float, float], str]] = []
+    intended_route = "domestic" if client.api_origin == DOMESTIC_API_ORIGIN else "overseas"
+    if client._can_use_auto_routing(token):
+        state = client._ensure_route_state(token)
+        intended_route = state.effective_route
+        if intended_route == "domestic" and state.breaker_until_ms <= int(time.time() * 1000):
+            targets.append(
+                (
+                    DOMESTIC_API_BASE,
+                    DOMESTIC_API_ORIGIN,
+                    domestic_attempt_timeout("POST", path, req_timeout),
+                    "domestic",
+                )
+            )
+        targets.append((PRIMARY_API_BASE, PRIMARY_API_ORIGIN, req_timeout, "overseas"))
+    else:
+        targets.append((client.api_base, client.api_origin, req_timeout, intended_route))
+
     session: requests.Session | None = None
     response: Any = None
     timer: threading.Timer | None = None
     deadline_triggered = threading.Event()
+    attempts = 0
+    used_fallback = False
+    actual_route = intended_route
+    actual_host = client.api_origin[1]
     try:
-        if requests.post is _ORIG_WORKSPACE_REQUESTS_POST:
-            session = NoDrainRedirectSession(loopback=client.api_origin[1] in {"127.0.0.1", "localhost", "::1"})
-            prepared_req = session.prepare_request(
-                requests.Request("POST", prepared_url, json={}, headers=headers)
-            )
-            if parse_origin(str(prepared_req.url or "")) != client.api_origin:
-                raise ValueError("refusing export request whose transport-prepared origin changed")
-            response = session.send_prepared(
-                prepared_req,
-                timeout=req_timeout,
-                verify=client.verify,
-                stream=True,
-            )
-        else:
-            response = requests.post(
-                prepared_url,
-                json={},
-                headers=headers,
-                timeout=req_timeout,
-                verify=client.verify,
-                stream=True,
-                allow_redirects=False,
-            )
+        for idx, (target_base, target_origin, attempt_timeout, route_name) in enumerate(targets):
+            remaining_attempt = total_deadline - time.monotonic()
+            if remaining_attempt <= 0:
+                raise TimeoutError("source export transfer deadline exceeded")
+            if isinstance(attempt_timeout, tuple):
+                bounded_attempt_timeout: float | tuple[float, float] = (
+                    min(float(attempt_timeout[0]), remaining_attempt),
+                    min(float(attempt_timeout[1]), remaining_attempt),
+                )
+            else:
+                bounded_attempt_timeout = min(float(attempt_timeout), remaining_attempt)
+            attempts += 1
+            actual_route = route_name
+            actual_host = target_origin[1]
+            assert_headers_allowed_for_origin(headers, target_origin)
+            url = client._build_url_for_base(target_base, target_origin, path)
+            prepared_url, prepared_origin = prepare_validated_url(url, method="POST")
+            if prepared_origin != target_origin:
+                raise ValueError("refusing export request to mismatched origin")
+            try:
+                if requests.post is _ORIG_WORKSPACE_REQUESTS_POST:
+                    session = NoDrainRedirectSession(loopback=target_origin[1] in {"127.0.0.1", "localhost", "::1"})
+                    prepared_req = session.prepare_request(
+                        requests.Request("POST", prepared_url, json={}, headers=headers)
+                    )
+                    if parse_origin(str(prepared_req.url or "")) != target_origin:
+                        raise ValueError("refusing export request whose transport-prepared origin changed")
+                    response = session.send_prepared(
+                        prepared_req,
+                        timeout=bounded_attempt_timeout,
+                        verify=client.verify,
+                        stream=True,
+                    )
+                else:
+                    response = requests.post(
+                        prepared_url,
+                        json={},
+                        headers=headers,
+                        timeout=bounded_attempt_timeout,
+                        verify=client.verify,
+                        stream=True,
+                        allow_redirects=False,
+                    )
+            except requests.RequestException:
+                safe_close_response(response)
+                response = None
+                if session is not None:
+                    session.close()
+                    session = None
+                if target_origin == DOMESTIC_API_ORIGIN and idx + 1 < len(targets):
+                    mark_domestic_edge_failure(token)
+                    used_fallback = True
+                    continue
+                raise
+
+            status_code = int(getattr(response, "status_code", 0) or 0)
+            if (
+                target_origin == DOMESTIC_API_ORIGIN
+                and idx + 1 < len(targets)
+                and status_code in TRANSIENT_GATEWAY_STATUSES
+            ):
+                mark_domestic_edge_failure(token)
+                used_fallback = True
+                safe_close_response(response)
+                response = None
+                if session is not None:
+                    session.close()
+                    session = None
+                continue
+            break
+
+        if client.api_origin in TRUSTED_PRODUCTION_API_ORIGINS:
+            observe_response_route_headers(token, getattr(response, "headers", None))
+        client.last_route_meta = RouteAttemptMeta(
+            intended_route=intended_route,
+            actual_route=actual_route,
+            api_host=actual_host,
+            fallback=bool(used_fallback or (client._can_use_auto_routing(token) and intended_route == "domestic" and actual_route != "domestic")),
+            attempts=attempts,
+            latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+        )
+        emit_routing_diagnostics_if_enabled(client.last_route_meta)
+
         if 300 <= int(getattr(response, "status_code", 0) or 0) < 400:
             raise MeowaApiError("source_export_unavailable", status_code=response.status_code)
         raw_ct = ""

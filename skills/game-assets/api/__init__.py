@@ -15,20 +15,32 @@ from api.client import (
     register_paid_submission_hook,
     resolve_saved_dir,
 )
+from api.routing import (
+    DOMESTIC_API_BASE,
+    PRIMARY_API_BASE,
+    RouteAttemptMeta,
+    RouteState,
+    resolve_effective_route,
+)
 
 __all__ = [
     "ARTIFACT_POLICY_VERSION",
     "DEFAULT_API_BASE",
+    "DOMESTIC_API_BASE",
     "MEOWA_CLI_VERSION",
+    "PRIMARY_API_BASE",
     "CliUsageError",
     "JobWaitTimeoutError",
     "MeowaApiError",
     "MeowaClient",
+    "RouteAttemptMeta",
+    "RouteState",
     "SkillUpgradeRequiredError",
     "clear_output_dir_hook",
     "clear_paid_submission_hook",
     "get_paid_submission_hook",
     "register_output_dir_hook",
     "register_paid_submission_hook",
+    "resolve_effective_route",
     "resolve_saved_dir",
 ]

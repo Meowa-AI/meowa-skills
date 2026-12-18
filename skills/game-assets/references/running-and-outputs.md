@@ -45,6 +45,7 @@ python3 <skill-dir>/meowa.py account credits [--include-summary]
 python3 <skill-dir>/meowa.py account credits-summary
 python3 <skill-dir>/meowa.py account free-credits
 python3 <skill-dir>/meowa.py account benefit sfx_library_download
+python3 <skill-dir>/meowa.py account routing
 python3 <skill-dir>/meowa.py account media-storage-get
 python3 <skill-dir>/meowa.py account media-storage-set --media-storage-site auto|domestic|overseas
 
@@ -56,7 +57,8 @@ python3 <skill-dir>/meowa.py account palette-delete <palette_id>
 ```
 
 - `account free-credits` returns eligibility and the browser claim link (`https://meowa.ai/canvas?free_credits=1`); status reads do not grant credits.
-- `account media-storage-set` updates the shared web/API regional storage preference (`auto`, `domestic`, `overseas`).
+- `account routing` inspects `GET /api/v2/account/routing` (`country_code`, `preference`, `effective_route`, `api_host`). `meowa.py` automatically discovers and caches the effective route for 10 minutes per API key digest (`domestic` via `https://api-cn.meowa.ai` with 60s circuit-breaker fallback to `https://api.meowa.ai`, plus domestic OSS signed downloads via `POST /api/v2/media/access`).
+- `account media-storage-set` updates the shared web/Skill regional routing and storage preference (`auto`, `domestic`, `overseas`), immediately refreshes the local route cache, and resets any circuit-breaker state. If an overseas VPN/proxy makes `auto` resolve to `overseas` in mainland China, set `--media-storage-site domestic` (or `NO_PROXY=meowa.ai,meowjito.com,aliyuncs.com`).
 
 ## Assets & Zero-Copy Chaining
 

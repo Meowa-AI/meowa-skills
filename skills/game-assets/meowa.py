@@ -25,6 +25,7 @@ _CORE_RELEASE_FILES = frozenset({
     "api/__init__.py",
     "api/client.py",
     "api/download.py",
+    "api/routing.py",
     "SKILL.md",
     "web_parameter_contract.json",
 })
@@ -487,6 +488,7 @@ try:
         sanitize_structured_value,
         sanitize_text_preserving_newlines,
     )
+    from api.routing import should_enable_default_auto_routing  # noqa: E402
 except ModuleNotFoundError as exc:
     missing_mod = exc.name or "requests"
     if missing_mod in {"requests", "urllib3", "idna", "certifi", "charset_normalizer"}:
@@ -993,12 +995,18 @@ def main(argv: list[str] | None = None, *, prepare_args=None) -> int:
         if prepare_args is not None:
             prepare_args(args)
         api_base = resolve_api_base(args.api_base)
+        explicit_api_base = bool(
+            args.api_base
+            or os.getenv("MEOWA_API_BASE", "").strip()
+            or os.getenv("MEOWART_API_BASE", "").strip()
+        )
         client = MeowaClient(
             api_base=api_base,
             timeout=args.timeout,
             wait_timeout=args.wait_timeout,
             verify=not args.insecure,
             as_json=bool(args.json),
+            auto_route=should_enable_default_auto_routing(explicit_api_base=explicit_api_base),
         )
         result = args.handler(client, args)
         emit_result(result, as_json=bool(args.json))
