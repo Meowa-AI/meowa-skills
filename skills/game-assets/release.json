@@ -1,14 +1,14 @@
 {
-  "version": "2026.12.21.2",
+  "version": "2026.12.22.1",
   "artifact_policy_version": 2,
   "runner": "meowa.py",
   "files": {
-    "SKILL.md": "c398da39cdb813bc11e13ef61a71ef08a75375ca8d4fea3ad5932e651aac0eaa",
+    "SKILL.md": "0e46b61b535599da7d7a453e6359fd391d3d8b88ee8c8bc5d40cad6716a63bd2",
     "agents/openai.yaml": "040ed6b082f8cc09d48fe61f0b61d92fef6d89226c0a27ba1e868f9e6d8dc47d",
     "api/__init__.py": "2e7428348b12cc7f73cce683d912448bd7d38bb0926c4a38c730533217e3872f",
-    "api/animations.py": "3e01dca05eedc8eb7e96d5e535aefaea2c83262844e9720a7b241a63108f2613",
+    "api/animations.py": "90c01b26aab76699321bce1632f5e7e6c57de1bee97ff4e2e72dd93dc558bc59",
     "api/audio.py": "e202a8ce38f27d07a2c4207f7d1712c684fa32ab07c09920fa74a5d60a6474a8",
-    "api/client.py": "035dff12b3685bddae0bcb033453008b9072859b72a6867013e5380524f3a97b",
+    "api/client.py": "c5ba88f4d976b3d82cb5933340866e0c16f78514e076d10a8c41a862433f5aa1",
     "api/download.py": "f3749d8df4128b91dbfde972e0540262f74aa01a2a83510912601ae4ecd65205",
     "api/images.py": "aa2246743855ce5005fcf070bfc06272a0eccdbac88ac36aa9d056db803482a1",
     "api/maps.py": "3a2b30503ea0ac16fde0f7759f07f3a4d4407a8896155e2b0dbe651650541e8b",
@@ -21,9 +21,9 @@
     "assets/map-tile-layout-demo.html": "2d9296d6b57138c05ecf18341d70c7e2d586022310dfe8ffa690ca894bdf763c",
     "meowa.py": "af7f3ed95e1ffe20a89bc442f7a14d830c111a709da77e1b721d517937bea3d5",
     "references/audio.md": "e3b70400c99939b479c314b75112afa713697cf107bf39a94945b0cc26126173",
-    "references/capability-routing.md": "174a5763e8cb56c11c002520ed0023b5af5cebafa9430d57317c9bc0c3e5a4e3",
+    "references/capability-routing.md": "670243f64667869d4559ab05ecb1130495e84e42d7383eeac7f335a4d4058516",
     "references/cliff-tall-tileset.md": "3f62be466c2be7e112f22965b1de46783b88d10106710ea570cd309023a373bc",
-    "references/frame-animation.md": "e007f0e22fbc1d018bc30456d4eb5c243a90c2496a8ff4066239a2d2bbbffea6",
+    "references/frame-animation.md": "684b31c39ffb05b705d62ffca203d62cc5efc0de833e27db9c37941fc6140892",
     "references/game-design.md": "74849b7f2966a8e575a3c9c3c2533d0ed4ca574742b42662eb0ababb10e5dc0c",
     "references/game-development.md": "3ef1a9478ab59ca1062111b133e5caa59cae7bc83f86207dcf37b5bb74ef7eba",
     "references/image-tools.md": "c127f8d2f357351c88f8a7551b4c52edd4517f4072c4f14ed7d45e1ae797adca",
@@ -55,10 +55,10 @@
     "sfx/licenses/PLINKFX_LICENSE_SOUNDS.txt": "72b1d5ed0774de33ff44487ecc4af62904048a2613eb50c8f7cab5dd402eab8a",
     "sfx/package.json": "609158e6c5fbc237939fa3ddf7faab80ab690bdc0c8d584414a885130103c4e8",
     "tutorials/README.md": "e000cb9ae249970dad66073dc2051340bc074776531b3516c99b1489fa9a345b",
-    "tutorials/frame-animation/README.md": "232d70f47e57e863b469253001d77358b4349b43c143172489cd27d4bd5257b5",
+    "tutorials/frame-animation/README.md": "ccf1cc74ca27ea52df9cfad5bc3d118d7bd66d62ad58b0bd9d80d4e7356fb973",
     "tutorials/frame-animation/animation-alignment.md": "a1ebedf547529ba109d96db2766aafab4667260cd46f3b16c61d61d6cbfba954",
     "tutorials/frame-animation/animation-export.md": "11418017dd1dd06fc54e68a412822e5f75b77baf6c2113c64f37a81bfcf4dada",
-    "tutorials/frame-animation/animation-production.md": "94836dcc030438812a5eb5665edaf0f65ff2ac1c32482400118097fc7d9a4890",
+    "tutorials/frame-animation/animation-production.md": "8cfa5edbf4e28d42965932e38730ab1f6bafb76eb8933d442a84bd5bdc75e24b",
     "tutorials/frame-animation/character-design.md": "a797033545db8eab00cd1cd35e57e146e371b5c01a381d9c751e5347e80808f4",
     "tutorials/frame-animation/combo-assembly.md": "fa5ff7a9e3aa30b8042bac76a80141c1f3527c39e00f0c681f0b6d633f89ad20",
     "tutorials/frame-animation/game-integration.md": "d943a6d3f591c4086a4df9520c6ea0289604e41ccc1c89b479d2731b9caacd4e",
@@ -99,6 +99,6 @@
     "vfx/cli.cjs": "1c1581a112969b0ffdca8e754abe4c1301b2decdf38f016643080c8f337ed4f4",
     "vfx/decode_image.py": "e83087559b3e6c1cf0153f496559f9023dbcaab6ac65eac01c4419940ef2b10b",
     "vfx/godot-sources.zip": "eda651fc67efeca7641e73f9e9bbbbcf9339e28e884979f8db0041f18c49275c",
-    "web_parameter_contract.json": "4543fd22bce5008f02ce93801f315c3f3bcc75dbaeb1817fc364c9f092a9b98f"
+    "web_parameter_contract.json": "dc1ac5d875ff082856c29a8ede126d7912777c21dadc286473b83f68d5bf0a1b"
   }
 }

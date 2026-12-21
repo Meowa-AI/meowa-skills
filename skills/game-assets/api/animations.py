@@ -1,19 +1,48 @@
-"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, skeleton-catalog, skeleton, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
+"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, skeleton-catalog, skeleton-search, skeleton-motion, skeleton-download, skeleton-preview, skeleton, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
 from typing import Any
 from urllib.parse import quote
+import uuid
+
+import requests
 
 from api.client import (
     CliUsageError,
     MeowaClient,
     add_common_execution_args,
+    base_headers,
     build_common_job_fields,
     is_asset_id,
     normalize_language,
     parse_json_arg,
 )
+from api.download import download_file, parse_origin
+from api.routing import assert_headers_allowed_for_origin
+
+_SKELETON_CAMERA_PRESETS = ("side", "topdown", "overhead", "birdseye")
+_SKELETON_DIRECTION_MODES = ("single", "4dir", "8dir", "custom")
+_SKELETON_DIRECTIONS = ("S", "SE", "E", "NE", "N", "NW", "W", "SW")
+_SKELETON_BODY_TYPES = ("chibi", "realistic")
+_SKELETON_MOTION_PROFILES = ("steady", "dynamic")
+_SKELETON_WHITE_BODY_FILES = {
+    "chibi": "bodies/chibi_mannequin.glb",
+    "realistic": "bodies/realistic_mannequin.glb",
+}
+_SKELETON_WEAPON_FILES = {
+    "greatsword": "weapons/greatsword.glb",
+    "katana": "weapons/katana.glb",
+    "wuxia_sword": "weapons/wuxia_sword.glb",
+}
+_SAFE_SKELETON_MOTION_REL_RE = re.compile(r"^(motions|motions_pixel)/([a-z0-9_]+)\.glb$")
+_MAX_SKELETON_PREVIEW_BYTES = 10 * 1024 * 1024
 
 _PADDING_ALIGNMENTS = (
     "top-left", "top", "top-right",
@@ -32,6 +61,101 @@ class _TrackExplicit(argparse.Action):
 
 def _was_explicit(args: argparse.Namespace, name: str) -> bool:
     return name in (getattr(args, "_explicit_args", None) or set())
+
+
+class _TrackExplicitBool(argparse.BooleanOptionalAction):
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
+        super().__call__(parser, namespace, values, option_string)
+        explicit: set[str] = getattr(namespace, "_explicit_args", None) or set()
+        explicit.add(self.dest)
+        setattr(namespace, "_explicit_args", explicit)
+
+
+def _add_skeleton_config_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog`.")
+    parser.add_argument(
+        "--direction",
+        action=_TrackExplicit,
+        choices=_SKELETON_DIRECTION_MODES,
+        default="single",
+        help="Direction layout mode (default: single, matching Meowa Web; choices: single|4dir|8dir|custom).",
+    )
+    parser.add_argument(
+        "--camera-preset",
+        action=_TrackExplicit,
+        choices=_SKELETON_CAMERA_PRESETS,
+        default="topdown",
+        help="Camera angle preset: side (0 deg flat side-scroller), topdown (25 deg 3/4 RPG, default), overhead (55 deg), birdseye (80 deg).",
+    )
+    parser.add_argument(
+        "--elevation-deg",
+        action=_TrackExplicit,
+        type=float,
+        default=None,
+        help="Optional camera elevation angle override in [0, 80] degrees (defaults to preset angle).",
+    )
+    parser.add_argument(
+        "--single-direction",
+        action=_TrackExplicit,
+        choices=_SKELETON_DIRECTIONS,
+        default=None,
+        help="Facing direction for single mode (E=right, W=left, S=front, N=back; defaults to E for side, S for topdown/overhead/birdseye).",
+    )
+    parser.add_argument(
+        "--mirror",
+        action=_TrackExplicitBool,
+        default=None,
+        help="Mirror left/right panels for 4dir/8dir (default: true on 4dir/8dir; forced false on single/custom).",
+    )
+    parser.add_argument(
+        "--body-type",
+        action=_TrackExplicit,
+        choices=_SKELETON_BODY_TYPES,
+        default="chibi",
+        help="3D mannequin body proportions: chibi (default) or realistic.",
+    )
+    parser.add_argument(
+        "--motion-profile",
+        action=_TrackExplicit,
+        choices=_SKELETON_MOTION_PROFILES,
+        default=None,
+        help="Optional motion profile override: steady or dynamic.",
+    )
+    parser.add_argument(
+        "--config",
+        default="",
+        help="Optional JSON object or @file merged into skeleton_ref_config (custom_cells, custom_directions, pose_tweaks, motion_pose_tweaks, or a saved preview config). Explicit CLI flags override matching keys.",
+    )
+
+
+def _build_skeleton_ref_config(args: argparse.Namespace) -> dict[str, Any]:
+    cfg: dict[str, Any] = {}
+    if getattr(args, "config", ""):
+        extra_cfg = parse_json_arg(args.config, label="config")
+        if extra_cfg is not None:
+            if not isinstance(extra_cfg, dict):
+                raise ValueError("--config must be a JSON object")
+            cfg.update(extra_cfg)
+
+    cfg["motion_id"] = str(args.motion).strip()
+    if _was_explicit(args, "direction") or "direction_mode" not in cfg:
+        cfg["direction_mode"] = args.direction
+    if _was_explicit(args, "camera_preset") or "camera_preset" not in cfg:
+        cfg["camera_preset"] = args.camera_preset
+    if _was_explicit(args, "body_type") or "body_type" not in cfg:
+        cfg["body_type"] = args.body_type
+    if _was_explicit(args, "elevation_deg") and args.elevation_deg is not None:
+        el = float(args.elevation_deg)
+        if not (0.0 <= el <= 80.0):
+            raise CliUsageError("--elevation-deg must be between 0 and 80.")
+        cfg["elevation_deg"] = el
+    if _was_explicit(args, "single_direction") and args.single_direction is not None:
+        cfg["single_direction"] = args.single_direction
+    if _was_explicit(args, "mirror") and args.mirror is not None:
+        cfg["mirror"] = bool(args.mirror)
+    if _was_explicit(args, "motion_profile") and args.motion_profile is not None:
+        cfg["motion_profile"] = args.motion_profile
+    return cfg
 
 
 def _parse_remove_bg_batch_size(value: str) -> int:
@@ -185,8 +309,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(omp, with_job_controls=False)
     omp.set_defaults(handler=_handle_omni_ref_prompt)
 
-    # 5. skeleton-catalog & skeleton-search
-    sc = sp.add_parser("skeleton-catalog", help="List 3D skeleton motion presets, camera presets, layouts, and pose-tweak specs.")
+    # 5. skeleton-catalog, skeleton-search, skeleton-motion, skeleton-download, skeleton-preview
+    sc = sp.add_parser("skeleton-catalog", help="List 3D skeleton motion presets, camera presets, layouts, white bodies, and pose-tweak specs.")
     add_common_execution_args(sc, with_job_controls=False)
     sc.set_defaults(handler=_handle_skeleton_catalog)
 
@@ -200,11 +324,32 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(ss, with_job_controls=False)
     ss.set_defaults(handler=_handle_skeleton_search)
 
+    sm = sp.add_parser("skeleton-motion", help="Fetch full metadata for one visible 3D skeleton motion by ID.")
+    sm.add_argument("motion_id", help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog`.")
+    add_common_execution_args(sm, with_job_controls=False)
+    sm.set_defaults(handler=_handle_skeleton_motion)
+
+    sd = sp.add_parser("skeleton-download", help="Download public white-mannequin, weapon preview, or motion GLB files on demand (colored backend assets excluded).")
+    sd.add_argument("--body", action="append", choices=("chibi", "realistic", "all"), default=[], help="White mannequin body GLB to download (repeatable: chibi|realistic|all).")
+    sd.add_argument("--motion", action="append", default=[], help="Motion clip ID to download as GLB (repeatable).")
+    sd.add_argument("--weapon", action="append", choices=tuple(_SKELETON_WEAPON_FILES.keys()), default=[], help="Weapon preview GLB to download (repeatable).")
+    sd.add_argument("--output-dir", default="./outputs/skeleton-assets", help="Destination directory for downloaded GLB files (default: ./outputs/skeleton-assets).")
+    add_common_execution_args(sd, with_job_controls=False)
+    sd.set_defaults(handler=_handle_skeleton_download)
+
+    skp = sp.add_parser("skeleton-preview", help="Render a zero-credit white-mannequin preview (PNG contact sheet or looping WebP) before paying for generation.")
+    _add_skeleton_config_args(skp)
+    skp.add_argument("--format", choices=("png", "webp"), default="png", help="Preview format: png contact sheet (default) or looping webp.")
+    skp.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode affecting motion profile default (default: pixel).")
+    skp.add_argument("--save-config", default="", help="Optional path to write the confirmed skeleton_ref_config JSON for `anim skeleton --config @PATH`.")
+    skp.add_argument("--output-dir", default="./outputs/skeleton-preview", help="Directory to save the preview file (default: ./outputs/skeleton-preview).")
+    add_common_execution_args(skp, with_job_controls=False)
+    skp.set_defaults(handler=_handle_skeleton_preview)
+
     # 6. skeleton
     sk = sp.add_parser("skeleton", help="Generate single- or multi-direction Frame Animation V2 driven by a 3D skeleton motion preset.")
     sk.add_argument("--image", required=True, help="Single character image path or V2 asset_id.")
-    sk.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog`.")
-    sk.add_argument("--direction", action=_TrackExplicit, choices=("single", "4dir", "8dir"), default="4dir", help="Direction layout mode (default: 4dir).")
+    _add_skeleton_config_args(sk)
     sk.add_argument("--prompt", default="", help="Optional extra style/action instruction.")
     sk.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
     sk.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="1080p", help="Resolution tier (default: 1080p; 4dir requires 720p|1080p|1080p_full, 8dir requires 1080p|1080p_full).")
@@ -215,7 +360,6 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     sk.add_argument("--alpha-mode", action=_TrackExplicit, choices=("sharp", "soft"), default="sharp", help="Alpha mode (pixel default: sharp; hd default: soft).")
     sk.add_argument("--high-frame-rate", action=argparse.BooleanOptionalAction, default=False, help="Enable high frame rate (default: false).")
     sk.add_argument("--auto-scale-to-input", action=argparse.BooleanOptionalAction, default=False, help="HD only: scale back to input size (default: false).")
-    sk.add_argument("--config", default="", help="Optional JSON object or @file merged into skeleton_ref_config (camera_preset, elevation_deg, mirror, single_direction, custom_directions, motion_profile, pose_tweaks).")
     sk.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=False, help="Dry-run without charging.")
     add_common_execution_args(sk)
     sk.set_defaults(handler=_handle_skeleton)
@@ -563,19 +707,256 @@ def _handle_skeleton_search(client: MeowaClient, args: argparse.Namespace) -> di
     return payload
 
 
+def _handle_skeleton_motion(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    mid = str(args.motion_id or "").strip()
+    if not mid:
+        raise CliUsageError("motion_id must not be empty.")
+    _, payload = client.request_json(
+        "GET",
+        f"/api/v2/animations/v2/skeleton/motions/{quote(mid, safe='')}",
+        auth_required=False,
+    )
+    return payload
+
+
+def _validate_safe_skeleton_asset_rel(rel_path: str) -> str:
+    clean = str(rel_path or "").strip().lstrip("/")
+    if not clean or "\\" in clean or ".." in clean or "colored" in clean.lower():
+        raise ValueError(f"Refusing disallowed skeleton asset path: {rel_path!r}")
+    if clean in _SKELETON_WHITE_BODY_FILES.values() or clean in _SKELETON_WEAPON_FILES.values():
+        return clean
+    if _SAFE_SKELETON_MOTION_REL_RE.fullmatch(clean):
+        return clean
+    raise ValueError(f"Refusing unwhitelisted skeleton asset path: {rel_path!r}")
+
+
+def _public_skeleton_headers(client: MeowaClient, target_url: str) -> dict[str, str]:
+    """Attach optional API key headers only when allowed for the target origin (never X-Dev-Key/mjob_ to domestic proxy)."""
+    token = client.try_ensure_auth()
+    headers = base_headers(token)
+    origin = parse_origin(target_url)
+    if origin is not None:
+        try:
+            assert_headers_allowed_for_origin(headers, origin)
+        except ValueError:
+            return base_headers("")
+    return headers
+
+
+def _handle_skeleton_download(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    bodies_raw = list(getattr(args, "body", None) or [])
+    motions_raw = [str(m).strip() for m in (getattr(args, "motion", None) or []) if str(m).strip()]
+    weapons_raw = list(getattr(args, "weapon", None) or [])
+    if not bodies_raw and not motions_raw and not weapons_raw:
+        raise CliUsageError("Specify at least one of --body, --motion, or --weapon.")
+
+    targets: list[tuple[str, str, str]] = []
+    seen_rels: set[str] = set()
+    expanded_bodies: list[str] = []
+    for b in bodies_raw:
+        if b == "all":
+            expanded_bodies.extend(_SKELETON_BODY_TYPES)
+        else:
+            expanded_bodies.append(b)
+    for b in expanded_bodies:
+        rel = _validate_safe_skeleton_asset_rel(_SKELETON_WHITE_BODY_FILES[b])
+        if rel not in seen_rels:
+            seen_rels.add(rel)
+            targets.append(("body", b, rel))
+
+    for w in weapons_raw:
+        rel = _validate_safe_skeleton_asset_rel(_SKELETON_WEAPON_FILES[w])
+        if rel not in seen_rels:
+            seen_rels.add(rel)
+            targets.append(("weapon", w, rel))
+
+    for mid in motions_raw:
+        _, meta = client.request_json(
+            "GET",
+            f"/api/v2/animations/v2/skeleton/motions/{quote(mid, safe='')}",
+            auth_required=False,
+        )
+        rel = _validate_safe_skeleton_asset_rel(str((meta or {}).get("file") or ""))
+        if rel not in seen_rels:
+            seen_rels.add(rel)
+            targets.append(("motion", mid, rel))
+
+    out_root = Path(args.output_dir).expanduser()
+    out_root.mkdir(parents=True, exist_ok=True)
+    downloaded: list[dict[str, Any]] = []
+
+    for kind, item_id, rel in targets:
+        dest = out_root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        url = f"{client.api_base}/api/v2/animations/v2/skeleton/assets/{rel}"
+        headers = _public_skeleton_headers(client, url)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.stem}.", suffix=f".{uuid.uuid4().hex[:6]}.glb.tmp", dir=dest.parent)
+        os.close(fd)
+        tmp_dest = Path(tmp_name)
+        try:
+            download_file(
+                url,
+                tmp_dest,
+                timeout=float(client.timeout),
+                headers=headers,
+                auth_origin=client.api_origin,
+                allowed_content_types=frozenset({"model/gltf-binary"}),
+                max_attempts=2,
+            )
+            with tmp_dest.open("rb") as fh:
+                head = fh.read(4)
+            if head != b"glTF":
+                raise RuntimeError(f"Downloaded skeleton asset is not a valid binary GLB: {rel}")
+            os.replace(tmp_dest, dest)
+        finally:
+            if tmp_dest.exists():
+                try:
+                    tmp_dest.unlink()
+                except OSError:
+                    pass
+        downloaded.append(
+            {
+                "kind": kind,
+                "id": item_id,
+                "asset_path": rel,
+                "path": str(dest.resolve()),
+                "bytes": dest.stat().st_size,
+            }
+        )
+
+    return {
+        "output_dir": str(out_root.resolve()),
+        "downloaded": downloaded,
+    }
+
+
+def _safe_slug_part(raw: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", str(raw or "").strip()).strip("_")
+    return cleaned[:48] or fallback
+
+
+def _handle_skeleton_preview(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    skeleton_ref_config = _build_skeleton_ref_config(args)
+    fmt = str(args.format or "png").strip().lower()
+    expected_ct = "image/webp" if fmt == "webp" else "image/png"
+    url = f"{client.api_base}/api/v2/animations/v2/skeleton/preview"
+    if parse_origin(url) is None:
+        raise ValueError(f"Invalid API base URL for preview: {client.api_base}")
+
+    headers = {**_public_skeleton_headers(client, url), "Content-Type": "application/json"}
+    req_body = {
+        "skeleton_ref_config": skeleton_ref_config,
+        "format": fmt,
+        "style_mode": args.style_mode,
+    }
+    resp = requests.post(
+        url,
+        json=req_body,
+        headers=headers,
+        timeout=max(30.0, float(client.timeout)),
+        stream=True,
+        allow_redirects=False,
+    )
+    try:
+        if resp.status_code >= 400:
+            detail = ""
+            try:
+                err_json = resp.json()
+                if isinstance(err_json, dict):
+                    detail = str(err_json.get("detail") or err_json.get("message") or err_json.get("error") or "")
+            except ValueError:
+                detail = resp.text[:300]
+            raise RuntimeError(f"Skeleton preview failed (HTTP {resp.status_code}): {detail or 'request rejected'}")
+        ct = str(resp.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ct != expected_ct:
+            raise RuntimeError(f"Unexpected preview Content-Type: {ct or 'missing'} (expected {expected_ct})")
+
+        out_dir = Path(args.output_dir).expanduser()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        h_preset = str(resp.headers.get("X-Skeleton-Camera-Preset") or skeleton_ref_config.get("camera_preset") or "topdown")
+        h_dir_mode = str(resp.headers.get("X-Skeleton-Direction-Mode") or skeleton_ref_config.get("direction_mode") or "single")
+        h_single_dir = str(resp.headers.get("X-Skeleton-Single-Direction") or "")
+        h_body_type = str(resp.headers.get("X-Skeleton-Body-Type") or skeleton_ref_config.get("body_type") or "chibi")
+        dir_slug = h_single_dir if h_dir_mode == "single" and h_single_dir else h_dir_mode
+        variant_sig = hashlib.sha256(
+            json.dumps(
+                {"cfg": skeleton_ref_config, "style_mode": args.style_mode},
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()[:6]
+        fname = (
+            f"{_safe_slug_part(skeleton_ref_config['motion_id'], 'motion')}_"
+            f"{_safe_slug_part(h_preset, 'view')}_"
+            f"{_safe_slug_part(dir_slug, 'dir')}_"
+            f"{_safe_slug_part(h_body_type, 'chibi')}_"
+            f"{variant_sig}.{fmt}"
+        )
+        dest = out_dir / fname
+
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.stem}.", suffix=f".{uuid.uuid4().hex[:6]}.tmp", dir=out_dir)
+        tmp_path = Path(tmp_name)
+        total = 0
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                for chunk in resp.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > _MAX_SKELETON_PREVIEW_BYTES:
+                        raise RuntimeError("Skeleton preview response exceeded size limit.")
+                    fh.write(chunk)
+            if total == 0:
+                raise RuntimeError("Skeleton preview response was empty.")
+            os.replace(tmp_path, dest)
+        finally:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+
+        effective = {
+            "motion_id": str(resp.headers.get("X-Skeleton-Motion-Id") or skeleton_ref_config["motion_id"]),
+            "body_type": str(resp.headers.get("X-Skeleton-Body-Type") or skeleton_ref_config.get("body_type") or "chibi"),
+            "camera_preset": h_preset,
+            "elevation_deg": float(resp.headers["X-Skeleton-Elevation-Deg"]) if resp.headers.get("X-Skeleton-Elevation-Deg") else None,
+            "direction_mode": h_dir_mode,
+            "single_direction": h_single_dir or None,
+            "directions": [d for d in str(resp.headers.get("X-Skeleton-Directions") or "").split(",") if d],
+            "mirror": str(resp.headers.get("X-Skeleton-Mirror") or "").lower() == "true",
+            "cache_hit": str(resp.headers.get("X-Skeleton-Cache-Hit") or "").lower() == "true",
+            "width": int(resp.headers["X-Skeleton-Preview-Width"]) if resp.headers.get("X-Skeleton-Preview-Width") else None,
+            "height": int(resp.headers["X-Skeleton-Preview-Height"]) if resp.headers.get("X-Skeleton-Preview-Height") else None,
+        }
+    finally:
+        resp.close()
+
+    saved_config_path = ""
+    if getattr(args, "save_config", ""):
+        cfg_path = Path(args.save_config).expanduser()
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(json.dumps(skeleton_ref_config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        saved_config_path = str(cfg_path.resolve())
+
+    result: dict[str, Any] = {
+        "path": str(dest.resolve()),
+        "format": fmt,
+        "media_type": expected_ct,
+        "style_mode": args.style_mode,
+        "byte_size": total,
+        "effective": effective,
+        "skeleton_ref_config": skeleton_ref_config,
+    }
+    if saved_config_path:
+        result["saved_config_path"] = saved_config_path
+    return result
+
+
 def _handle_skeleton(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
-    skeleton_ref_config: dict[str, Any] = {}
-    if args.config:
-        extra_cfg = parse_json_arg(args.config, label="config")
-        if extra_cfg is not None:
-            if not isinstance(extra_cfg, dict):
-                raise ValueError("--config must be a JSON object")
-            skeleton_ref_config.update(extra_cfg)
-    skeleton_ref_config["motion_id"] = str(args.motion).strip()
-    if _was_explicit(args, "direction") or "direction_mode" not in skeleton_ref_config:
-        skeleton_ref_config["direction_mode"] = args.direction
+    skeleton_ref_config = _build_skeleton_ref_config(args)
 
     img_ids = [] if quote_only else [client.ensure_asset_id(args.image, kind="image", project_id=project_id)]
     alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")

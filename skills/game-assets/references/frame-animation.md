@@ -2,9 +2,22 @@
 
 Use `python3 <skill-dir>/meowa.py anim <action>` only after the source still asset is visually approved. For end-to-end character design, canvas/padding sizing, playback verification, post-processing, alignment, and game integration tutorials, start at [../tutorials/frame-animation/README.md](../tutorials/frame-animation/README.md).
 
+## Pre-Generation Confirmation Gate (Before Spending Credits)
+
+**Do not jump straight into paid frame animation generation.** Unless the user has already stated these choices or they are unambiguously clear from the current project (e.g. established camera/facing specs or engine setup), confirm them with the user before running `anim skeleton`, `anim v2`, `anim omni-ref`, `anim v1`, or `anim frame-edit`:
+
+1. **Game perspective & camera angle (critical for `anim skeleton`):** side-scroller (`--camera-preset side`, `0°` flat horizontal), classic 3/4 RPG (`topdown`, `25°` — backend default), steep overhead (`overhead`, `55°`), or bird's-eye (`birdseye`, `80°`). **Side-scrolling games MUST pass `--camera-preset side` explicitly.**
+2. **Direction count, facing & cost tradeoff:** explicitly ask how many directions the user needs — `single` (default matching Meowa Web; specify `--single-direction E` right / `W` left / `S` front / `N` back, matching the source sprite), `4dir`, `8dir`, or `custom` — and whether left/right mirroring (`--mirror` / `--no-mirror`) is acceptable. **Always explain the resolution/cost gap:** `1080p`/`1080p_full` costs substantially more than `480p`/`720p`. For experiments/prototypes, recommend starting with **`single`** (`480p`/`720p`) or **`4dir`** (`720p+`); **`8dir`** (or 5–9 `custom` cells) **requires `1080p`+** for sufficient per-panel clarity.
+3. **Art mode & resolution:** `pixel` vs. `hd`, and resolution tier (`480p` / `720p` / `1080p` / `1080p_full`). For multi-action sets, prototype **1 representative clip** at an agreed resolution before batching.
+4. **Action, duration/frames & loop mode:** exact motion intent, duration/frames (`--duration 2|3|4` for `anim skeleton`, where looping follows the motion preset; `--frames`/`--duration` and `loop` vs. `non_loop` for `anim v2`), and mannequin body type (`chibi` vs. `realistic` for `anim skeleton`).
+5. **Background / cutout & live quote:** green screen (`--remove-bg none --bg-color '#00b140'`) vs. paid matting (`standard`/`advanced`) vs. promo solid backdrop, plus live `--quote` credits (compare tiers when choosing between `480p`/`720p`/`1080p`).
+6. **Visual approval before paying:**
+   - For **`anim skeleton`**: run zero-credit **`anim skeleton-preview`** first (PNG contact sheet and/or looping WebP) with the exact chosen camera preset, facing, body type, and motion, show it to the user, and confirm the motion, view angle, and facing are right before submitting `anim skeleton`.
+   - For **`anim v2` / `anim omni-ref`**: show the exact padded starting image (and last frame or reference video) and confirm facing, canvas margins, and prompt first.
+
 ## Recommended Route Priority
 
-1. **Humanoid core actions (walk, run, idle, jump, attack, cast) → `anim skeleton` first:** searches/uses built-in 3D skeleton motion presets to produce single- or multi-direction animations fast. **Prefer mirror mode** (`mirror: true`, default on `4dir`/`8dir`, markedly sharper per-panel quality). Stability ranking: **`single` > `4dir` > `8dir`**. Server automatically runs AI prompt compilation.
+1. **Humanoid core actions (walk, run, idle, jump, attack, cast) → `anim skeleton` first:** searches/uses built-in 3D skeleton motion presets, previews the white mannequin via `anim skeleton-preview`, then generates single- or multi-direction animations. **Prefer mirror mode** (`mirror: true`, default on `4dir`/`8dir`, markedly sharper per-panel quality). Stability ranking: **`single` > `4dir` > `8dir`**. Server automatically runs AI prompt compilation.
 2. **Reference-video motion transfer → `anim omni-ref`:** download or record a clean motion clip online and drive your character with the same timing/arc. Polish prompt first with `anim omni-ref-prompt`.
 3. **Prompt-driven / first+last frame / non-humanoid / local-region → `anim v2`:** maximum creative freedom driven by prompt (creatures, VFX, custom moves, pose transitions, `--local-region`, optional synced WAV). Polish prompt first with `anim v2-prompt` or `--optimize-prompt`.
 
@@ -14,7 +27,7 @@ Use `python3 <skill-dir>/meowa.py anim <action>` only after the source still ass
 
 | Capability | Command | Notes |
 |---|---|---|
-| 3D Skeleton (humanoid default) | `anim skeleton-search`, `anim skeleton-catalog`, `anim skeleton` | Built-in 3D motion presets (`single`, `4dir`, `8dir`); mirror mode recommended |
+| 3D Skeleton (humanoid default) | `anim skeleton-search`, `anim skeleton-catalog`, `anim skeleton-motion`, `anim skeleton-preview`, `anim skeleton-download`, `anim skeleton` | Search/inspect presets, preview zero-credit white mannequin (`png`/`webp`), optionally download white-body/motion GLBs, then generate (`single`, `4dir`, `8dir`, `custom`) |
 | Omni-Reference motion transfer | `anim omni-ref-prompt`, `anim omni-ref` | 0–1 reference video/GIF/WebP + 0–3 images with `@` slot syntax |
 | Frame Animation V2 (highest freedom) | `anim v2-prompt`, `anim v2` | First frame, first+last transition, or `--local-region`; optional synced WAV |
 | Animated-frame reskin | `anim frame-edit` | Reskins an existing GIF/WebP while preserving frame timing |
@@ -32,6 +45,14 @@ For deterministic blade trails, afterimages, flying swords, or pixel VFX on exis
 ## Frame Animation V2 (`anim v2`)
 
 ```bash
+# Optional prompt polish (zero generation credits; returns polished prompt text)
+python3 <skill-dir>/meowa.py anim v2-prompt \
+  --first-frame ./character.png \
+  --prompt "Character performs one rightward sword slash and returns to the starting stance" \
+  --style-mode pixel --resolution 480p --frames 16 --animation-mode loop \
+  --language en
+
+# Generate V2 (or pass polished text verbatim with --no-optimize-prompt --idempotency-key KEY)
 python3 <skill-dir>/meowa.py anim v2 \
   --first-frame ./character.png \
   --prompt "Character performs one rightward sword slash and returns to the starting stance" \
@@ -84,24 +105,56 @@ python3 <skill-dir>/meowa.py anim omni-ref \
 
 ## 3D Skeleton Animation (`anim skeleton`)
 
-Generates synchronized single-direction (`single`), 4-direction (`4dir`, default), or 8-direction (`8dir`) animations from one character image using built-in 3D motion presets:
+Generates single-direction (`single`, default matching Meowa Web), `4dir`, `8dir`, or `custom` animations from one character image using built-in 3D motion presets. **Unless already stated or unambiguously clear from the current project, confirm camera angle, direction count/cost, facing, body type, resolution, and live quote — and preview the white mannequin first.** The backend always re-renders from the submitted `skeleton_ref_config` parameters; previews never get uploaded as generation inputs.
 
 ```bash
-# Search the full 3D motion library (2,600+ motions, no auth required)
+# 1. Search the full 3D motion library (2,600+ motions, zero credits, no auth required)
 python3 <skill-dir>/meowa.py anim skeleton-search --q "sword slash" --page-size 12
 
-# Or inspect core presets, camera presets, layouts, and pose-tweak specs (no auth required)
+# Or inspect catalog defaults (white bodies, camera presets, directions, pose-tweak specs) or one motion
 python3 <skill-dir>/meowa.py anim skeleton-catalog
+python3 <skill-dir>/meowa.py anim skeleton-motion walk
 
-# Quote or generate (mirror defaults to true on 4dir/8dir for sharper quality; stability: single > 4dir > 8dir)
+# 2. Zero-credit white-mannequin preview (show to user before spending credits unless already confirmed!)
+# Example: side-scroller hero facing right (E). Pass --camera-preset side explicitly!
+python3 <skill-dir>/meowa.py anim skeleton-preview \
+  --motion walk --direction single --camera-preset side --single-direction E --body-type chibi \
+  --format png --save-config ./outputs/hero-walk-config.json \
+  --output-dir ./outputs/hero-walk-preview
+# Optional looping WebP preview: change --format png to --format webp
+
+# Optional: download white mannequin, weapon preview, or selected motion GLB on demand (for Blender/Godot)
+# (All 2,600+ motions are downloaded on demand; colored backend mannequins are strictly excluded.)
+python3 <skill-dir>/meowa.py anim skeleton-download \
+  --body chibi --motion walk --output-dir ./outputs/skeleton-assets
+
+# 3. Quote and confirm with user, then generate using the exact confirmed config and matching --style-mode
 python3 <skill-dir>/meowa.py anim skeleton \
-  --image ./hero.png --motion walk --direction 4dir \
-  --style-mode pixel --resolution 1080p --duration 2 \
-  --output-dir ./outputs/hero-walk-4dir
+  --image ./hero.png --motion walk --config @./outputs/hero-walk-config.json \
+  --style-mode pixel --resolution 720p --duration 2 --quote
+
+python3 <skill-dir>/meowa.py anim skeleton \
+  --image ./hero.png --motion walk --config @./outputs/hero-walk-config.json \
+  --style-mode pixel --resolution 720p --duration 2 \
+  --output-dir ./outputs/hero-walk-side-E
 ```
 
-- **Defaults & constraints:** `--direction 4dir` (stability: **`single` > `4dir` > `8dir`**; mirror mode defaults to `true` on `4dir`/`8dir` for noticeably better per-panel image quality — keep mirror enabled unless the character is strongly asymmetric), `--style-mode pixel`, `--resolution 1080p` (`480p|720p|1080p|1080p_full`; `4dir` requires `720p|1080p|1080p_full`, `8dir` requires `1080p|1080p_full`), `--duration 2` (`2|3|4`), `--remove-bg none`, `--bg-color '#00b140'` (auto `#c6c6c6` under removal), `--alpha-mode sharp` (pixel) / `soft` (hd). Server runs AI prompt compilation automatically.
-- Pass `--config '{"camera_preset":"side","mirror":false}'` (or `@file`) for camera, elevation, custom direction, motion profile, or pose-tweak overrides. Supports `--high-frame-rate`, `--auto-scale-to-input` (HD), `--quote`, and `--dry-run`.
+### Shared `SkeletonRefConfig` Parameters (Matched to Meowa Web)
+
+| Flag | JSON Key | Values & Default | Notes |
+|---|---|---|---|
+| `--motion` | `motion_id` | required motion ID | Search via `anim skeleton-search` or inspect via `anim skeleton-motion` |
+| `--direction` | `direction_mode` | `single` (default), `4dir`, `8dir`, `custom` | Stability: `single` > `4dir` > `8dir` |
+| `--camera-preset` | `camera_preset` | `side` (0°), `topdown` (25°, **default**), `overhead` (55°), `birdseye` (80°) | **Trap:** omitting this on a side-scroller yields a 25° top-down view! |
+| `--elevation-deg` | `elevation_deg` | `0..80` (defaults to preset angle) | Optional fine-grained elevation override |
+| `--single-direction` | `single_direction` | `S`/`SE`/`E`/`NE`/`N`/`NW`/`W`/`SW` (`side`→`E`, topdown→`S`) | Always pass explicitly for single view (`E`=right, `W`=left, `S`=front, `N`=back) |
+| `--mirror` / `--no-mirror` | `mirror` | `true` default on `4dir`/`8dir`; forced `false` on `single`/`custom` | Keep mirror enabled for sharper per-panel quality unless strongly asymmetric (`4dir` mirror renders `1×3` `S/E/N` + mirrored `W`, while `--no-mirror` renders true `2×2` `S/E/N/W`; `8dir` mirror renders `2×3` `S/SE/E/NE/N` + mirrored `SW/W/NW`, while `--no-mirror` renders true `3×3` center-empty) |
+| `--body-type` | `body_type` | `chibi` (default), `realistic` | Match character proportions |
+| `--motion-profile` | `motion_profile` | `steady`, `dynamic` (auto if omitted) | Optional timing/stabilization override |
+| `--config` | whole object | JSON or `@file` | Advanced keys: `custom_cells`, `custom_directions`, `pose_tweaks`, `motion_pose_tweaks`; explicit CLI flags override matching keys |
+
+- **Direction count & cost warning:** always check how many directions are needed (unless already stated or clear from the project). **`1080p`/`1080p_full` costs substantially more than `480p`/`720p`:** recommend **`single`** (`480p`/`720p`) or **`4dir`** (`720p+`) for experiments, and reserve **`8dir`** (which requires `1080p`+ for per-panel clarity) for confirmed final runs after sharing live `--quote` costs.
+- **Generation flags & limits:** `--style-mode pixel` (`pixel|hd`), `--resolution 1080p` (`480p|720p|1080p|1080p_full`; `4dir`/3–4 cells require `720p+`, `8dir`/5–9 cells require `1080p+`), `--duration 2` (`2|3|4`), `--remove-bg none`, `--bg-color '#00b140'` (auto `#c6c6c6` under removal), `--alpha-mode sharp` (pixel) / `soft` (hd). Supports `--high-frame-rate`, `--auto-scale-to-input` (HD), `--quote`, and `--dry-run`. Server runs AI prompt compilation automatically.
 
 ## Frame Animation V1 & Keyframes (`anim v1`, `anim keyframes`)
 

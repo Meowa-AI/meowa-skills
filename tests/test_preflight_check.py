@@ -518,6 +518,166 @@ def test_skeleton_search_queries_public_v2_motions_endpoint(monkeypatch, capsys)
     )]
 
 
+def test_skeleton_motion_download_and_preview_commands(monkeypatch, tmp_path, capsys):
+    from api import animations as anim_mod
+
+    req_calls: list[tuple[str, str, bool]] = []
+
+    def fake_request_json(self, method, path, *, params=None, auth_required=True, **kw):
+        req_calls.append((method, path, bool(auth_required)))
+        if path == "/api/v2/animations/v2/skeleton/motions/walk":
+            return 200, {"id": "walk", "file": "motions/walk.glb"}
+        if path == "/api/v2/animations/v2/skeleton/motions/evil":
+            return 200, {"id": "evil", "file": "bodies/chibi_mannequin_colored.glb"}
+        raise AssertionError(f"unexpected path: {path}")
+
+    monkeypatch.setattr(api_client.MeowaClient, "request_json", fake_request_json)
+    monkeypatch.setattr(api_client.MeowaClient, "try_ensure_auth", lambda self: "")
+
+    # 1. skeleton-motion
+    assert meowa.main(["anim", "skeleton-motion", "walk", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["file"] == "motions/walk.glb"
+    assert req_calls[-1] == ("GET", "/api/v2/animations/v2/skeleton/motions/walk", False)
+
+    # 2. skeleton-download validates whitelisted GLB & rejects colored asset
+    dl_urls: list[tuple[str, frozenset[str] | None]] = []
+
+    def fake_download_file(url, dest, *, allowed_content_types=None, **kw):
+        dl_urls.append((url, allowed_content_types))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"glTF\x02\x00\x00\x00")
+        return "model/gltf-binary"
+
+    monkeypatch.setattr(anim_mod, "download_file", fake_download_file)
+    out_assets = tmp_path / "assets"
+    assert meowa.main([
+        "anim", "skeleton-download", "--body", "chibi", "--motion", "walk",
+        "--output-dir", str(out_assets), "--json",
+    ]) == 0
+    dl_out = json.loads(capsys.readouterr().out)
+    assert len(dl_out["downloaded"]) == 2
+    assert dl_urls[0][0].endswith("/api/v2/animations/v2/skeleton/assets/bodies/chibi_mannequin.glb")
+    assert dl_urls[1][0].endswith("/api/v2/animations/v2/skeleton/assets/motions/walk.glb")
+    assert dl_urls[0][1] == frozenset({"model/gltf-binary"})
+
+    # Reject colored model from untrusted metadata
+    assert meowa.main([
+        "anim", "skeleton-download", "--motion", "evil", "--output-dir", str(out_assets), "--json",
+    ]) == 1
+    capsys.readouterr()
+
+    # Malformed GLB bytes must NOT delete a previously downloaded valid file
+    existing_body = out_assets / "bodies" / "chibi_mannequin.glb"
+    existing_body.write_bytes(b"glTF-GOOD")
+
+    def fake_download_corrupt(url, dest, *, allowed_content_types=None, **kw):
+        dest.write_bytes(b"NOTGLB")
+        return "model/gltf-binary"
+
+    monkeypatch.setattr(anim_mod, "download_file", fake_download_corrupt)
+    assert meowa.main([
+        "anim", "skeleton-download", "--body", "chibi", "--output-dir", str(out_assets), "--json",
+    ]) == 1
+    capsys.readouterr()
+    assert existing_body.read_bytes() == b"glTF-GOOD"
+    monkeypatch.setattr(anim_mod, "download_file", fake_download_file)
+
+    # Task tokens must NEVER be sent to the domestic proxy origin
+    seen_hdrs: list[dict] = []
+    monkeypatch.setattr(api_client.MeowaClient, "try_ensure_auth", lambda self: "mjob_secret_task_tok")
+    cn_client = api_client.MeowaClient(api_base="https://api-cn.meowa.ai")
+    assert "Authorization" not in anim_mod._public_skeleton_headers(cn_client, "https://api-cn.meowa.ai/api/v2/animations/v2/skeleton/preview")
+    ov_client = api_client.MeowaClient(api_base="https://api.meowa.ai")
+    assert anim_mod._public_skeleton_headers(ov_client, "https://api.meowa.ai/api/v2/animations/v2/skeleton/preview").get("Authorization") == "Bearer mjob_secret_task_tok"
+    monkeypatch.setattr(api_client.MeowaClient, "try_ensure_auth", lambda self: "")
+
+    # 3. skeleton-preview sends canonical config, validates Content-Type, and saves reusable config JSON
+    posted: list[dict] = []
+
+    class _FakePreviewResp:
+        def __init__(self, ct: str, body: bytes):
+            self.status_code = 200
+            self.headers = {
+                "Content-Type": ct,
+                "X-Skeleton-Camera-Preset": "side",
+                "X-Skeleton-Elevation-Deg": "0",
+                "X-Skeleton-Direction-Mode": "single",
+                "X-Skeleton-Single-Direction": "E",
+                "X-Skeleton-Directions": "E",
+                "X-Skeleton-Motion-Id": "walk",
+                "X-Skeleton-Body-Type": "chibi",
+                "X-Skeleton-Mirror": "false",
+                "X-Skeleton-Cache-Hit": "false",
+                "X-Skeleton-Preview-Width": "792",
+                "X-Skeleton-Preview-Height": "568",
+            }
+            self._body = body
+
+        def iter_content(self, chunk_size=65536):
+            yield self._body
+
+        def close(self):
+            pass
+
+    def fake_post(url, json=None, headers=None, timeout=None, stream=None, allow_redirects=None):
+        assert url.endswith("/api/v2/animations/v2/skeleton/preview")
+        assert allow_redirects is False
+        posted.append(json)
+        return _FakePreviewResp("image/png", b"\x89PNG\r\n\x1a\nfake")
+
+    monkeypatch.setattr(anim_mod.requests, "post", fake_post)
+    cfg_file = tmp_path / "walk_side.json"
+    prev_dir = tmp_path / "preview"
+    assert meowa.main([
+        "anim", "skeleton-preview",
+        "--motion", "walk", "--camera-preset", "side", "--single-direction", "E",
+        "--save-config", str(cfg_file), "--output-dir", str(prev_dir), "--json",
+    ]) == 0
+    prev_out = json.loads(capsys.readouterr().out)
+    assert Path(prev_out["path"]).is_file()
+    assert prev_out["effective"]["camera_preset"] == "side"
+    assert prev_out["effective"]["single_direction"] == "E"
+    assert prev_out["style_mode"] == "pixel"
+    first_path = Path(prev_out["path"])
+
+    # Different body_type in same output dir must NOT overwrite the previous preview file
+    assert meowa.main([
+        "anim", "skeleton-preview",
+        "--motion", "walk", "--camera-preset", "side", "--single-direction", "E",
+        "--body-type", "realistic", "--style-mode", "hd",
+        "--output-dir", str(prev_dir), "--json",
+    ]) == 0
+    prev_out_2 = json.loads(capsys.readouterr().out)
+    assert prev_out_2["style_mode"] == "hd"
+    assert Path(prev_out_2["path"]) != first_path
+    assert first_path.is_file() and Path(prev_out_2["path"]).is_file()
+    saved_cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+    assert saved_cfg == {
+        "motion_id": "walk",
+        "direction_mode": "single",
+        "camera_preset": "side",
+        "single_direction": "E",
+        "body_type": "chibi",
+    }
+    assert posted[0] == {
+        "skeleton_ref_config": saved_cfg,
+        "format": "png",
+        "style_mode": "pixel",
+    }
+
+    # Content-Type mismatch fails closed
+    monkeypatch.setattr(
+        anim_mod.requests,
+        "post",
+        lambda *a, **kw: _FakePreviewResp("text/html", b"<html>bad</html>"),
+    )
+    assert meowa.main([
+        "anim", "skeleton-preview", "--motion", "walk", "--camera-preset", "side",
+        "--output-dir", str(tmp_path / "preview_bad"), "--json",
+    ]) == 1
+    capsys.readouterr()
+
+
 def test_all_python_cli_modules_only_reference_v2_routes():
     legacy_route_re = re.compile(r"^/api/(?!v2(?:/|$))[a-z0-9_-]")
     for py_file in [SKILL_DIR / "meowa.py", *sorted((SKILL_DIR / "api").glob("*.py"))]:

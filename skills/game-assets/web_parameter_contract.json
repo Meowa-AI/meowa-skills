@@ -2821,13 +2821,68 @@
         },
         "direction_mode": {
           "flag": "--direction",
-          "default": "4dir",
+          "default": "single",
           "choices": [
             "single",
             "4dir",
-            "8dir"
+            "8dir",
+            "custom"
           ],
           "request_field": "skeleton_ref_config.direction_mode"
+        },
+        "camera_preset": {
+          "flag": "--camera-preset",
+          "default": "topdown",
+          "choices": [
+            "side",
+            "topdown",
+            "overhead",
+            "birdseye"
+          ],
+          "request_field": "skeleton_ref_config.camera_preset"
+        },
+        "elevation_deg": {
+          "flag": "--elevation-deg",
+          "default": null,
+          "request_field": "skeleton_ref_config.elevation_deg"
+        },
+        "single_direction": {
+          "flag": "--single-direction",
+          "default": null,
+          "choices": [
+            "S",
+            "SE",
+            "E",
+            "NE",
+            "N",
+            "NW",
+            "W",
+            "SW"
+          ],
+          "request_field": "skeleton_ref_config.single_direction"
+        },
+        "mirror": {
+          "flag": "--mirror",
+          "default": null,
+          "request_field": "skeleton_ref_config.mirror"
+        },
+        "body_type": {
+          "flag": "--body-type",
+          "default": "chibi",
+          "choices": [
+            "chibi",
+            "realistic"
+          ],
+          "request_field": "skeleton_ref_config.body_type"
+        },
+        "motion_profile": {
+          "flag": "--motion-profile",
+          "default": null,
+          "choices": [
+            "steady",
+            "dynamic"
+          ],
+          "request_field": "skeleton_ref_config.motion_profile"
         },
         "prompt": {
           "flag": "--prompt",
