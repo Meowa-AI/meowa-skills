@@ -151,7 +151,9 @@ python3 <skill-dir>/meowa.py pixel reskin \
 
 Repeat `--action-id` for more actions. Choose `--bg-color white|green|magenta` (default green). `--remove-bg none` (default) keeps that color. `--remove-bg standard` produces transparent frames. Each packed sheet costs 10 credits at 1K or 15 at 2K, plus 5 per sheet for standard removal. Changing color is free. To append actions replace `--source ./character.png` with `--source-job-id "$JOB_ID" --reskin-mode actions` in both calls, keeping the same project and task scope.
 
-The quote sends the revision, selection, resolution, background color, removal method and optional source job to `POST /api/v2/pixel/character-reskin/templates/{template_id}/plan`. It uploads no reference and submits no job. Show `credit_cost` for approval. For the approved selection replace `--quote` with `--plan-fingerprint "$PLAN_FINGERPRINT" --max-credits "$APPROVED_LIMIT"` using the returned `plan_fingerprint`. If the template, selection, resolution or removal method changes, request another quote and confirm the total again.
+For a custom template redo, use `--source-job-id "$JOB_ID" --reskin-mode stage1` in both calls with the selected action IDs. The server refreshes the appearance from the original upload only when all selected actions came from the first packed sheet. Later or mixed actions keep the current appearance. For additions, use `--reskin-mode actions`. Use the latest successful job whose resolved `reskin_mode` was `stage1` in the same account, template, project and task scope.
+
+The quote sends the revision, selection, resolution, background color, removal method and optional source job to `POST /api/v2/pixel/character-reskin/templates/{template_id}/plan`. It uploads no reference and submits no job. Show `credit_cost` for approval. For the approved selection replace `--quote` with `--plan-fingerprint "$PLAN_FINGERPRINT" --max-credits "$APPROVED_LIMIT"` using the returned `plan_fingerprint`. If any plan input changes or the plan is stale, refresh the published item, verify the selection and quote again.
 
 ### Authoring through the authenticated V2 API
 

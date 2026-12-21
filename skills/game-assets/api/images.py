@@ -324,12 +324,12 @@ def _handle_pixel_reskin(client: MeowaClient, args: argparse.Namespace) -> dict[
     if args.template.startswith("usr4175_"):
         if not args.template_revision or not args.action_ids:
             raise ValueError("Custom templates require --template-revision and at least one --action-id")
-        mode = "actions" if args.source_job_id else "stage1"
-        if args.reskin_mode and args.reskin_mode != mode:
-            raise ValueError("Custom templates use --source for stage1 and --source-job-id for actions")
+        mode = args.reskin_mode or "stage1"
         body.update(template_revision=args.template_revision, reskin_mode=mode)
         if quote_only:
             keys = ("template_revision", "action_ids", "resolution", "background_color", "remove_bg_method", "source_job_id")
+            if args.source_job_id and mode == "stage1":
+                keys += ("reskin_mode",)
             _, plan = client.request_json(
                 "POST", f"/api/v2/pixel/character-reskin/templates/{quote(args.template, safe='')}/plan",
                 auth_required=True, json_body={k: body[k] for k in keys if k in body},
