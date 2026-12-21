@@ -778,3 +778,53 @@ def test_sanitized_final_outputs_manifest_excludes_urls_and_debug_files(tmp_path
     assert "secret_debug" not in raw_manifest
     assert "https://" not in raw_manifest
     assert manifest["outputs"][0]["rendering_mode"] == "pixelated"
+
+
+def test_partial_multi_output_failure_raises_without_writing_manifest(tmp_path, monkeypatch, capsys):
+    import meowa
+
+    cover_url = "https://media.meowa.ai/cover.png?Signature=SECRET_COVER"
+    action1_url = "https://media.meowa.ai/action1.webp?Signature=SECRET_A1"
+    action2_url = "https://media.meowa.ai/action2.webp?Signature=SECRET_A2"
+
+    def fake_get(url, **_kwargs):
+        if "cover.png" in url:
+            return _make_image_response(b"cover-png")
+        resp = _make_403_response(url)
+        resp.status_code = 502
+        return resp
+
+    job_payload = {
+        "job_id": "job_partial_actions",
+        "status": "success",
+        "workflow_name": "pixel_character_reskin",
+        "outputs": [
+            {"output_key": "output_paths:0", "role": "primary", "media_type": "image", "url": cover_url},
+            {"output_key": "output_paths:1", "role": "alternate", "media_type": "image", "url": action1_url},
+            {"output_key": "output_paths:2", "role": "alternate", "media_type": "image", "url": action2_url},
+        ],
+    }
+
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+    with pytest.raises(RuntimeError, match="incomplete final media download") as exc_info:
+        dl.save_v2_job_outputs(
+            job_payload=job_payload,
+            output_dir=tmp_path / "direct",
+            resolve_media_url=None,
+            refresh_job=None,
+        )
+    msg = str(exc_info.value)
+    assert "saved 1/3" in msg
+    assert "output_paths:1" in msg and "output_paths:2" in msg
+    assert "SECRET_" not in msg
+    assert not (tmp_path / "direct" / "final_outputs.json").exists()
+
+    monkeypatch.setenv("MEOWA_API_KEY", "ma_live_test")
+    monkeypatch.setattr(api_client.MeowaClient, "get_job", lambda self, jid: job_payload)
+    monkeypatch.setattr(api_client.MeowaClient, "resolve_media_url", lambda self, u: (u, None))
+    rc = meowa.main(["poll", "job_partial_actions", "--output-dir", str(tmp_path / "cli")])
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert "incomplete final media download" in err
+    assert "SECRET_" not in err
+    assert not list((tmp_path / "cli").rglob("final_outputs.json"))

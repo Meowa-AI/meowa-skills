@@ -1564,6 +1564,7 @@ def save_v2_job_outputs(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     saved_outputs: list[dict[str, Any]] = []
+    failed_outputs: list[str] = []
     required_failures: list[str] = []
     used_names: set[str] = set()
     refreshed_by_identity: dict[tuple[str, int], dict[str, Any]] | None = None
@@ -1586,6 +1587,7 @@ def save_v2_job_outputs(
         downloaded_mime = ""
         verified_sha: str | None = None
         final_path: Path | None = None
+        failure_reason: str | None = None
         item_is_required_archive = (
             active_entry["media_type"] in {"archive", "spine"}
             or active_entry.get("role") == "package"
@@ -1605,14 +1607,14 @@ def save_v2_job_outputs(
             try:
                 allowed_cts = _allowed_content_types_for_entry(active_entry)
             except ValueError as ct_exc:
+                safe_ct_err = sanitize_download_error_text(ct_exc)
                 print(
                     f"[WARN] final media download failed: error_type=ValueError "
-                    f"detail={json.dumps(sanitize_download_error_text(ct_exc), ensure_ascii=False)} "
+                    f"detail={json.dumps(safe_ct_err, ensure_ascii=False)} "
                     f"output_key={active_entry['output_key']}",
                     file=sys.stderr,
                 )
-                if item_is_required_archive:
-                    required_failures.append(f"{active_entry['output_key']}: {ct_exc}")
+                failure_reason = safe_ct_err
                 break
 
             expected_sha: str | None = None
@@ -1627,9 +1629,7 @@ def save_v2_job_outputs(
                         f"output_key={active_entry['output_key']}",
                         file=sys.stderr,
                     )
-                    required_failures.append(
-                        f"{active_entry['output_key']}: missing valid sha256 or positive byte_size"
-                    )
+                    failure_reason = "missing valid sha256 or positive byte_size"
                     break
                 expected_sha = str(raw_sha).strip().lower()
                 expected_size = int(raw_size)
@@ -1642,8 +1642,7 @@ def save_v2_job_outputs(
                             f"output_key={active_entry['output_key']}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: invalid sha256")
+                        failure_reason = "invalid sha256"
                         break
                     expected_sha = str(raw_sha).strip().lower()
                 if raw_size is not None:
@@ -1654,8 +1653,7 @@ def save_v2_job_outputs(
                             f"output_key={active_entry['output_key']}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: invalid byte_size")
+                        failure_reason = "invalid byte_size"
                         break
                     expected_size = int(raw_size)
 
@@ -1665,14 +1663,14 @@ def save_v2_job_outputs(
                 else:
                     target_url, req_headers = raw_url, None
             except ValueError as resolve_exc:
+                safe_resolve_err = sanitize_download_error_text(resolve_exc)
                 print(
                     f"[WARN] final media download failed: error_type=ValueError "
-                    f"detail={json.dumps(sanitize_download_error_text(resolve_exc), ensure_ascii=False)} "
+                    f"detail={json.dumps(safe_resolve_err, ensure_ascii=False)} "
                     f"attempts={total_attempts}",
                     file=sys.stderr,
                 )
-                if item_is_required_archive:
-                    required_failures.append(f"{active_entry['output_key']}: {resolve_exc}")
+                failure_reason = safe_resolve_err
                 break
 
             target_origin = parse_origin(target_url)
@@ -1683,8 +1681,7 @@ def save_v2_job_outputs(
                     f"url={redact_url_for_diagnostics(target_url)}",
                     file=sys.stderr,
                 )
-                if item_is_required_archive:
-                    required_failures.append(f"{active_entry['output_key']}: refusing non-HTTPS URL")
+                failure_reason = "refusing non-HTTPS URL"
                 break
             if not is_authorized_media_url(target_url, auth_origin=api_origin):
                 print(
@@ -1693,8 +1690,7 @@ def save_v2_job_outputs(
                     f"url={redact_url_for_diagnostics(target_url)}",
                     file=sys.stderr,
                 )
-                if item_is_required_archive:
-                    required_failures.append(f"{active_entry['output_key']}: unauthorized media origin")
+                failure_reason = "unauthorized media origin"
                 break
 
             tentative_name = _filename_for_output(active_entry, pos)
@@ -1754,8 +1750,7 @@ def save_v2_job_outputs(
                             f"[WARN] final media refresh failed: {sanitize_download_error_text(refresh_exc)}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: refresh failed")
+                        failure_reason = "refresh failed"
                         break
                     if not isinstance(refreshed_payload, dict):
                         print(
@@ -1763,8 +1758,7 @@ def save_v2_job_outputs(
                             f"attempts={total_attempts} refreshes={item_refreshes}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: invalid refresh payload")
+                        failure_reason = "invalid refresh payload"
                         break
                     refreshed_job_id = str(
                         refreshed_payload.get("job_id") or refreshed_payload.get("api_job_id") or ""
@@ -1780,8 +1774,7 @@ def save_v2_job_outputs(
                             f"attempts={total_attempts} refreshes={item_refreshes}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: refresh job mismatch")
+                        failure_reason = "refresh job mismatch"
                         break
                     refreshed_list = _extract_v2_downloadable_outputs(refreshed_payload)
                     new_by_identity = {item["identity"]: item for item in refreshed_list}
@@ -1795,8 +1788,7 @@ def save_v2_job_outputs(
                             f"attempts={total_attempts} refreshes={item_refreshes}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: refresh identity mismatch")
+                        failure_reason = "refresh identity mismatch"
                         break
                     candidate_url = str(refreshed_entry["url"])
                     is_allowed_candidate = (
@@ -1814,8 +1806,7 @@ def save_v2_job_outputs(
                             f"attempts={total_attempts} refreshes={item_refreshes}",
                             file=sys.stderr,
                         )
-                        if item_is_required_archive:
-                            required_failures.append(f"{active_entry['output_key']}: refresh unauthorized URL")
+                        failure_reason = "refresh unauthorized URL"
                         break
                     refreshed_by_identity = new_by_identity
                     active_entry = _merge_refreshed_entry(entry, refreshed_entry)
@@ -1830,8 +1821,7 @@ def save_v2_job_outputs(
                     refresh_attempts=item_refreshes,
                 )
                 print(f"[WARN] final media download failed: {diag}", file=sys.stderr)
-                if item_is_required_archive:
-                    required_failures.append(f"{active_entry['output_key']}: {sanitize_download_error_text(exc)}")
+                failure_reason = sanitize_download_error_text(exc)
                 break
 
         if final_path is not None:
@@ -1847,6 +1837,11 @@ def save_v2_job_outputs(
             if verified_sha is not None:
                 record["sha256"] = verified_sha
             saved_outputs.append(record)
+        else:
+            entry_failure = f"{active_entry['output_key']}: {failure_reason or 'download failed'}"
+            failed_outputs.append(entry_failure)
+            if item_is_required_archive:
+                required_failures.append(entry_failure)
 
     if requires_ui_package and not verified_ui_package:
         required_failures.append("package: verified Smart UI package archive missing")
@@ -1859,6 +1854,12 @@ def save_v2_job_outputs(
     if not saved_outputs:
         raise RuntimeError(
             f"no final media could be downloaded for job {job_id or '<unknown>'}"
+        )
+
+    if failed_outputs:
+        raise RuntimeError(
+            f"incomplete final media download for job {job_id or '<unknown>'}: "
+            f"saved {len(saved_outputs)}/{len(entries)}, failed: {'; '.join(failed_outputs)}"
         )
 
     manifest = _build_sanitized_manifest(

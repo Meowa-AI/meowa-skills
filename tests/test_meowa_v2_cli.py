@@ -957,3 +957,31 @@ def test_layer_split_safe_manifest_preserves_source_size_and_output_bbox(tmp_pat
         },
     )
     assert bad_manifest["metadata"] == {"source_size": [400, 300]}
+
+
+@pytest.mark.parametrize(
+    ("operation", "extra_params"),
+    [
+        ("animations/v2/generate", ["--param", "quality=medium"]),
+        ("animations/v2/omni-reference", ["--param", "reference_image_count=1"]),
+    ],
+)
+def test_quote_command_preserves_animation_model_tier(operation, extra_params):
+    argv = [
+        "--json", "quote", operation,
+        "--param", "duration_seconds=2",
+        "--param", "resolution=480p",
+        "--param", "remove_bg_method=none",
+        "--param", "animation_model=pro",
+        *extra_params,
+    ]
+    with patch.object(MeowaClient, "request_json", return_value=(200, {"estimated_credits": 25})) as request:
+        assert meowa.main(argv) == 0
+    request.assert_called_once()
+    assert request.call_args.args == ("POST", "/api/v2/pricing/estimate")
+    sent = request.call_args.kwargs["json_body"]
+    assert sent["operation"] == operation
+    assert sent["params"]["animation_model"] == "pro"
+    assert sent["params"]["duration_seconds"] == 2
+    assert sent["params"]["resolution"] == "480p"
+    assert sent["params"]["remove_bg_method"] == "none"

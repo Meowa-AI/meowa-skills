@@ -75,7 +75,7 @@ from api.routing import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.21.1"
+MEOWA_CLI_VERSION = "2026.12.21.2"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
@@ -189,8 +189,8 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "maps/pixel-side-scrolling": frozenset({"mode", "target_layers", "only_mid_depth", "layers", "layer_sources", "input_assets", "postprocess", "remove_bg_method", "generation_speed", "loop_midground", "loop_background", "loop_foreground", "loop_only", "layer"}),
     "maps/hd-side-scrolling": frozenset({"mode", "target_layers", "only_mid_depth", "layers", "layer_sources", "input_assets", "generation_speed", "loop_midground", "loop_background", "loop_foreground", "loop_only", "layer"}),
     "maps/image-expand": frozenset({"style_mode", "model", "quality", "resolution", "generation_speed"}),
-    "animations/v2/generate": frozenset({"duration_seconds", "quality", "style_mode", "resolution", "remove_bg_method", "remove_bg_batch_size", "high_frame_rate", "local_region", "frame_count", "width", "height"}),
-    "animations/v2/omni-reference": frozenset({"duration_seconds", "reference_video_duration_seconds", "style_mode", "resolution", "remove_bg_method", "remove_bg_batch_size", "alpha_mode", "high_frame_rate", "reference_video_count", "reference_image_count", "reference_video_asset_ids", "reference_image_asset_ids", "skeleton_ref_config", "frame_count"}),
+    "animations/v2/generate": frozenset({"duration_seconds", "quality", "style_mode", "resolution", "animation_model", "remove_bg_method", "remove_bg_batch_size", "high_frame_rate", "local_region", "frame_count", "width", "height"}),
+    "animations/v2/omni-reference": frozenset({"duration_seconds", "reference_video_duration_seconds", "style_mode", "resolution", "animation_model", "remove_bg_method", "remove_bg_batch_size", "alpha_mode", "high_frame_rate", "reference_video_count", "reference_image_count", "reference_video_asset_ids", "reference_image_asset_ids", "skeleton_ref_config", "frame_count"}),
     "animations/frame-edit": frozenset({"style_mode", "remove_bg_method", "generation_speed", "resolution", "frame_count", "width", "height"}),
     "animations/v1/generate": frozenset({"engine", "style_mode", "intelligence", "remove_bg_method", "frame_count", "width", "height"}),
     "animations/v1/keyframes": frozenset({"engine", "style_mode", "remove_bg_method", "frame_count", "width", "height"}),
