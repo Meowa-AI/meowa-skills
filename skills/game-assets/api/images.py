@@ -13,6 +13,7 @@ from api.client import (
     make_model_type,
     parse_json_arg,
 )
+from api.reskin import register_authoring
 
 _MODEL_ALL = make_model_type(("image-2.5", "image-2.6", "nano-banana"))
 _MODEL_NATIVE = make_model_type(("image-2.5", "image-2.6", "nano-banana", "nano-banana-3"))
@@ -112,6 +113,8 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     rt.add_argument("--custom", action="store_true", help="Show authorized custom templates and published revisions.")
     add_common_execution_args(rt, with_job_controls=False)
     rt.set_defaults(handler=_handle_pixel_reskin_templates)
+
+    register_authoring(sp)
 
     rs = sp.add_parser("reskin", help="Reskin a pixel character template or append actions.")
     source = rs.add_mutually_exclusive_group(required=True)

@@ -16,7 +16,7 @@ skills/game-assets/
 ├── api/                           # Modular /api/v2 domain handlers & hardened download/client layer
 ├── references/                    # Atomic API & tool manuals (start at capability-routing.md & model-guide.md)
 ├── tutorials/                     # English end-to-end production workflows & kits (start at tutorials/README.md)
-├── scripts/                       # Free offline Python tools (no account): split-components, palette-remap, normal-map, map-preview
+├── scripts/                       # Free offline Python tools (no account): split-components, palette-remap, normal-map, map-preview, reskin-strips
 ├── vfx/                           # Free offline VFX Workshop (Node.js 18+, zero npm install, Godot 4 export)
 ├── sfx/                           # Free offline SFX Workshop (405 synthesized SFX, Node.js 18+, zero npm install)
 ├── assets/                        # Bundled static data (90 game palettes, map layout demo)
@@ -95,6 +95,10 @@ python3 skills/game-assets/meowa.py pixel template-generate \
 ```
 
 Each completed job saves only validated declared final outputs and a sanitized `final_outputs.json` manifest under `--output-dir`. The runner rejects non-HTTPS downloads, strips credentials on cross-origin redirects, validates `Content-Type` before writing bytes, and never persists raw job/provider responses or signed URLs.
+
+[Create a custom pixel character template](skills/game-assets/tutorials/frame-animation/custom-reskin-templates.md). Ask your agent to group unlabeled frames by action and facing, name each strip and set the camera and direction count. Prepare locally with `reskin-strips.py` and Pillow. To reuse a published template, run `python3 skills/game-assets/meowa.py pixel reskin-templates --custom`.
+
+[Turn approved Meowa animations into a template](skills/game-assets/tutorials/frame-animation/animation-to-template.md). Pick a version for each move and facing. Your agent separates multi-direction clips and uses only your selections to build a template for other characters.
 
 ## Offline Verification Tests
 

@@ -2,6 +2,8 @@
 
 Use `python3 <skill-dir>/meowa.py anim <action>` only after the source still asset is visually approved. For end-to-end character design, canvas/padding sizing, playback verification, post-processing, alignment, and game integration tutorials, start at [../tutorials/frame-animation/README.md](../tutorials/frame-animation/README.md).
 
+For reusable pixel actions, [turn approved Meowa animations into a template](../tutorials/frame-animation/animation-to-template.md), [build from supplied frames](../tutorials/frame-animation/custom-reskin-templates.md) or [apply a published template](pixel-and-hd-assets.md#custom-character-actions). Use `anim frame-edit` for a one-off edit of an existing clip.
+
 ## Pre-Generation Confirmation Gate (Before Spending Credits)
 
 **Do not jump straight into paid frame animation generation.** Unless the user has already stated these choices or they are unambiguously clear from the current project (e.g. established camera/facing specs or engine setup), confirm them with the user before running `anim skeleton`, `anim v2`, `anim omni-ref`, `anim v1`, or `anim frame-edit`:

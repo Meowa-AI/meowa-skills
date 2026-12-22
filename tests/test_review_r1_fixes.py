@@ -325,7 +325,9 @@ def test_p1_anim_v1_remove_bg_downloads_synchronous_200_outputs_without_polling(
     assert len(seen_post_urls) == 1
     out = json.loads(capsys.readouterr().out)
     assert len(out["outputs"]) == 1
-    assert Path(out["outputs"][0]["path"]).read_bytes() == transparent_bytes
+    output = Path(out["outputs"][0]["path"])
+    assert output.parent.name == "job_orig-anim-v1-rmbg"
+    assert output.read_bytes() == transparent_bytes
 
 
 def test_p1_tools_analyze_and_poll_preserve_structured_json_analysis(monkeypatch, tmp_path, capsys):
@@ -837,11 +839,28 @@ def test_p2_asset_from_output_fetches_real_key_and_checks_bounds(monkeypatch):
     monkeypatch.setattr(requests.sessions.Session, "send", fake_send)
     monkeypatch.setenv("MEOWA_API_KEY", "ma_live_tok")
 
+    assert meowa.main(["asset-from-output", "job_anim_1", "--json"]) == 0
+    assert calls[-1][2]["output_key"] == "primary"
     assert meowa.main(["asset-from-output", "job_anim_1", "--output-index", "1", "--json"]) == 0
     assert calls[-1][2]["output_key"] == "gif"
 
     # Out-of-range index fails cleanly
     assert meowa.main(["asset-from-output", "job_anim_1", "--output-index", "5"]) == 1
+
+
+def test_asset_from_output_distinguishes_animation_roles_from_declared_keys(monkeypatch):
+    outputs = [{"output_key": "output:0", "role": "alternate"}, {"output_key": "output:1", "role": "primary"}]
+    registered = []
+    monkeypatch.setattr(MeowaClient, "get_job", lambda self, jid: {"outputs": outputs})
+    monkeypatch.setattr(MeowaClient, "asset_from_output", lambda self, jid, **kw: registered.append(kw["output_key"]))
+    args = ["asset-from-output", "job_anim", "--json"]
+    assert meowa.main(args) == 0
+    assert meowa.main(args + ["--output-key", "output:0"]) == 0
+    assert meowa.main(args + ["--output-index", "0"]) == 0
+    assert registered == ["output:1", "output:0", "output:0"]
+    outputs[0]["role"] = "primary"
+    assert meowa.main(args) == 1
+    assert len(registered) == 3
 
 
 def test_p2_conditional_defaults_model_caps_and_spine_ref_limit(monkeypatch):

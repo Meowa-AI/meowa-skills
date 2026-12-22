@@ -2038,6 +2038,49 @@ def extract_safe_receipt_fields(
 _extract_safe_receipt_fields = extract_safe_receipt_fields
 
 
+def reskin_delivery(job: dict[str, Any], saved_outputs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Match public action IDs to final outputs, never use metadata as a download source."""
+    if job.get("workflow_name") != "pixel_character_reskin":
+        return {}
+    result = job.get("result")
+    meta = result.get("metadata") if isinstance(result, dict) else None
+    if not isinstance(meta, dict):
+        return {}
+
+    def valid_action(value: Any) -> bool:
+        return bool(isinstance(value, str) and value != "appearance_anchor"
+                    and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}", value)
+                    and not _SENSITIVE_DIAG_TOKEN_PATTERN.search(value))
+
+    rows = meta.get("outputs")
+    actions = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not valid_action(row.get("action_id")):
+            continue
+        key = row.get("output_key")
+        if (isinstance(key, str) and re.fullmatch(r"output_paths:[1-9][0-9]*", key)
+                and key != meta.get("anchor_output_key") and row.get("role") != "appearance_anchor"):
+            actions[key] = row["action_id"]
+
+    delivered = set()
+    outputs = saved_outputs if saved_outputs is not None else _extract_v2_downloadable_outputs(job)
+    for output in outputs:
+        action = actions.get(output["output_key"])
+        if action and output.get("media_type") == "image":
+            output["action_id"] = action
+            delivered.add(action)
+    requested = meta.get("action_ids")
+    expected = requested if isinstance(requested, list) and requested else actions.values()
+    missing = [aid for aid in expected if valid_action(aid) and aid not in delivered]
+    report: dict[str, Any] = {"partial_success": meta.get("partial_success") is True or bool(missing)
+                              or len(delivered) < len(actions)}
+    if missing:
+        report["missing_action_ids"] = missing
+    if saved_outputs is None:
+        report["action_ids"] = [o["action_id"] for o in outputs if "action_id" in o]
+    return report
+
+
 def _build_sanitized_manifest(
     *,
     job_id: str,
@@ -2055,6 +2098,7 @@ def _build_sanitized_manifest(
     }
     if workflow_name:
         manifest["workflow_name"] = str(workflow_name)
+    manifest.update(reskin_delivery(job_payload, saved_outputs))
 
     for rk, rv in _extract_safe_receipt_fields(submit_receipt).items():
         manifest[rk] = rv

@@ -56,7 +56,7 @@ Reply in the user's language, pass `--language` when localized prompts, TTS, or 
 Only install what your task needs:
 
 - **Cloud AIGC (`meowa.py`):** Python 3 + `python3 -m pip install requests Pillow`, and `MEOWA_API_KEY` (or `MEOWART_API_KEY`) in the environment or a Git-ignored `.env` file (**never** paste keys into chat or pass them on the command line). New users can register at [meowa.ai](https://meowa.ai) for **free trial credits** and create a key at [Meowa API Keys](https://meowa.ai/#/api-keys).
-- **Free offline Python tools (`scripts/`):** `split-components.py`, `palette-remap.py`, and `map-preview.py` use **Python 3 stdlib only** (zero install); `normal-map.py` requires `numpy`, `scipy`, and `Pillow`.
+- **Free offline Python tools (`scripts/`):** `split-components.py`, `palette-remap.py`, and `map-preview.py` use **Python 3 stdlib only** (zero install). `reskin-strips.py` needs `Pillow`. `normal-map.py` needs `numpy`, `scipy`, and `Pillow`.
 - **Free offline VFX & SFX workshops (`vfx/`, `sfx/`):** Optional **Node.js 18+** only (bundled JS engines, **zero `npm install`**).
 
 Run the preflight check once at the start of a session:
@@ -84,9 +84,11 @@ python3 <skill-dir>/meowa.py check --offline
 
 > **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for vision-capable frontier agents, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
 
+> **Reuse generated moves** — To [turn Meowa animations into a template](tutorials/frame-animation/animation-to-template.md), record the user's approved version for each move and facing. Split animated grids locally before preparing strips.
+
 > **Pixel template reskin** — For `pixel reskin`, omit `--prompt` by default. Include only an extra appearance change the user explicitly requests. Never add a character description, consistency reminders or generic quality constraints.
 
-> **Private pixel character templates:** run `pixel reskin-templates --custom`. The default is a green background with removal off. Choose `--bg-color` and `--remove-bg` before quoting the selected actions and published revision. See [custom character actions and authoring](references/pixel-and-hd-assets.md#custom-character-actions).
+> **Custom pixel character templates** — Follow the [authoring workflow](tutorials/frame-animation/custom-reskin-templates.md) to inspect the poses, split unnamed material and prepare one horizontal PNG per action and facing. Set the camera and direction count. Give every strip a meaningful name and explicit facing. Omit new descriptions. Check `account whoami` before upload. For a named account, use `--expect-email` on every write. Publish and verify the ID and revision in `pixel reskin-templates --custom` unless the user requests local files or a draft only. [Generate a character](references/pixel-and-hd-assets.md#custom-character-actions) only when requested and after a separate quote and approval.
 
 ### Step 3: Standard Execution, Quoting & Recovery
 
@@ -94,11 +96,13 @@ python3 <skill-dir>/meowa.py check --offline
 - **Quote before spending:** run `meowa.py <group> <action> --quote` (or `meowa.py pricing` / `meowa.py quote <operation>`) to check live cost without charging. Note the billing model: most asset commands have fixed exact quotes, `ui smart-split` uses a reservation ceiling with actual-usage settlement, and `game-designer` uses metered token billing (`estimated_credits: 0`, `max_credits: null` — **not** free; see [references/game-design.md](references/game-design.md)).
 - **Guardrails, retries & short-timeout shells:** pass `--max-credits N` on fixed/capped commands (`409 quote_exceeded` if quoted/reserved cost exceeds `N`) and `--idempotency-key KEY` for safe retries. In agent shells with short command timeouts (~1–2 min), submit long-running jobs (`anim`, `maps`, `ui smart-split`, `spine`) with `--idempotency-key KEY --no-wait` so the `job_id` returns immediately, then run `meowa.py wait <job_id>` — avoid blocking long waits with `--json` (which suppresses early `job_id` stderr output).
 - **Recover, never resubmit:** if waiting times out or is interrupted after submission, recover with `meowa.py poll <job_id>` or `meowa.py wait <job_id>` (or locate the job via `meowa.py jobs`) — **never** resubmit an uncertain paid job.
-- **Zero-copy chaining:** pass a previous job's output into a downstream command via `meowa.py asset-from-output <job_id> --output-key primary` (or `--output-index N`) instead of re-uploading.
+- **Zero-copy chaining:** use `meowa.py asset-from-output <job_id> --output-key <exact_key>` with the selected file's `output_key` from `final_outputs.json` (or `--output-index N`).
 
 ### Step 4: Artifact, Billing & Delivery Safety
 
 - **Final outputs only:** `meowa.py` downloads strictly from declared V2 `outputs[]`, verifies HTTPS origins and `Content-Type` (`image/*`, `audio/*`, `video/*`, or verified `application/zip` for declared archives) before writing bytes, and writes only a sanitized `final_outputs.json`. It never persists raw job/provider responses, signed URLs, or intermediate artifacts.
-- **Never deliver inputs or intermediates:** source files, downloaded catalog presets, references, templates, masks, internal grids, and manifests are never deliverables unless the user explicitly requests `final_outputs.json`.
+- **Partial reskins:** check [delivered action IDs](references/running-and-outputs.md#reskin-delivery) even when `status` is `success`. Report missing moves and pause before reusing a subset. Never resubmit automatically.
+- For **generation jobs**, keep inputs, catalog templates, masks, internal grids and working manifests private. Provide the sanitized `final_outputs.json` only on request.
+- For **template authoring**, deliver the verified account entry by title, location and action count. An explicitly requested local template consists of the authored `manifest.json` and its PNG strips only. Exclude draft responses, preview URLs, access lists and inspection files.
 - **Inspect before handoff:** verify every saved file (dimensions, alpha channel, seams, playback loop, audio sync; preview pixel art at integer nearest-neighbor zoom and HD art with smooth sampling) before reporting completion.
 - **Clean public boundary:** never expose credentials, internal provider routes, or undocumented endpoints. `meowa.py` shares regional routing (`media_storage_site`: `auto|domestic|overseas`, `meowa.py account routing`) with Meowa Web, accelerating mainland China API calls via `api-cn.meowa.ai` (with automatic safe fallback to `api.meowa.ai`) and domestic OSS signed downloads. Keep the complete `skills/game-assets/` directory updated as one unit (`release.json`).

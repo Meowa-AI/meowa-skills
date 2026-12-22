@@ -308,12 +308,12 @@ def _describe_auth_source_stdlib(*, allow_dev_key: bool = False) -> tuple[str, s
             return f"env:{env_name}", ("task_token" if val.startswith("mjob_") else "api_key")
     if allow_dev_key and (os.getenv("DEV_API_KEY") or "").strip():
         return "env:DEV_API_KEY", "dev_key"
+    if allow_dev_key and _read_dotenv_value_stdlib("DEV_API_KEY").strip():
+        return ".env:DEV_API_KEY", "dev_key"
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = _read_dotenv_value_stdlib(env_name).strip()
         if val:
             return f".env:{env_name}", ("task_token" if val.startswith("mjob_") else "api_key")
-    if allow_dev_key and _read_dotenv_value_stdlib("DEV_API_KEY").strip():
-        return ".env:DEV_API_KEY", "dev_key"
     return "missing", "none"
 
 
@@ -484,6 +484,7 @@ try:
         resolve_api_base,
     )
     from api.download import (  # noqa: E402
+        reskin_delivery,
         sanitize_download_error_text,
         sanitize_structured_value,
         sanitize_text_preserving_newlines,
@@ -609,7 +610,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_from_out = subparsers.add_parser("asset-from-output", help="Register a completed job's final output as a reusable input asset_id.")
     p_from_out.add_argument("job_id", help="Completed V2 job ID.")
-    p_from_out.add_argument("--output-key", default=None, help="Declared output_key (default: primary).")
+    p_from_out.add_argument("--output-key", default=None, help="Exact output_key. Defaults to the primary key or unique primary role.")
     p_from_out.add_argument("--output-index", type=int, default=None, help="Optional zero-based index into the job's outputs[] list (resolves the declared output_key).")
     add_common_execution_args(p_from_out, with_job_controls=False)
     p_from_out.set_defaults(handler=_handle_asset_from_output)
@@ -882,6 +883,7 @@ def _sanitize_job_view(job: dict[str, Any]) -> dict[str, Any]:
     status_val = str(job.get("status") or "").strip().lower()
     result = job.get("result")
     if status_val in _SUCCESS_STATUSES and isinstance(result, dict):
+        view.update(reskin_delivery(job))
         output_mode = result.get("output_mode")
         if isinstance(output_mode, str) and output_mode.strip().lower() in {"text", "json"}:
             view["output_mode"] = output_mode.strip().lower()
@@ -955,22 +957,26 @@ def _handle_upload(client: MeowaClient, args: argparse.Namespace) -> dict[str, A
 def _handle_asset_from_output(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     if args.output_index is not None and args.output_key is not None:
         raise CliUsageError("pass either --output-key or --output-index, not both")
-    if args.output_index is not None:
-        if args.output_index < 0:
+    output_key = args.output_key
+    if output_key is None:
+        index = args.output_index
+        if index is not None and index < 0:
             raise CliUsageError("--output-index must be >= 0")
-        job = client.get_job(args.job_id)
-        outputs = job.get("outputs")
-        if not isinstance(outputs, list) or args.output_index >= len(outputs):
-            count = len(outputs) if isinstance(outputs, list) else 0
-            raise ValueError(
-                f"--output-index {args.output_index} out of range for job {args.job_id} ({count} output(s))"
-            )
-        selected = outputs[args.output_index]
+        outputs = client.get_job(args.job_id).get("outputs")
+        if not isinstance(outputs, list):
+            outputs = []
+        if index is None:
+            keyed = [i for i, o in enumerate(outputs) if isinstance(o, dict) and o.get("output_key") == "primary"]
+            primary = keyed or [i for i, o in enumerate(outputs) if isinstance(o, dict) and o.get("role") == "primary"]
+            if len(primary) != 1:
+                raise ValueError("No unique primary output. Choose --output-key or --output-index.")
+            index = primary[0]
+        if index >= len(outputs):
+            raise ValueError(f"--output-index {index} out of range for job {args.job_id} ({len(outputs)} output(s))")
+        selected = outputs[index]
         output_key = str((selected or {}).get("output_key") or "").strip() if isinstance(selected, dict) else ""
         if not output_key:
-            raise ValueError(f"job {args.job_id} outputs[{args.output_index}] has no declared output_key")
-    else:
-        output_key = args.output_key or "primary"
+            raise ValueError(f"job {args.job_id} outputs[{index}] has no declared output_key")
     return client.asset_from_output(
         args.job_id,
         output_key=output_key,
@@ -1010,6 +1016,9 @@ def main(argv: list[str] | None = None, *, prepare_args=None) -> int:
         )
         result = args.handler(client, args)
         emit_result(result, as_json=bool(args.json))
+        if isinstance(result, dict) and result.get("workflow_name") == "pixel_character_reskin" and result.get("partial_success"):
+            print("[WARN] Partial reskin. Check delivered action IDs before reuse. Do not resubmit automatically.", file=sys.stderr)
+            return 1
         if getattr(args, "command", None) == "check" and isinstance(result, dict) and not result.get("ok"):
             return 1
         return 0

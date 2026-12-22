@@ -7,6 +7,7 @@ All tools in `scripts/`, `vfx/`, and `sfx/` run **100% locally with zero credits
 | Tool | Entrypoint | Runtime Requirement | Best For |
 |---|---|---|---|
 | Complex-Pattern Splitting | `python3 <skill-dir>/scripts/split-components.py` | Python 3 stdlib only | Separate non-overlapping shapes on a PNG sheet into cropped PNGs + `final_outputs.json` |
+| Reskin Action Strips | `python3 <skill-dir>/scripts/reskin-strips.py` | Python 3 + `Pillow` | Inspect numbered frames and group them into horizontal PNG strips for a [custom action template](../tutorials/frame-animation/custom-reskin-templates.md) |
 | Palette Recolor | `python3 <skill-dir>/scripts/palette-remap.py` | Python 3 stdlib only | Quantize/recolor a pixel-art PNG (`≤512×512`) onto 90 built-in (`assets/game_palettes.json`) or custom hex palettes |
 | Local Normal Maps | `python3 <skill-dir>/scripts/normal-map.py` | Python 3 + `numpy`, `scipy`, `Pillow` | Free OpenGL normal maps for a single PNG or an entire frame folder |
 | Interactive & Offline Map Preview | `python3 <skill-dir>/scripts/map-preview.py` | Python 3 stdlib only | Preview all 8 map modes via local loopback HTTP or portable `--export-html` |
@@ -33,6 +34,32 @@ Separates disconnected shapes on transparency or a solid border color into indiv
 | `--fragment-max-area-ratio` | `0.02` | Island-to-parent area ratio limit |
 
 Limits: `16,777,216` source pixels, `256` components, `24 MiB` total PNGs. For overlapping objects that require AI inpainting, use `meowa.py tools layer-split` ([image-tools.md](image-tools.md)).
+
+## Reskin Action Strips
+
+```bash
+python3 <skill-dir>/scripts/reskin-strips.py spec.json --inspect --output-dir ./inspect
+# After reviewing the numbered frames and adding actions to spec.json
+python3 <skill-dir>/scripts/reskin-strips.py spec.json --output-dir ./prepared
+```
+
+Use separate empty directories. `--inspect` reads only `sources` and writes `index.json` and numbered preview pages (`preview_001.png`, etc.). Frame numbers start at **1** and continue across sources in order. Inspect these images to identify motion and facing. See the [worked example](../tutorials/frame-animation/custom-reskin-templates.md) for a complete spec.
+
+| Source in `sources[]` (paths relative to spec) | Frame order |
+|---|---|
+| `{"file":"walk.gif"}` | GIF, animated WebP or APNG playback order. [Split animated grids locally](../tutorials/frame-animation/animation-to-template.md#separate-simultaneous-directions) first. For loose frames, list each PNG, GIF or WebP as a separate source in playback order. |
+| `{"file":"sheet.png","cols":4,"rows":2}` | Regular grid, left to right then top to bottom. A horizontal strip uses one row. |
+| `{"file":"sheet.png","boxes":[[0,0,32,32],[36,0,32,32]]}` | Irregular sheet, supplied `[x,y,width,height]` boxes in order from the top-left origin. |
+| `{"file":"sheet.png","atlas":"sheet.json"}` | JSON atlas `frames` in array or object order, or Meowa `animations[].frames` in playback order. Source canvas offsets are restored. |
+| `{"file":"template_manifest.json"}` | Meowa action pack in `actions` order. Each entry specifies `source_image`, `frame_count`, `frameWidth` and `frameHeight`. |
+
+For preparation add `title`, `view_profile` and `actions` to the spec. Each action supplies a meaningful `name`, explicit `facing` and ordered `frames`. Indices can span several sheets. The packer preserves that order and original pixel scale. It centers each frame horizontally and aligns it to the bottom of a transparent cell using the largest width and height in the action. Reuse indices for intentional holds or shared poses. Account for skipped cells in top-level `exclude`.
+
+Preserve source timing by default. Set `fps` for uniform playback or `durations` for per-frame milliseconds. Untimed stills default to 7 fps. Set `loop` explicitly for one-shot attacks or loops. Otherwise the first animated source with a loop setting determines playback. With no setting, multi-frame actions loop and single poses play once.
+
+The packer checks [camera and mode](pixel-and-hd-assets.md#authoring-through-the-authenticated-v2-api), requires an explicit direction or `mixed` and rejects obvious placeholders, numbered sheet filenames and duplicate name/facing pairs before writing strips. Check the actual poses for semantic accuracy.
+
+The output is `manifest.json` and one horizontal PNG per action and facing for [`pixel reskin-save`](pixel-and-hd-assets.md#authoring-through-the-authenticated-v2-api). These files form the template for a requested local export. Keep the spec, frame index and inspection pages private.
 
 ## Palette Recolor (`scripts/palette-remap.py`)
 

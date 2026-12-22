@@ -130,14 +130,14 @@ python3 <skill-dir>/meowa.py tools layer-split \
 ```
 
 > - Switch `--style-mode pixel` to `--style-mode hd` for HD maps.
-> - **Output paths:** `meowa.py` creates `./outputs/layers/image_layer_split-<job_id_prefix>/` containing `final_outputs.json` and indexed PNGs (`01_output_0.png`, `02_output_1.png`, ...). Layer `name` is not written into filenames — map `outputs[].path` in bottom-to-top order against `layers.json` (index 0 is background when present).
+> - **Output paths:** `meowa.py` creates `./outputs/layers/<job_id>-image-layer-split/` containing `final_outputs.json` and indexed PNGs (`01_output_0.png`, `02_output_1.png`, ...). Layer `name` is not written into filenames — map `outputs[].path` in bottom-to-top order against `layers.json` (index 0 is background when present).
 
 ### Step 4: Slice Standalone PNGs + Coordinates Locally (Free)
 
 Read `outputs[].path` from Step 3's `final_outputs.json` and slice each foreground layer with Python stdlib only:
 
 ```bash
-# JOB_DIR=./outputs/layers/image_layer_split-<job_id_prefix>
+# JOB_DIR=./outputs/layers/<job_id>-image-layer-split
 python3 <skill-dir>/scripts/split-components.py "$JOB_DIR/02_output_1.png" --min-component-area 1 --output-dir ./outputs/assets/buildings
 python3 <skill-dir>/scripts/split-components.py "$JOB_DIR/03_output_2.png" --min-component-area 1 --output-dir ./outputs/assets/trees
 python3 <skill-dir>/scripts/split-components.py "$JOB_DIR/04_output_3.png" --min-component-area 1 --output-dir ./outputs/assets/plants

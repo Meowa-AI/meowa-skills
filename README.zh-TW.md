@@ -16,7 +16,7 @@ skills/game-assets/
 ├── api/                           # 模組化 /api/v2 領域處理器與安全下載／用戶端層
 ├── references/                    # 原子 API 與工具手冊（雲端 AIGC 優先查閱 capability-routing.md 與 model-guide.md）
 ├── tutorials/                     # 英文端對端工作流程與完整工具套件（入口見 tutorials/README.md）
-├── scripts/                       # 免費離線 Python 工具（免帳號）：split-components、palette-remap、normal-map、map-preview
+├── scripts/                       # 免費離線 Python 工具（免帳號）：split-components、palette-remap、normal-map、map-preview、reskin-strips
 ├── vfx/                           # 免費離線特效工坊（Node.js 18+，免 npm install，支援 Godot 4 匯出）
 ├── sfx/                           # 免費離線音效工坊（405 款合成音效，Node.js 18+，免 npm install）
 ├── assets/                        # 內建靜態資料（90 套遊戲調色盤、地圖配置示範）
@@ -95,6 +95,10 @@ python3 skills/game-assets/meowa.py pixel template-generate \
 ```
 
 每次任務完成後，僅會在 `--output-dir` 下儲存通過驗證的最終產出檔案與已清除敏感資訊的 `final_outputs.json` 清單。執行器會拒絕非 HTTPS 下載、在跨來源重新導向時移除憑證、寫入前驗證 `Content-Type`，且絕不儲存原始任務／供應商回應或簽章 URL。
+
+[製作自訂像素角色換皮範本](skills/game-assets/tutorials/frame-animation/custom-reskin-templates.md)。可將尚未分組或命名的素材交給 Agent。它會依動作和朝向將影格排成橫列，逐一命名，並設定範本視角和方向數。使用 `reskin-strips.py` 和 Pillow 即可在本機整理素材。執行 `python3 skills/game-assets/meowa.py pixel reskin-templates --custom` 可查看已發布且有權使用的範本。
+
+[把審核通過的 Meowa 逐格動畫製成範本](skills/game-assets/tutorials/frame-animation/animation-to-template.md)。你可以為每個動作和朝向挑選版本。Agent 會拆分多方向動圖，只用你選定的版本製作範本，供其他角色換皮使用。
 
 ## 離線驗證測試
 

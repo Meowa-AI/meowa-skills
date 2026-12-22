@@ -21,6 +21,7 @@ from api.client import (
     build_common_job_fields,
     normalize_language,
     parse_json_arg,
+    verified_account,
 )
 from api.download import (
     NoDrainRedirectSession,
@@ -59,8 +60,13 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 # 1. account
 # =========================================================================
 def _register_account(subparsers: argparse._SubParsersAction) -> None:
-    p = subparsers.add_parser("account", help="Credits balance, free credits, benefit quotas, media storage preference, and custom palettes.")
+    p = subparsers.add_parser("account", help="Account identity, credits, benefits, media storage and palettes.")
     sp = p.add_subparsers(dest="action", required=True, metavar="<action>")
+
+    identity = sp.add_parser("whoami", help="Show the API base, user ID and masked account email.")
+    identity.add_argument("--expect-email", help="Fail if the authenticated account differs from this address.")
+    add_common_execution_args(identity, with_job_controls=False)
+    identity.set_defaults(handler=_handle_whoami)
 
     c = sp.add_parser("credits", help="Check credit balance (and optional summary).")
     c.add_argument("--include-summary", action=argparse.BooleanOptionalAction, default=False, help="Include detailed bucket summary.")
@@ -114,6 +120,10 @@ def _register_account(subparsers: argparse._SubParsersAction) -> None:
     pp.add_argument("--pinned", action=argparse.BooleanOptionalAction, default=True, help="Pin state (default: true).")
     add_common_execution_args(pp, with_job_controls=False)
     pp.set_defaults(handler=_handle_palette_pin)
+
+
+def _handle_whoami(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    return verified_account(client, args.expect_email)
 
 
 def _handle_credits(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:

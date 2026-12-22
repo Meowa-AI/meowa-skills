@@ -75,7 +75,7 @@ from api.routing import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.22.2"
+MEOWA_CLI_VERSION = "2026.12.22.3"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
@@ -506,14 +506,13 @@ def _resolve_auth_entry(*, allow_dev_key: bool = False) -> tuple[str, str, str] 
         dev_env_val = os.getenv("DEV_API_KEY", "").strip()
         if dev_env_val:
             return f"{_DEV_AUTH_PREFIX}{dev_env_val}", "env:DEV_API_KEY", "dev_key"
+        dev_dotenv_val = _read_dotenv_value("DEV_API_KEY").strip()
+        if dev_dotenv_val:
+            return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}", ".env:DEV_API_KEY", "dev_key"
     for env_name in ("MEOWA_API_KEY", "MEOWART_API_KEY"):
         val = _read_dotenv_value(env_name).strip()
         if val:
             return val, f".env:{env_name}", ("task_token" if is_task_token(val) else "api_key")
-    if allow_dev_key:
-        dev_dotenv_val = _read_dotenv_value("DEV_API_KEY").strip()
-        if dev_dotenv_val:
-            return f"{_DEV_AUTH_PREFIX}{dev_dotenv_val}", ".env:DEV_API_KEY", "dev_key"
     return None
 
 
@@ -534,6 +533,17 @@ def describe_auth_source(*, allow_dev_key: bool = False) -> tuple[str, str]:
     if entry is None:
         return "missing", "none"
     return entry[1], entry[2]
+
+
+def verified_account(client: MeowaClient, expected_email: str | None = None) -> dict[str, Any]:
+    """Check the exact identity locally. Only a masked address may reach CLI output."""
+    _, owner = client.request_json("GET", "/api/v2/account/me", auth_required=True)
+    email = owner.get("email") if isinstance(owner, dict) else None
+    if not isinstance(email, str) or not re.fullmatch(r"[^@\s]+@[^@\s]+", email) or type(owner.get("user_id")) is not int:
+        raise ValueError("Could not verify the authenticated account")
+    if expected_email is not None and email.casefold() != expected_email.strip().casefold():
+        raise ValueError("The authenticated account does not match --expect-email. Check the service and credentials.")
+    return {"api_base": client.api_base, "user_id": owner["user_id"], "email": email[0] + "***@" + email.split("@")[1]}
 
 
 def resolve_api_base(explicit: str | None = None) -> str:
@@ -2110,7 +2120,8 @@ class MeowaClient:
 
         out_root = getattr(args, "output_dir", None) or getattr(args, "out", None) or "./outputs"
         seed = slug_seed or str(final.get("workflow_name") or final.get("job_type") or "job")
-        target_dir = resolve_saved_dir(out_root, f"{seed}-{job_id[:8]}")
+        # Keep the full ID ahead of the label so safe_slug only truncates the label.
+        target_dir = resolve_saved_dir(out_root, f"{job_id}-{seed}")
         return save_v2_job_outputs(
             job_payload=final,
             output_dir=target_dir,

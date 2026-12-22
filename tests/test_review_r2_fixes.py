@@ -976,7 +976,11 @@ def test_r2_fix11_release_json_exact_packaged_file_digests():
         and p.suffix != ".pyc"
     }
     assert set(files_map.keys()) == expected_files
-    assert len(files_map) == 97
+    assert len(files_map) == 101
+    assert "api/reskin.py" in files_map
+    assert "scripts/reskin-strips.py" in files_map
+    assert "tutorials/frame-animation/custom-reskin-templates.md" in files_map
+    assert "tutorials/frame-animation/animation-to-template.md" in files_map
     assert "api/routing.py" in files_map
     assert "references/frame-animation.md" in files_map
     assert "tutorials/README.md" in files_map

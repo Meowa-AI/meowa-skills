@@ -115,7 +115,7 @@ python3 <skill-dir>/meowa.py tools layer-split \
   --quote
 ```
 
-> **Output naming:** `meowa.py` writes a job subfolder under `--output-dir` (e.g., `./outputs/char-layers/image_layer_split-<job_id_prefix>/`) with `final_outputs.json` and indexed PNGs (`01_output_0.png`, `02_output_1.png`, ...). Layer `name` values are not used as filenames — read `outputs[].path` from `final_outputs.json` in bottom-to-top order matching `layers.json`.
+> **Output naming:** `meowa.py` writes a job subfolder under `--output-dir` (e.g., `./outputs/char-layers/<job_id>-image-layer-split/`) with `final_outputs.json` and indexed PNGs (`01_output_0.png`, `02_output_1.png`, ...). Layer `name` values are not used as filenames — read `outputs[].path` from `final_outputs.json` in bottom-to-top order matching `layers.json`.
 
 ### Step 3 (Optional): Slice Disconnected Paired Parts Locally
 

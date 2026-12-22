@@ -17,6 +17,20 @@
   },
   "policy": "Public Skill product parameters mirror the selectable web product parameters. Secrets, endpoints, project identity, recovery controls, and debug/provider internals are excluded.",
   "local_tools": {
+    "reskin_strips": {
+      "script": "scripts/reskin-strips.py",
+      "web_sources": [
+        "services/reskinImport.ts",
+        "services/reskinActionEdits.ts",
+        "public/reskin-import.worker.js"
+      ],
+      "parameters": {
+        "inspect": {"flag": "--inspect", "default": false},
+        "output_dir": {"flag": "--output-dir"}
+      },
+      "output": "manifest.json",
+      "save_command": "pixel reskin-save"
+    },
     "complex_pattern_split": {
       "script": "scripts/split-components.py",
       "web_sources": [
@@ -340,6 +354,14 @@
       "project_limit_bytes": 16777216,
       "project_limit_files": 64,
       "endpoint": "/api/v2/game-dev/projects/{project_id}/assets"
+    },
+    "account_identity": {
+      "command": "account whoami",
+      "endpoint": "/api/v2/account/me",
+      "web_sources": ["services/authService.ts"],
+      "parameters": {},
+      "local_check": "--expect-email",
+      "output": ["api_base", "user_id", "masked email"]
     },
     "media_storage": {
       "command": "account media-storage-set",
@@ -1101,6 +1123,59 @@
       },
       "endpoint": "/api/v2/pixel/asset-pack"
     },
+    "pixel_reskin_authoring": {
+      "command": "pixel reskin-create",
+      "owner_check": {
+        "command": "account whoami",
+        "flag": "--expect-email",
+        "commands": ["reskin-create", "reskin-upload", "reskin-save", "reskin-publish", "reskin-access", "reskin-delete"]
+      },
+      "web_sources": [
+        "services/userReskinTemplates.ts",
+        "components/ReskinMaker.tsx"
+      ],
+      "endpoint": "/api/v2/pixel/character-reskin/custom-templates",
+      "routes": {
+        "GET": "pixel reskin-templates --custom",
+        "GET /{template_id}": "pixel reskin-template --template",
+        "GET /drafts": "pixel reskin-drafts",
+        "POST /drafts": "pixel reskin-create --title --camera --mode",
+        "GET /{template_id}/draft": "pixel reskin-draft --template",
+        "POST /{template_id}/assets": "pixel reskin-upload --template --file --frame-count",
+        "PUT /{template_id}/draft": "pixel reskin-save --template --revision --manifest",
+        "POST /{template_id}/publish": "pixel reskin-publish --template --revision",
+        "GET /{template_id}/access": "pixel reskin-access --template",
+        "PUT /{template_id}/access": "pixel reskin-access --template --grant --revoke",
+        "DELETE /{template_id}": "pixel reskin-delete --template --confirm"
+      },
+      "parameters": {
+        "title": {"flag": "--title", "request_field": "title", "required": true},
+        "camera": {
+          "flag": "--camera",
+          "request_field": "view_profile.camera",
+          "required": true,
+          "choices": ["side", "oblique", "top", "iso", "front"]
+        },
+        "mode": {
+          "flag": "--mode",
+          "request_field": "view_profile.mode",
+          "required": true,
+          "choices": ["single", "two", "four", "eight"]
+        }
+      },
+      "action": {
+        "name": {"required": true, "max_length": 120},
+        "facing": {
+          "default": "auto",
+          "choices": ["auto", "mixed", "left", "right", "up", "down", "up_left", "down_left", "up_right", "down_right"]
+        },
+        "frame_count": {"required": true, "range": [1, 512]},
+        "fps": {"default": 7, "when_timed": "1000 * frame_count / sum(durations)"},
+        "loop": {"default_by_frame_count": {"single": false, "multiple": true}},
+        "durations": {"unit": "ms", "length": "frame_count"},
+        "description": {"required": false}
+      }
+    },
     "pixel_character_reskin": {
       "command": "pixel reskin",
       "templates_command": "pixel reskin-templates",
@@ -1108,7 +1183,9 @@
       "custom_catalog_endpoint": "/api/v2/pixel/character-reskin/custom-templates",
       "custom_template": {
         "required": ["template_revision", "action_ids", "plan_fingerprint"],
-        "mode_by_source": {"source_asset_id": "stage1", "source_job_id": "actions"}
+        "mode_by_source": {"source_asset_id": "stage1", "source_job_id": ["stage1", "actions"]},
+        "full_redo": "stage1",
+        "append_or_partial_redo": "actions"
       },
       "web_sources": [
         "components/SettingsPanel.tsx",

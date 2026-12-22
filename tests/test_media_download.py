@@ -662,6 +662,48 @@ def test_p1_2_custom_api_base_rejected_for_distributed_skill_and_api_base_used_f
     assert len(manifest["outputs"]) == 1
 
 
+@pytest.mark.parametrize("interrupt", [False, True])
+@pytest.mark.parametrize("seed", ["", "anim-skeleton-" + "向前走" * 20], ids=["poll", "long-motion"])
+def test_full_job_id_isolates_downloads_with_matching_prefixes(tmp_path, monkeypatch, interrupt, seed):
+    import argparse
+
+    client = api_client.MeowaClient(api_key="mjob_test")
+    first, second = ("job_45fe" + digit * 28 for digit in "12")
+
+    def fake_get(url, **_kwargs):
+        if interrupt and url.endswith(f"/{second}/action.png"):
+            raise ValueError("interrupted action")
+        return _make_image_response(url.encode())
+
+    monkeypatch.setattr(dl.requests, "get", fake_get)
+
+    def collect(job_id):
+        outputs = [
+            {"output_key": key, "media_type": "image", "url": f"https://media.meowa.ai/{job_id}/{key}.png"}
+            for key in ("cover", "action")
+        ]
+        return client.collect_job_outputs(
+            job_id=job_id, args=argparse.Namespace(output_dir=tmp_path), slug_seed=seed,
+            already_polled={
+                "job_id": job_id, "status": "success", "workflow_name": "pixel_character_reskin", "outputs": outputs,
+            },
+        )
+
+    original = collect(first)
+    folder = Path(original["outputs"][0]["path"]).parent
+    saved = {p: p.read_bytes() for p in folder.iterdir()}
+    assert folder / "final_outputs.json" in saved
+    if interrupt:
+        with pytest.raises(RuntimeError, match="incomplete final media download"):
+            collect(second)
+    else:
+        collect(second)
+    assert all(p.read_bytes() == data for p, data in saved.items())
+    assert folder.name.startswith(f"{first}-")
+    assert any(p.name.startswith(f"{second}-") for p in tmp_path.iterdir())
+    assert collect(first) == original
+
+
 def test_p1_2_duplicate_output_key_refresh_preserves_all_urls_without_overwrite(tmp_path, monkeypatch):
     seen_urls: list[str] = []
 
@@ -778,6 +820,49 @@ def test_sanitized_final_outputs_manifest_excludes_urls_and_debug_files(tmp_path
     assert "secret_debug" not in raw_manifest
     assert "https://" not in raw_manifest
     assert manifest["outputs"][0]["rendering_mode"] == "pixelated"
+
+
+@pytest.mark.parametrize("command", ["poll", "wait"])
+@pytest.mark.parametrize("case", ["complete", "partial", "missing", "blank", "stage-only"])
+def test_reskin_tracks_delivered_actions_by_key(tmp_path, monkeypatch, capsys, command, case):
+    import meowa
+
+    ids = ["run_side", "01-spear-attack-spritesheet"]
+    keys = [f"output_paths:{i}" for i in range(4)]
+    outputs = [{"output_key": k, "media_type": "image", "url": f"https://media.meowa.ai/{i}.png"}
+               for i, k in enumerate(keys)]
+    rows = [{"output_key": keys[0]}, {"output_key": keys[2], "action_id": ids[1]},
+            {"output_key": keys[1], "action_id": ids[0]}, {"output_key": keys[3], "action_id": "appearance_anchor"}]
+    if case == "partial":
+        del outputs[2], rows[1]
+    elif case == "missing":
+        del outputs[2]
+    elif case == "blank":
+        outputs[2]["url"] = ""
+    job = {
+        "job_id": "job_partial", "status": "success", "workflow_name": "pixel_character_reskin", "outputs": outputs,
+        "result": {"metadata": {"anchor_output_key": keys[3], "partial_success": case in ("partial", "stage-only"),
+                                "outputs": rows}},
+    }
+    if case != "missing":
+        job["result"]["metadata"]["action_ids"] = ids
+    monkeypatch.setattr(api_client.MeowaClient, "get_job", lambda *a, **kw: job)
+    monkeypatch.setattr(api_client.MeowaClient, "wait_job", lambda *a, **kw: job)
+    monkeypatch.setattr(api_client.MeowaClient, "resolve_media_url", lambda self, url: (url, None))
+    monkeypatch.setattr(dl.requests, "get", lambda *a, **kw: _make_image_response(b"image"))
+    args = [command, job["job_id"], "--output-dir", str(tmp_path), "--json"]
+    for flags in (["--no-download"], []):
+        incomplete = case != "complete"
+        assert meowa.main(args + flags) == int(incomplete)
+        report = json.loads(capsys.readouterr().out)
+        assert report["status"] == "success" and report["partial_success"] is incomplete
+        delivered = ids if case in ("complete", "stage-only") else ids[:1]
+        assert report.get("missing_action_ids", []) == ids[len(delivered):]
+        if flags:
+            assert report["action_ids"] == delivered
+        else:
+            assert report == json.loads(next(tmp_path.rglob("final_outputs.json")).read_text("utf-8"))
+            assert [o.get("action_id") for o in report["outputs"]] == [None, *delivered, None]
 
 
 def test_partial_multi_output_failure_raises_without_writing_manifest(tmp_path, monkeypatch, capsys):

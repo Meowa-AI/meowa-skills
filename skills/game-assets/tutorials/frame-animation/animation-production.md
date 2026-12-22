@@ -191,6 +191,8 @@ For throws, summons, and partner combos assembled live by game code, prepare end
 
 ## 6. Review Order: Motion and Canvas Before Details
 
+If the user wants a reusable pixel template, [track their selections by move, facing and version](animation-to-template.md#keep-the-users-selections) throughout review.
+
 Watch full playback right after generation and share the raw clip or lightweight preview with the user (summarizing strengths, issues, and recommended next step: accept, expand canvas & regenerate, or trim locally) **before** investing heavy frame-by-frame cleanup, keying, or packaging. Never mark unapproved previews as final.
 
 During full QA, **evaluate whole action, completeness, and clipping BEFORE micro-artifacts**:
@@ -227,4 +229,4 @@ Keep original downloads and save cleaned/sliced results separately. Re-open fina
 
 **Run cross-action anchor alignment before delivering a multi-action set:** Different padding shifts the character relative to canvas center, causing teleporting between moves. Follow [Cross-Action Anchor Alignment](animation-alignment.md) to review transitions and apply one fixed integer translation + padding per clip where needed (preserving real jumps/knockbacks; skip if already aligned).
 
-Record approved finals in local `final_outputs.json` before handoff (never deliver extracted temp frames, masks, debug files, or upstream references, and label unresolved limitations clearly). General download/recovery rules: [Running and Outputs](../../references/running-and-outputs.md); full V2 flags: [Frame Animation Reference](../../references/frame-animation.md); directory exports: [Animation Export](animation-export.md).
+Verify downloads against `final_outputs.json` before handoff. Keep template selections in `action-review.json` separately. Never deliver extracted temp frames, masks, debug files or upstream references. Label unresolved limitations clearly. See [Running and Outputs](../../references/running-and-outputs.md), [Frame Animation Reference](../../references/frame-animation.md) and [Animation Export](animation-export.md).

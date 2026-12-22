@@ -24,6 +24,8 @@ Open only the stage you need (see the full stage map in [frame-animation/README.
 |---|---|---|
 | Character design prep (Pixel & HD) | [frame-animation/character-design.md](frame-animation/character-design.md) | EN |
 | Pixel end-to-end pipeline | [frame-animation/pixel.md](frame-animation/pixel.md) | EN |
+| Turn approved Meowa animations into a reusable pixel action template | [frame-animation/animation-to-template.md](frame-animation/animation-to-template.md) | EN |
+| Build, edit, share and reuse a custom pixel action template | [frame-animation/custom-reskin-templates.md](frame-animation/custom-reskin-templates.md) | EN |
 | Standard V2 pose, canvas, generation & review | [frame-animation/animation-production.md](frame-animation/animation-production.md) | EN |
 | 3D mannequin playtest → Omni-Reference transfer | [frame-animation/mannequin-motion.md](frame-animation/mannequin-motion.md) | EN |
 | Large pixel still cutout animation (vision-capable frontier agents) | [frame-animation/large-pixel-animation.md](frame-animation/large-pixel-animation.md) | EN |

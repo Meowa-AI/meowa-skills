@@ -14,6 +14,7 @@ Run commands as `python3 <skill-dir>/meowa.py ...` and use `--quote` before subm
 | Freeform pixel canvas | `pixel general` | Freer pixel canvas (`standard\|top-down\|isometric`, optional `--model`) |
 | Themed pixel asset pack | `pixel asset-pack` | Top-down or isometric pack (`1K\|2K`) |
 | Pixel character template reskin | `pixel reskin-templates`, `pixel reskin` | Walk/run sheets or selectable workspace actions (append via `--source-job-id`) |
+| [Custom action templates](#authoring-through-the-authenticated-v2-api) | `pixel reskin-create`, `pixel reskin-save`, `pixel reskin-publish` | [Prepare strips](local-tools.md#reskin-action-strips), edit drafts, publish, manage access and delete |
 | Standalone pixelation | `pixel pixelate` | Converts existing artwork to a clean pixel grid |
 | Pindou bead art | `pixel pindou` | Defaults to `--style-mode hd`; `--style-mode pixel` is free (non-billable) |
 | Discover HD templates | `hd templates` | Lists HD character (2×2) and asset-pack (4×4) presets |
@@ -29,6 +30,8 @@ python3 <skill-dir>/meowa.py pixel templates
 python3 <skill-dir>/meowa.py pixel templates --category large
 python3 <skill-dir>/meowa.py hd templates
 ```
+
+**Custom still templates** store style references. Open a project in Meowa Web and choose **Create template** in the Pixel or HD template picker. Name it and select character or asset pack. Pixel characters need two transparent square references at 128 or 256 px and a viewpoint. Pixel packs take 3–8 transparent squares at 32 or 64 px. HD takes 1–2 square references for characters or 3–8 for packs. With the same account, list `pixel templates --category standard` or `hd templates`, then pass the returned `template_id` to the matching `template-generate` command. For motion libraries, follow [custom action templates](../tutorials/frame-animation/custom-reskin-templates.md).
 
 Generate from a pixel preset (use `--remove-bg none` for large scenes/illustrations):
 
@@ -142,7 +145,9 @@ Always `--quote` the exact action selection and resolution first (sheet packing 
 
 ### Custom character actions
 
-Run `python3 <skill-dir>/meowa.py pixel reskin-templates --custom` with authentication. Choose an authorized template and copy `template_id`, `template_revision` and one or more `actions[].id` values from the same item. Only selected actions are delivered. Each single-frame action produces a PNG and each animation produces a lossless WebP.
+Run `python3 <skill-dir>/meowa.py pixel reskin-templates --custom` with authentication. For one published item use `pixel reskin-template --template ID`. Match the requested actions by label and `direction`. Copy `template_id`, `template_revision` and one or more `actions[].id` values from the **same** item. For an unpublished template use [draft commands](#authoring-through-the-authenticated-v2-api).
+
+Use a clear full-body image of one character as `--source`. The template supplies the poses and pixel style. Only selected actions are delivered. Each single-frame action produces a PNG and each animation produces a lossless WebP.
 
 ```bash
 python3 <skill-dir>/meowa.py pixel reskin \
@@ -151,7 +156,7 @@ python3 <skill-dir>/meowa.py pixel reskin \
   --resolution 1K --remove-bg standard --quote
 ```
 
-Repeat `--action-id` for more actions. Choose `--bg-color white|green|magenta` (default green). `--remove-bg none` (default) keeps that color. `--remove-bg standard` produces transparent frames. Each packed sheet costs 10 credits at 1K or 15 at 2K, plus 5 per sheet for standard removal. Changing color is free. To append actions replace `--source ./character.png` with `--source-job-id "$JOB_ID" --reskin-mode actions` in both calls, keeping the same project and task scope.
+Repeat `--action-id` for more actions. Choose `--resolution 1K|2K` (default 1K), `--bg-color white|green|magenta` (default green) and `--remove-bg none|standard` (keep the color by default or remove it for transparency).
 
 For a custom template redo, use `--source-job-id "$JOB_ID" --reskin-mode stage1` in both calls with the selected action IDs. The server refreshes the appearance from the original upload only when all selected actions came from the first packed sheet. Later or mixed actions keep the current appearance. For additions, use `--reskin-mode actions`. Use the latest successful job whose resolved `reskin_mode` was `stage1` in the same account, template, project and task scope.
 
@@ -159,19 +164,30 @@ The quote sends the revision, selection, resolution, background color, removal m
 
 ### Authoring through the authenticated V2 API
 
-The web template editor and API use the same private drafts. Paths below are relative to `/api/v2/pixel/character-reskin/custom-templates`. The server computes the reference poses, packing and prompts.
+Use the [step-by-step workflow](../tutorials/frame-animation/custom-reskin-templates.md) for raw or unnamed material. The CLI and web editor share private drafts. Prefix commands with `python3 <skill-dir>/meowa.py`. API paths are relative to `/api/v2/pixel/character-reskin/custom-templates`. Only owners can edit, publish, share or delete.
 
-| Request | Input and result |
-|---|---|
-| `POST /drafts` | Send `title` and `view_profile`, for example `{"camera":"iso","mode":"eight"}`. Keep the returned `template_id` and draft `revision`. |
-| `GET /drafts` and `GET /{template_id}/draft` | List your drafts or load one for editing. |
-| `POST /{template_id}/assets` | Upload one horizontal PNG strip in multipart field `file`, with integer `frame_count`. Keep `asset_id`. |
-| `PUT /{template_id}/draft` | Send `revision`, `title`, `view_profile` and ordered `actions`. Each action needs `asset_id`, `name` and `frame_count`. Preserve existing action IDs. Optional fields include `description`, `facing`, `durations` in ms, `fps`, `loop`, `anchor` and `motion`. Keep the returned revision. |
-| `POST /{template_id}/publish` | Send the latest numeric draft `revision`. Use the resulting published `template_revision` string for generation. |
-| `GET /` and `GET /{template_id}` | List authorized published templates or read a specific template. |
-| `GET /{template_id}/access` | Only the owner can read the current `emails` list. |
-| `PUT /{template_id}/access` | Only the owner can replace the list. Send the complete approved `emails` array (up to 256 registered email addresses). Access takes effect immediately without sending an email or asking recipients to confirm. Include the previously read addresses as `expected_emails` to prevent overwriting another change. On 409, reload and review the list before retrying. |
-| `DELETE /{template_id}` | Only the owner can delete a template. This removes its draft and catalog entry and revokes shared access. Existing jobs retain their published revision. |
+| Command | Request | Result |
+|---|---|---|
+| `pixel reskin-drafts` | `GET /drafts` | List your drafts, including previously published ones. |
+| `pixel reskin-draft --template ID` | `GET /{template_id}/draft` | Get the current editable actions, view and numeric `revision`. |
+| `pixel reskin-create --title NAME --camera CAMERA --mode MODE` | `POST /drafts` | Create an empty draft. Keep `template_id` and `revision`. |
+| `pixel reskin-upload --template ID --file strip.png --frame-count N` | `POST /{template_id}/assets` | Upload one horizontal PNG strip and get its `asset_id`. Skip this when saving local files in bulk. |
+| `pixel reskin-save --template ID --revision N --manifest @DIR/manifest.json` | Upload local strips, then `PUT /{template_id}/draft` | Replace the **entire ordered action list** and view. Keep the returned revision. |
+| `pixel reskin-publish --template ID --revision N` | Check `GET /{template_id}/draft`, then `POST /{template_id}/publish` | Publish a nonempty draft after checking the view and revision. Use the returned **string** `template_revision` for generation. |
+| `pixel reskin-templates --custom` or `pixel reskin-template --template ID` | `GET` on the collection or `GET /{template_id}` | List authorized published templates or inspect one. Treat `can_edit: false` as read-only. |
+| `pixel reskin-access --template ID` | `GET /{template_id}/access` | Read the current registered email list. |
+| `pixel reskin-access --template ID --grant EMAIL` or `--revoke EMAIL` | Read, then `PUT /{template_id}/access` | Repeat one flag for multiple recipients. The CLI sends the updated list and `expected_emails` for conflict detection. |
+| `pixel reskin-delete --template ID --confirm` | `DELETE /{template_id}` | Delete the draft and catalog entry and revoke direct shares. Existing jobs keep their revision. |
+
+For a specified owner, pass `--expect-email EMAIL` to create, upload, save, publish, access and delete. Each checks [account identity](running-and-outputs.md#pricing-account-and-custom-palettes) before changing anything. This flag never grants access.
+
+**Save format.** The [offline preparation tool](local-tools.md#reskin-action-strips) writes a ready-to-save manifest. To edit an existing template, start from `reskin-draft --json` and keep its IDs and unchanged metadata.
+
+- Set `title`, `view_profile` and `actions`. Use only `camera` = `side|oblique|top|iso|front` and `mode` = `single|two|four|eight` in the view. Only use `two` for left/right. Older views remain readable. Replace any legacy custom setting with a supported view and omit camera notes before saving and publishing. Titles and action names are limited to 120 characters each.
+- Each action needs one local PNG `file` inside the manifest directory (relative path) or an existing `asset_id` in this template, plus `name` and `frame_count`. The editor and raw save command accept `facing: auto` by default. For prepared strips, set `left|right|up|down|up_left|up_right|down_left|down_right` explicitly or `mixed` for a continuous turn. Keep `id` when updating an action. Omit it for new ones. Preserve existing `anchor`, `motion` and descriptions on unchanged material. Omit new descriptions.
+- Use `durations` (one positive integer in milliseconds per frame), `fps` and `loop` for playback. The CLI derives fps from durations when present, otherwise defaults to 7 fps. Multi-frame actions loop by default. Remove `durations` to set a new uniform `fps`. Keep the draft spelling of fields such as `viewProfile` and `frameCount` when editing.
+- Up to 256 actions, 512 frames per strip and 8,192 frames total. Use equal-size cells in each static PNG strip. Maximum strip width is 32,767 px. Stay within 4,194,304 pixels per frame, 16,777,216 per strip and 48,000,000 per template.
+- Share only with explicitly requested, registered accounts (up to 256). Grants take effect immediately without email or confirmation from recipients. On a draft or access conflict (409), reload and reconcile changes before retrying.
 
 ## Standalone Pixelation & Pindou Bead Art
 

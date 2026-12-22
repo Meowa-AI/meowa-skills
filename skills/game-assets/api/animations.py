@@ -1132,7 +1132,7 @@ def _handle_v1_remove_bg(client: MeowaClient, args: argparse.Namespace) -> dict[
         body,
         args=args,
         operation="animations/v1/remove-background",
-        slug_seed=f"anim-v1-rmbg-{args.job_id[:8]}",
+        slug_seed="anim-v1-rmbg",
     )
 
 

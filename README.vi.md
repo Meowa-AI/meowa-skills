@@ -16,7 +16,7 @@ skills/game-assets/
 ├── api/                           # Các trình xử lý /api/v2 theo nhóm & lớp tải xuống/client bảo mật
 ├── references/                    # Tài liệu API & công cụ độc lập (bắt đầu từ capability-routing.md & model-guide.md)
 ├── tutorials/                     # Quy trình sản xuất đầu-cuối & bộ công cụ bằng tiếng Anh (bắt đầu từ tutorials/README.md)
-├── scripts/                       # Công cụ Python ngoại tuyến miễn phí (không cần tài khoản): split-components, palette-remap, normal-map, map-preview
+├── scripts/                       # Công cụ Python ngoại tuyến miễn phí (không cần tài khoản): split-components, palette-remap, normal-map, map-preview, reskin-strips
 ├── vfx/                           # Xưởng hiệu ứng ngoại tuyến miễn phí (Node.js 18+, không cần npm install, xuất Godot 4)
 ├── sfx/                           # Xưởng âm thanh ngoại tuyến miễn phí (405 SFX tổng hợp, Node.js 18+, không cần npm install)
 ├── assets/                        # Dữ liệu tĩnh đi kèm (90 bảng màu game, demo bố cục bản đồ)
@@ -95,6 +95,10 @@ python3 skills/game-assets/meowa.py pixel template-generate \
 ```
 
 Mỗi tác vụ hoàn tất chỉ lưu các tệp đầu ra cuối cùng đã xác thực và tệp kê khai `final_outputs.json` đã làm sạch dưới `--output-dir`. Trình chạy từ chối tải xuống không qua HTTPS, xóa thông tin xác thực khi chuyển hướng khác nguồn, kiểm tra `Content-Type` trước khi ghi dữ liệu và không bao giờ lưu phản hồi thô hay URL có chữ ký.
+
+[Tạo mẫu đổi skin cho nhân vật Pixel art](skills/game-assets/tutorials/frame-animation/custom-reskin-templates.md). Bạn có thể giao các khung hình chưa phân nhóm hoặc đặt tên cho Agent. Agent sẽ xếp từng động tác theo hướng thành một dải ngang, đặt tên và chọn góc nhìn cùng số hướng cho mẫu. Dùng `reskin-strips.py` và Pillow để xử lý trên máy. Chạy `python3 skills/game-assets/meowa.py pixel reskin-templates --custom` để xem các mẫu đã phát hành mà bạn có quyền dùng.
+
+[Tạo mẫu từ hoạt ảnh khung hình Meowa đã duyệt](skills/game-assets/tutorials/frame-animation/animation-to-template.md). Bạn chọn phiên bản cho từng động tác và hướng. Agent sẽ tách hoạt ảnh nhiều hướng và chỉ dùng các phiên bản bạn đã chọn để tạo mẫu đổi skin cho nhân vật khác.
 
 ## Kiểm thử xác minh ngoại tuyến
 

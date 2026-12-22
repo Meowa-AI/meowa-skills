@@ -16,7 +16,7 @@ skills/game-assets/
 ├── api/                           # モジュール化された/api/v2ハンドラー＆堅牢なダウンロード／クライアント層
 ├── references/                    # API・ツール個別マニュアル（クラウド利用時はcapability-routing.mdとmodel-guide.mdから）
 ├── tutorials/                     # 英語のエンドツーエンド制作ワークフロー＆キット（入口はtutorials/README.md）
-├── scripts/                       # 無料オフラインPythonツール（アカウント不要）：split-components、palette-remap、normal-map、map-preview
+├── scripts/                       # 無料オフラインPythonツール（アカウント不要）：split-components、palette-remap、normal-map、map-preview、reskin-strips
 ├── vfx/                           # 無料オフラインエフェクト工房（Node.js 18+、npm install不要、Godot 4書き出し対応）
 ├── sfx/                           # 無料オフライン効果音工房（405種の合成効果音、Node.js 18+、npm install不要）
 ├── assets/                        # 同梱静的データ（ゲーム用パレット90種、マップ配置デモ）
@@ -95,6 +95,10 @@ python3 skills/game-assets/meowa.py pixel template-generate \
 ```
 
 完了したジョブは、検証済みの最終成果物とサニタイズ済みマニフェスト`final_outputs.json`のみを`--output-dir`配下に保存します。ランナーは非HTTPSダウンロードを拒否し、クロスオリジンリダイレクト時に認証情報を除去し、書き込み前に`Content-Type`を検証します。生のレスポンスや署名付きURLは保存しません。
+
+[ドット絵キャラクターの着せ替えテンプレートを作成する](skills/game-assets/tutorials/frame-animation/custom-reskin-templates.md)。未整理の素材をエージェントに渡すと、動作と向きごとにフレームを横一列に並べて名前を付け、視点と方向数を設定します。素材の整理にはローカルで `reskin-strips.py` と Pillow を使います。利用できる公開済みテンプレートは `python3 skills/game-assets/meowa.py pixel reskin-templates --custom` で確認できます。
+
+[承認した Meowa のフレームアニメをテンプレートにする](skills/game-assets/tutorials/frame-animation/animation-to-template.md)。動作と向きごとに使いたいバージョンを選べます。エージェントが複数の向きを含むアニメを分割し、選んだ動作だけでほかのキャラクターの着せ替えに使えるテンプレートを作成します。
 
 ## オフライン検証テスト
 
