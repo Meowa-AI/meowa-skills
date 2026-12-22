@@ -704,6 +704,153 @@ def test_full_job_id_isolates_downloads_with_matching_prefixes(tmp_path, monkeyp
     assert collect(first) == original
 
 
+def _recovery_job():
+    return {
+        "job_id": "job_" + "f" * 32, "status": "success", "workflow_name": "pixel_character_reskin",
+        "outputs": [{"output_key": f"output_paths:{i}", "media_type": "image",
+                     "url": f"https://media.meowa.ai/{i}.png"} for i in range(3)],
+        "result": {"metadata": {"action_ids": ["run"], "outputs": [
+            {"output_key": "output_paths:1", "action_id": "idle"},
+            {"output_key": "output_paths:2", "action_id": "run"},
+        ]}},
+    }
+
+
+@pytest.mark.parametrize("case", ["local-edit", "lost-file", "linked", "interrupted", "disk-full", "partial", "mime"])
+def test_retry_isolates_the_whole_delivery(tmp_path, monkeypatch, case):
+    import argparse
+
+    payload = _recovery_job()
+    client = api_client.MeowaClient(api_key="mjob_test")
+    retry = False
+
+    def get(url, **kwargs):
+        if retry and case == "interrupted" and url.endswith("2.png"):
+            raise KeyboardInterrupt
+        response = _make_image_response(b"changed" if retry and case in {"disk-full", "interrupted"} else b"final")
+        if retry and case == "mime" and url.endswith("1.png"):
+            response.headers["Content-Type"] = "image/webp"
+        return response
+
+    monkeypatch.setattr(dl.requests, "get", get)
+    monkeypatch.setattr(api_client, "_output_dir_hook", lambda root, seed: Path(root) / (seed + "-hook"))
+
+    def collect():
+        return client.collect_job_outputs(job_id=payload["job_id"], args=argparse.Namespace(output_dir=tmp_path),
+                                          already_polled=payload)
+
+    first = collect()
+    target = Path(first["outputs"][1]["path"])
+    folder = target.parent
+    assert folder.name.endswith("-hook")
+    if case == "local-edit":
+        target.write_bytes(b"locally edited")
+    elif case == "lost-file":
+        target.rename(tmp_path / "moved.png")
+    elif case == "linked":
+        # A linked file with identical contents must not be opened, even on hosts
+        # where creating an actual symlink requires administrator privileges.
+        import stat
+        from types import SimpleNamespace
+        lstat = Path.lstat
+        def linked(path):
+            return SimpleNamespace(st_mode=stat.S_IFLNK) if path == target else lstat(path)
+        monkeypatch.setattr(Path, "lstat", linked)
+    elif case == "partial":
+        del payload["outputs"][1]
+    elif case == "disk-full":
+        replace = dl.os.replace
+        def fail_manifest(src, dst):
+            if Path(dst).name == "final_outputs.json":
+                raise OSError("disk full")
+            return replace(src, dst)
+        monkeypatch.setattr(dl.os, "replace", fail_manifest)
+    saved = {p: p.read_bytes() for p in folder.iterdir()}
+    retry = True
+    if case in {"disk-full", "interrupted"}:
+        with pytest.raises(KeyboardInterrupt if case == "interrupted" else OSError):
+            collect()
+        assert set(tmp_path.rglob("final_outputs.json")) == {folder / "final_outputs.json"}
+    else:
+        report = collect()
+        location = Path(report["outputs"][0]["path"]).parent
+        assert location != folder and location.name.startswith(payload["job_id"] + "-")
+        assert {Path(row["path"]).parent for row in report["outputs"]} == {location}
+        assert set(location.iterdir()) == {location / "final_outputs.json", *(Path(o["path"]) for o in report["outputs"])}
+        assert json.loads((location / "final_outputs.json").read_text("utf-8")) == report
+        if case == "partial":
+            assert report["partial_success"] and report["missing_action_ids"] == ["idle"]
+        if case == "mime":
+            assert Path(report["outputs"][1]["path"]).suffix == ".webp"
+    assert {p: p.read_bytes() for p in folder.iterdir()} == saved
+    assert not list(tmp_path.rglob("*.tmp"))
+
+
+def test_webp_without_declared_mime_never_writes_a_png_in_the_existing_folder(tmp_path, monkeypatch):
+    root = tmp_path / "job"
+    root.mkdir()
+    unrelated = root / "02_output_paths_1.png"
+    unrelated.write_bytes(b"not a downloaded file")
+    response = _make_image_response()
+    response.headers["Content-Type"] = "image/webp"
+    monkeypatch.setattr(dl.requests, "get", lambda *a, **kw: response)
+    report = dl.save_v2_job_outputs(job_payload=_recovery_job(), output_dir=root,
+                                    resolve_media_url=None, refresh_job=None)
+    assert list(root.iterdir()) == [unrelated]
+    assert unrelated.read_bytes() == b"not a downloaded file"
+    assert all(Path(row["path"]).suffix == ".webp" for row in report["outputs"])
+
+
+def test_concurrent_deliveries_do_not_share_an_incomplete_folder(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    barrier = Barrier(2)
+    monkeypatch.setattr(dl.requests, "get", lambda url, **kw: _make_image_response(url[-1:].encode()))
+
+    def collect(marker):
+        payload = _recovery_job()
+        for item in payload["outputs"]:
+            item["url"] += "?batch=" + marker
+        def resolve(url):
+            barrier.wait(timeout=5)
+            return url, None
+        return dl.save_v2_job_outputs(job_payload=payload, output_dir=tmp_path / "job",
+                                      resolve_media_url=resolve, refresh_job=None)
+
+    with ThreadPoolExecutor(2) as executor:
+        reports = list(executor.map(collect, ["a", "b"]))
+    for index, report in enumerate(reports):
+        assert {Path(o["path"]).read_bytes() for o in report["outputs"]} == {[b"a", b"b"][index]}
+    assert len(list(tmp_path.rglob("final_outputs.json"))) == 2
+
+
+@pytest.mark.parametrize("command", [["poll"], ["wait", "--no-download"], ["asset-from-output", "--output-index", "1"]])
+def test_wrong_job_response_is_rejected_before_reuse(tmp_path, monkeypatch, command):
+    import meowa
+
+    calls = []
+    def wrong(self, method, path, **kwargs):
+        calls.append(method)
+        return 200, _recovery_job()
+    monkeypatch.setattr(api_client.MeowaClient, "request_json", wrong)
+    monkeypatch.setattr(api_client.MeowaClient, "resolve_media_url", lambda self, url: (url, None))
+    monkeypatch.setattr(dl.requests, "get", lambda *a, **kw: _make_image_response())
+    assert meowa.main(["--output-dir", str(tmp_path), command[0], "job_other", *command[1:]]) == 1
+    assert calls == ["GET"] and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("duplicate", ["media", "mapping"])
+def test_ambiguous_reskin_keys_never_count_as_two_actions(duplicate):
+    job = _recovery_job()
+    if duplicate == "media":
+        job["outputs"].append(job["outputs"][1])
+    else:
+        job["result"]["metadata"]["outputs"].append({"output_key": "output_paths:1", "action_id": "walk"})
+    view = dl.reskin_delivery(job)
+    assert view["partial_success"] and view["action_ids"] == ["run"]
+
+
 def test_p1_2_duplicate_output_key_refresh_preserves_all_urls_without_overwrite(tmp_path, monkeypatch):
     seen_urls: list[str] = []
 

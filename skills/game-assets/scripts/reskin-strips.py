@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 from PIL import Image, ImageDraw
@@ -17,6 +18,7 @@ class Frame(NamedTuple):
     source: str
     duration: int | None
     loop: bool | None
+    needs_loop: bool = False
 
 
 def require(condition, message):
@@ -119,12 +121,15 @@ def load_frames(root, sources):
                 require(not packed and set(source) == {"file"}, "use an animated source without grid cuts")
                 repeats = image.info.get("loop")
                 loop = repeats is not None and (image.format == "GIF" or repeats != 1)
+                # Meowa can encode both one-shot and looping clips with a WebP repeat count of zero.
+                needs_loop = image.format == "WEBP" and repeats == 0
                 # APNG can carry a separate poster that is not part of the animation.
                 for i in range(int(image.info.get("default_image", False)), image.n_frames):
                     reserve(*image.size)
                     image.seek(i)
                     rgba = image.convert("RGBA")  # Loads the current WebP frame's duration.
-                    frames.append(Frame(rgba, path.name, max(1, round(image.info.get("duration") or 100)), loop))
+                    duration = max(1, round(image.info.get("duration") or 100))
+                    frames.append(Frame(rgba, path.name, duration, loop, needs_loop))
                 continue
             for box, item in tiles(root, source, image.size, packed):
                 x, y, w, h = box
@@ -194,6 +199,8 @@ def playback(action, group):
     fps = action.get("fps", 1000 * len(group) / sum(durations) if durations else 7)
     require(type(fps) in (int, float) and (1000 / 16_777_215 if durations else 0.01) <= fps <= 1000,
             "invalid fps")
+    require("loop" in action or not any(f.needs_loop for f in group),
+            f'{action["name"]}: set "loop": false for one play or "loop": true to repeat this WebP')
     loop = action.get("loop", next((f.loop for f in group if f.loop is not None), len(group) > 1))
     require(type(loop) is bool, "loop must be true or false")
     return {**result, "fps": fps, "loop": loop}
@@ -259,22 +266,43 @@ def pack(spec, frames, out):
     return {"title": title, "view_profile": view, "actions": actions}
 
 
+def write_output(spec, root, out, review):
+    out.mkdir(parents=True, exist_ok=True)
+    message = "use a new or empty output directory"
+    claim = out / ".reskin-strips"
+    # A successful mkdir owns the claim. Never remove another run's reservation.
+    try:
+        claim.mkdir()
+    except FileExistsError:
+        raise ValueError(f"output directory already in use or interrupted, {message}") from None
+    try:
+        require(all(p == claim for p in out.iterdir()), message)
+        with TemporaryDirectory(dir=claim) as folder:
+            stage = Path(folder)
+            frames = load_frames(root, spec["sources"])
+            result = inspect(frames, stage) if review else pack(spec, frames, stage)
+            path = out / ("index.json" if review else "manifest.json")
+            (stage / path.name).write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            # Keep the claim through publication. A reader may use the JSON as soon as it appears.
+            require(all(p == claim for p in out.iterdir()), message)
+            images = result["previews"] if review else [a["file"] for a in result["actions"]]
+            for name in images:
+                (stage / name).rename(out / name)
+            (stage / path.name).rename(path)
+            return {"frames": len(frames), "output": str(path)}
+    finally:
+        claim.rmdir()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path, help="JSON with sources, title, view_profile, actions and optional exclude")
     parser.add_argument("--output-dir", type=Path, required=True, help="New or empty directory")
     parser.add_argument("--inspect", action="store_true", help="Only number the source frames for visual review")
     args = parser.parse_args()
-    out = args.output_dir
     try:
         spec = read_json(args.spec)
-        out.mkdir(parents=True, exist_ok=True)
-        require(not any(out.iterdir()), "use a new or empty output directory")
-        frames = load_frames(args.spec.parent, spec["sources"])
-        result = inspect(frames, out) if args.inspect else pack(spec, frames, out)
-        path = out / ("index.json" if args.inspect else "manifest.json")
-        path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(json.dumps({"frames": len(frames), "output": str(path)}))
+        print(json.dumps(write_output(spec, args.spec.parent, args.output_dir.resolve(), args.inspect)))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, SyntaxError, Image.DecompressionBombError) as exc:
         parser.error(f"Invalid source or specification: {exc}")
 

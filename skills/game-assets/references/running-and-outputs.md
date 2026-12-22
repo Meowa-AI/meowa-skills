@@ -93,6 +93,7 @@ python3 <skill-dir>/meowa.py jobs --workflow-name image_edit --status success --
 
 - `wait` uses long-polling (`GET /api/v2/jobs/{job_id}/wait?timeout=25`) until a terminal state and downloads declared final outputs (pass `--no-download` to inspect status only).
 - If a run times out locally after submission, report the printed `job_id` and recover with `meowa.py wait <job_id>` — **never** resubmit automatically.
+- Use the complete job ID. To recover a second copy, pass a new `--output-dir`. To reuse the second declared output as an asset, pass `asset-from-output <job_id> --output-index 1` or its exact `--output-key`.
 
 ## Account-Authorized Custom Workflows
 
@@ -117,6 +118,8 @@ Each job directory under `--output-dir` starts with the full `job_id` (`<job_id>
 - Validated final deliverables (`image/*`, `audio/*`, `video/*`, or verified `application/zip` for declared Spine / Smart UI Split archives).
 - `final_outputs.json` — a strictly sanitized manifest (`job_id`, `status`, `workflow_name`, `outputs[]` with local `path`, `output_key`, `role`, `media_type`, `mime_type`, `rendering_mode`, and optional allowlisted metadata such as `bbox` or `sprite_names`).
 
+Use the current command's exit status and returned `outputs[].path` values. A retry may reuse a directory when the manifest and all listed files match byte for byte. Otherwise it saves the batch in a separate directory with the same full job ID prefix. Local edits and earlier manifests stay untouched. If a download fails or is interrupted, check any earlier manifest against its files before reuse. A prior manifest cannot confirm the latest attempt.
+
 Security invariants enforced by `api/download.py`:
 
 - Downloads **only** from declared V2 `outputs[]` (never traverses raw `result` payloads or intermediate fields).
@@ -128,7 +131,7 @@ Security invariants enforced by `api/download.py`:
 
 ### Reskin delivery
 
-For `pixel_character_reskin`, count delivered moves by `outputs[].action_id` (`action_ids` with `--no-download`). Exclude covers and appearance anchors. The CLI preserves the server's `status` and exits 1 on `partial_success: true`, even when `status` is `success`. Report `missing_action_ids` when available, compare with the requested moves and pause for the user's decision before reusing a subset. Never resubmit automatically.
+For `pixel_character_reskin`, count delivered moves by distinct `outputs[].action_id` (`action_ids` with `--no-download`). Exclude covers and appearance anchors. Ambiguous action keys cause a partial delivery. The CLI preserves the server's `status` and exits 1 on `partial_success: true`, even when `status` is `success`. Report `missing_action_ids` when available, including missing base actions, compare with the requested moves and pause for the user's decision before reusing a subset. Never resubmit automatically.
 
 ## Version Freshness & Updates
 

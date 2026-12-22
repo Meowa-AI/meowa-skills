@@ -1,6 +1,7 @@
 """Offline CLI contract for reviewed single-action strip preparation."""
 
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -112,6 +113,86 @@ def test_check_then_group_with_frame_reuse_and_explicit_exclusion(tmp_path):
     run(tmp_path, spec, error="empty")
 
 
+@pytest.mark.parametrize(("first_inspects", "second_inspects"), [
+    (False, False), (True, True), (False, True), (True, False),
+])
+def test_only_one_writer_can_claim_the_same_output(tmp_path, monkeypatch, first_inspects, second_inspects):
+    plan = tmp_path / "spec.json"
+    plan.write_text(json.dumps(example(tmp_path)), encoding="utf8")
+    out = tmp_path / "prepared"
+    if first_inspects:
+        out.mkdir()  # Both a new and an existing empty directory are supported.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "spec.json", "--output-dir", "./prepared"]
+                        + (["--inspect"] if first_inspects else []))
+    contenders = []
+    original = Image.open
+
+    def contend(*args, **kwargs):
+        # Race at the first decode, after the first process has checked the directory.
+        if not contenders:
+            contenders.append(subprocess.run(
+                [sys.executable, str(SCRIPT), str(plan), "--output-dir", str(out)]
+                + (["--inspect"] if second_inspects else []), capture_output=True, text=True, timeout=20,
+            ))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", contend)
+    runpy.run_path(str(SCRIPT))["main"]()
+    other, = contenders
+    assert other.returncode != 0 and "empty" in other.stderr and "Traceback" not in other.stderr
+    expected = {"index.json", "preview_001.png"} if first_inspects else {"manifest.json", "action_001.png", "action_002.png"}
+    assert {p.name for p in out.iterdir()} == expected
+
+
+def test_failed_write_leaves_empty_output_for_retry(tmp_path, monkeypatch):
+    spec = example(tmp_path)
+    plan = tmp_path / "spec.json"
+    plan.write_text(json.dumps(spec), encoding="utf8")
+    out = tmp_path / "prepared"
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(plan), "--output-dir", str(out)])
+    original = Image.Image.save
+
+    def fail_after_write(*args, **kwargs):
+        original(*args, **kwargs)
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(Image.Image, "save", fail_after_write)
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(SCRIPT))["main"]()
+    assert not list(out.iterdir())
+    assert len(run(tmp_path, spec)["actions"]) == 2
+
+
+def test_interrupted_writer_reservation_is_not_reclaimed(tmp_path):
+    spec = example(tmp_path)
+    out = tmp_path / "prepared"
+    reservation = out / ".reskin-strips"
+    reservation.mkdir(parents=True)
+    pending = reservation / "action_001.png"
+    pending.write_bytes(b"unfinished")
+    run(tmp_path, spec, error="empty")
+    assert pending.read_bytes() == b"unfinished"
+    assert list(out.iterdir()) == [reservation]
+
+
+def test_foreign_file_created_during_render_is_preserved(tmp_path, monkeypatch):
+    plan = tmp_path / "spec.json"
+    plan.write_text(json.dumps(example(tmp_path)), encoding="utf8")
+    out = tmp_path / "prepared"
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(plan), "--output-dir", str(out)])
+    original = Image.open
+
+    def insert_file(*args, **kwargs):
+        (out / "action_001.png").write_bytes(b"unrelated")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", insert_file)
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(SCRIPT))["main"]()
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == {"action_001.png": b"unrelated"}
+
+
 @pytest.mark.parametrize("fmt", ["GIF", "WEBP", "PNG"])
 def test_decodes_animated_sources_and_keeps_timing(tmp_path, fmt):
     first, second = (Image.new("RGBA", (4, 4), color) for color in ["red", "blue"])
@@ -125,11 +206,33 @@ def test_decodes_animated_sources_and_keeps_timing(tmp_path, fmt):
     spec["sources"] = [{"file": path.name}]
     spec["actions"] = [{"name": "Cast", "facing": "down_left", "frames": [2, 1]}]
     spec.pop("exclude")
+    if fmt == "WEBP":
+        assert [f["duration"] for f in run(tmp_path, spec, inspect=True)["frames"]] == [90, 170]
+        run(tmp_path, spec, error="loop")
+        assert not list((tmp_path / "prepared").iterdir())
+        spec["actions"][0]["loop"] = True
     action, = run(tmp_path, spec)["actions"]
     assert action["durations"] == [170, 90] and action["loop"]
     with Image.open(tmp_path / "prepared" / action["file"]) as image:
         assert image.getpixel((0, 0)) == (0, 0, 255, 255)
         assert image.getpixel((4, 0)) == (255, 0, 0, 255)
+
+
+@pytest.mark.parametrize(("repeats", "expected"), [(0, False), (1, False), (2, True)])
+def test_webp_playback_in_merged_actions(tmp_path, repeats, expected):
+    spec = example(tmp_path)
+    red, blue = (Image.new("RGBA", (4, 4), c) for c in ("red", "blue"))
+    red.save(tmp_path / "move.webp", save_all=True, append_images=[blue], duration=[80, 120], loop=repeats)
+    spec["sources"].append({"file": "move.webp"})
+    action = spec["actions"][1]
+    action.pop("loop")
+    action.pop("fps")
+    action["frames"].extend([8, 7, 8])
+    if repeats == 0:
+        run(tmp_path, spec, error="Step")
+        action["loop"] = False
+    entry = run(tmp_path, spec)["actions"][1]
+    assert entry["loop"] is expected and entry["durations"][-3:] == [120, 80, 120]
 
 
 def test_sequence_boxes_trimmed_atlas_and_pack(tmp_path):

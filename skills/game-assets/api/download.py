@@ -16,6 +16,8 @@ Enforces ``standards/development_safety.md`` §2 & §3b:
 """
 from __future__ import annotations
 
+from collections import Counter
+import filecmp
 import hashlib
 import io
 import ipaddress
@@ -27,6 +29,7 @@ from pathlib import Path, PurePosixPath
 import random
 import re
 import socket
+import stat
 import sys
 import tempfile
 import threading
@@ -1511,6 +1514,48 @@ def _merge_refreshed_entry(initial_entry: dict[str, Any], refreshed_entry: dict[
     return merged
 
 
+def _local_entry(path: Path, kind: int) -> bool:
+    """Never compare or publish through an existing link, including Windows junctions."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return (stat.S_IFMT(info.st_mode) == kind
+            and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _publish_batch(stage: Path, destination: Path, manifest: dict[str, Any]) -> dict[str, Any]:
+    # Nothing in an earlier delivery is writable, including files omitted on this run.
+    staged_manifest = stage / ".manifest"
+    files = [(Path(o["path"]), Path(o["path"]).name) for o in manifest["outputs"]]
+    files.append((staged_manifest, "final_outputs.json"))
+
+    def prepare(folder: Path) -> None:
+        for row in manifest["outputs"]:
+            row["path"] = str(folder / Path(row["path"]).name)
+        atomic_write_text(staged_manifest, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+
+    prepare(destination)
+    # The first writer stages inside the empty destination. If a concurrent writer
+    # also got there, publish separately unless an entire identical batch exists.
+    local = _local_entry(destination, stat.S_IFDIR)
+    first = (local and stage.parent == destination.absolute()
+             and all(p.name == stage.name for p in destination.iterdir()))
+    if not first:
+        if local and all(_local_entry(destination / name, stat.S_IFREG)
+                         and filecmp.cmp(src, destination / name, shallow=False)
+                         for src, name in reversed(files)):
+            return manifest
+        sibling = tempfile.mkdtemp(prefix=destination.name + "-", dir=destination.parent)
+        destination = destination.parent / Path(sibling).name
+        prepare(destination)
+    for src, name in files:  # Commit the manifest last.
+        os.replace(src, destination / name)
+    if not first:
+        print(f"[INFO] Saved this batch separately in {destination}", file=sys.stderr)
+    return manifest
+
+
 def save_v2_job_outputs(
     *,
     job_payload: dict[str, Any],
@@ -1526,7 +1571,36 @@ def save_v2_job_outputs(
     submit_receipt: dict[str, Any] | None = None,
     on_version_headers: Callable[[Any], None] | None = None,
 ) -> dict[str, Any]:
-    """Download declared V2 ``outputs[]`` into ``output_dir`` and write sanitized ``final_outputs.json``."""
+    """Stage a complete, validated delivery before exposing its final manifest."""
+    try:
+        try:
+            output_dir.mkdir(parents=True)
+        except FileExistsError:
+            pass
+        empty = _local_entry(output_dir, stat.S_IFDIR) and not any(output_dir.iterdir())
+        with tempfile.TemporaryDirectory(prefix=".meowa-", dir=output_dir if empty else output_dir.parent) as tmp:
+            stage = Path(tmp).absolute()
+            manifest = _download_batch(
+                job_payload=job_payload, output_dir=stage, resolve_media_url=resolve_media_url,
+                refresh_job=refresh_job, auth_host=auth_host, auth_origin=auth_origin, timeout=timeout,
+                verify=verify, allow_empty_outputs=allow_empty_outputs, require_ui_package=require_ui_package,
+                submit_receipt=submit_receipt, on_version_headers=on_version_headers,
+            )
+            return _publish_batch(stage, output_dir, manifest)
+    except (OSError, RuntimeError, ValueError):
+        print("[WARN] No delivery confirmed for this attempt. Check the exit status and verify any earlier "
+              "manifest against its files before reuse.", file=sys.stderr)
+        raise
+
+
+def _download_batch(
+    *, job_payload: dict[str, Any], output_dir: Path,
+    resolve_media_url: Callable[[str], tuple[str, dict[str, str] | None]] | None,
+    refresh_job: Callable[[], dict[str, Any]] | None,
+    auth_host: str, auth_origin: str | tuple[str, str, int] | None, timeout: float, verify: bool,
+    allow_empty_outputs: bool, require_ui_package: bool, submit_receipt: dict[str, Any] | None,
+    on_version_headers: Callable[[Any], None] | None,
+) -> dict[str, Any]:
     api_origin = normalize_auth_origin(auth_origin, auth_host)
     job_id = str(job_payload.get("job_id") or job_payload.get("api_job_id") or "").strip()
     status_val = str(job_payload.get("status") or "").strip()
@@ -1544,8 +1618,7 @@ def save_v2_job_outputs(
         )
     if not entries:
         if allow_empty_outputs or _has_text_only_analysis(job_payload):
-            output_dir.mkdir(parents=True, exist_ok=True)
-            manifest = _build_sanitized_manifest(
+            return _build_sanitized_manifest(
                 job_id=job_id,
                 status_val=status_val,
                 workflow_name=workflow_name,
@@ -1553,16 +1626,10 @@ def save_v2_job_outputs(
                 job_payload=job_payload,
                 submit_receipt=submit_receipt,
             )
-            atomic_write_text(
-                output_dir / "final_outputs.json",
-                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-            )
-            return manifest
         raise RuntimeError(
             f"job {job_id or '<unknown>'} succeeded with no declared downloadable final media"
         )
 
-    output_dir.mkdir(parents=True, exist_ok=True)
     saved_outputs: list[dict[str, Any]] = []
     failed_outputs: list[str] = []
     required_failures: list[str] = []
@@ -1862,7 +1929,7 @@ def save_v2_job_outputs(
             f"saved {len(saved_outputs)}/{len(entries)}, failed: {'; '.join(failed_outputs)}"
         )
 
-    manifest = _build_sanitized_manifest(
+    return _build_sanitized_manifest(
         job_id=job_id,
         status_val=status_val,
         workflow_name=workflow_name,
@@ -1870,11 +1937,6 @@ def save_v2_job_outputs(
         job_payload=job_payload,
         submit_receipt=submit_receipt,
     )
-    atomic_write_text(
-        output_dir / "final_outputs.json",
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-    )
-    return manifest
 
 
 def _is_finite_number(value: Any) -> bool:
@@ -2054,26 +2116,34 @@ def reskin_delivery(job: dict[str, Any], saved_outputs: list[dict[str, Any]] | N
 
     rows = meta.get("outputs")
     actions = {}
+    ambiguous = set()
+    requested = meta.get("action_ids")
+    expected = dict.fromkeys(aid for aid in requested if valid_action(aid)) if isinstance(requested, list) else {}
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict) or not valid_action(row.get("action_id")):
             continue
         key = row.get("output_key")
         if (isinstance(key, str) and re.fullmatch(r"output_paths:[1-9][0-9]*", key)
                 and key != meta.get("anchor_output_key") and row.get("role") != "appearance_anchor"):
+            expected[row["action_id"]] = None
+            if key in actions:
+                ambiguous.add(key)
             actions[key] = row["action_id"]
 
     delivered = set()
     outputs = saved_outputs if saved_outputs is not None else _extract_v2_downloadable_outputs(job)
+    counts = Counter(o["output_key"] for o in outputs)
     for output in outputs:
-        action = actions.get(output["output_key"])
-        if action and output.get("media_type") == "image":
+        key = output["output_key"]
+        action = actions.get(key)
+        if action and (counts[key] > 1 or action in delivered):
+            ambiguous.add(key)
+        if action and key not in ambiguous and output.get("media_type") == "image":
             output["action_id"] = action
             delivered.add(action)
-    requested = meta.get("action_ids")
-    expected = requested if isinstance(requested, list) and requested else actions.values()
-    missing = [aid for aid in expected if valid_action(aid) and aid not in delivered]
+    missing = [aid for aid in expected if aid not in delivered]
     report: dict[str, Any] = {"partial_success": meta.get("partial_success") is True or bool(missing)
-                              or len(delivered) < len(actions)}
+                              or bool(ambiguous)}
     if missing:
         report["missing_action_ids"] = missing
     if saved_outputs is None:

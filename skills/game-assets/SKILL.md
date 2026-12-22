@@ -84,7 +84,7 @@ python3 <skill-dir>/meowa.py check --offline
 
 > **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for vision-capable frontier agents, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
 
-> **Reuse generated moves** — To [turn Meowa animations into a template](tutorials/frame-animation/animation-to-template.md), record the user's approved version for each move and facing. Split animated grids locally before preparing strips.
+> **Reuse generated moves** — To [turn Meowa animations into a template](tutorials/frame-animation/animation-to-template.md), record the user's approved version, frame durations and playback for each move and facing. Split animated grids locally. Set `loop` explicitly on approved actions and prepare each batch in its own directory.
 
 > **Pixel template reskin** — For `pixel reskin`, omit `--prompt` by default. Include only an extra appearance change the user explicitly requests. Never add a character description, consistency reminders or generic quality constraints.
 
@@ -96,6 +96,7 @@ python3 <skill-dir>/meowa.py check --offline
 - **Quote before spending:** run `meowa.py <group> <action> --quote` (or `meowa.py pricing` / `meowa.py quote <operation>`) to check live cost without charging. Note the billing model: most asset commands have fixed exact quotes, `ui smart-split` uses a reservation ceiling with actual-usage settlement, and `game-designer` uses metered token billing (`estimated_credits: 0`, `max_credits: null` — **not** free; see [references/game-design.md](references/game-design.md)).
 - **Guardrails, retries & short-timeout shells:** pass `--max-credits N` on fixed/capped commands (`409 quote_exceeded` if quoted/reserved cost exceeds `N`) and `--idempotency-key KEY` for safe retries. In agent shells with short command timeouts (~1–2 min), submit long-running jobs (`anim`, `maps`, `ui smart-split`, `spine`) with `--idempotency-key KEY --no-wait` so the `job_id` returns immediately, then run `meowa.py wait <job_id>` — avoid blocking long waits with `--json` (which suppresses early `job_id` stderr output).
 - **Recover, never resubmit:** if waiting times out or is interrupted after submission, recover with `meowa.py poll <job_id>` or `meowa.py wait <job_id>` (or locate the job via `meowa.py jobs`) — **never** resubmit an uncertain paid job.
+- **Safe recovery:** read the paths returned by the current successful command. Keep edited copies separate. A failed download may leave older results in place.
 - **Zero-copy chaining:** use `meowa.py asset-from-output <job_id> --output-key <exact_key>` with the selected file's `output_key` from `final_outputs.json` (or `--output-index N`).
 
 ### Step 4: Artifact, Billing & Delivery Safety

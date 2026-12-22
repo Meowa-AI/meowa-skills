@@ -75,7 +75,7 @@ from api.routing import (
 _ORIG_CLIENT_REQUESTS_REQUEST = requests.request
 _ORIG_CLIENT_REQUESTS_POST = requests.post
 
-MEOWA_CLI_VERSION = "2026.12.22.3"
+MEOWA_CLI_VERSION = "2026.12.22.4"
 GAME_ASSETS_SKILL_NAME = "game-assets"
 ARTIFACT_POLICY_VERSION = 2
 SKILL_UPDATE_URL = "https://github.com/Meowa-AI/meowa-skills"
@@ -1753,6 +1753,12 @@ class MeowaClient:
     # ------------------------------------------------------------------
     # Jobs: poll / wait / cancel / list
     # ------------------------------------------------------------------
+    @staticmethod
+    def _check_job_id(job_id: str, payload: dict[str, Any]) -> None:
+        reported = payload.get("job_id") or payload.get("api_job_id")
+        if reported is not None and reported != job_id.strip():
+            raise ValueError("Job response ID does not match the requested job")
+
     def get_job(self, job_id: str) -> dict[str, Any]:
         _, payload = self.request_json(
             "GET",
@@ -1760,6 +1766,7 @@ class MeowaClient:
             auth_required=True,
             is_paid_submission=False,
         )
+        self._check_job_id(job_id, payload)
         return payload
 
     def wait_job(self, job_id: str, *, max_wait: int | None = None, poll_timeout: float = 25.0) -> dict[str, Any]:
@@ -1803,6 +1810,7 @@ class MeowaClient:
                     is_paid_submission=False,
                 )
 
+            self._check_job_id(raw_id, payload)
             status_val = str(payload.get("status") or "").strip().lower()
             if status_val in _TERMINAL_STATUSES:
                 return payload
@@ -2113,6 +2121,7 @@ class MeowaClient:
                 _format_wait_timeout_message(str(exc), timeout_payload),
                 payload=timeout_payload,
             ) from exc
+        self._check_job_id(job_id, final)
         status_val = str(final.get("status") or "").strip().lower()
         if status_val not in _SUCCESS_STATUSES:
             err_msg = sanitize_download_error_text(final.get("error") or final.get("stage") or status_val, limit=300)

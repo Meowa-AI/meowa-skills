@@ -28,6 +28,7 @@
         "inspect": {"flag": "--inspect", "default": false},
         "output_dir": {"flag": "--output-dir"}
       },
+      "action_loop": {"field": "loop", "type": "boolean", "required_for": "animated WebP with an infinite loop marker"},
       "output": "manifest.json",
       "save_command": "pixel reskin-save"
     },

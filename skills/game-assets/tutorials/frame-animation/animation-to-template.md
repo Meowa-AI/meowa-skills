@@ -34,7 +34,7 @@ Pass a single-view animated clip directly to [the strip tool](../../references/l
 
 ## Build and reuse the template
 
-Build `spec.json` from the approved rows only. For the example above, the top-right cell of `cast-v2.webp` yields three PNGs. Use the actual camera and the number of selected directions. Carry the approved `durations` and `loop` explicitly, even for animated inputs. A `non_loop` generation setting does not guarantee single playback in the saved file.
+Build `spec.json` from the approved rows only. For the example above, the top-right cell of `cast-v2.webp` yields three PNGs. Use the actual camera and the number of selected directions. Carry the approved `durations` and `loop` explicitly, even for animated inputs. Use `"loop": false` for a one-shot move and `"loop": true` to repeat. A `non_loop` generation can still produce a WebP with an infinite repeat count. The packer requires the playback choice for any action using frames from such a file.
 
 ```json
 {

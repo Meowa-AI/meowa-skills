@@ -1033,6 +1033,10 @@ def main(argv: list[str] | None = None, *, prepare_args=None) -> int:
             emit_result(exc.payload, as_json=True)
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("[WARN] Interrupted. No delivery confirmed for this attempt. Verify earlier files against their "
+              "manifest and recover submitted jobs with wait <job_id>.", file=sys.stderr)
+        return 130
     except (MeowaApiError, ValueError, TimeoutError, RuntimeError, OSError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1

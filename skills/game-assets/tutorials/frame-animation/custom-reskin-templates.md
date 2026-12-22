@@ -27,6 +27,7 @@ Open every numbered preview page in `inspect/`. Check frame 1 against the origin
 - **Camera** describes the viewpoint of the whole set. Use `side` for a side scroller, `oblique` for an angled overhead view, `top` for straight overhead, `iso` for isometric or `front` for frontal.
 - **Mode** describes the directions covered by the set. Use `single`, `two` (left/right), `four` or `eight`. Count actual directions, independently of the number of clips.
 - **Action** means one move in one facing. Split at action changes and between directional variants. Keep a continuous turn together with `mixed`. Use the character's on-screen facing even when moving backward. Name each strip in the user's language, such as “Walk right” or “Idle left”. Every frame inherits its strip's name and facing. Avoid placeholder names, `auto` facing and added action descriptions.
+- **Playback** follows the approved timing and loop choice. Set `"loop": false` for a one-shot move or `"loop": true` for repeated playback. An animated WebP with a repeat count of zero needs this choice on every action that uses its frames.
 
 Suppose the preview shows a standing pose followed by a three-frame walk in each direction. Replace `spec.json` with the following grouping **only for this observed layout**.
 

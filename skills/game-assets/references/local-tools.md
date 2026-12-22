@@ -43,7 +43,9 @@ python3 <skill-dir>/scripts/reskin-strips.py spec.json --inspect --output-dir ./
 python3 <skill-dir>/scripts/reskin-strips.py spec.json --output-dir ./prepared
 ```
 
-Use separate empty directories. `--inspect` reads only `sources` and writes `index.json` and numbered preview pages (`preview_001.png`, etc.). Frame numbers start at **1** and continue across sources in order. Inspect these images to identify motion and facing. See the [worked example](../tutorials/frame-animation/custom-reskin-templates.md) for a complete spec.
+Use a new or empty directory for each run. Inspection and packing reserve the directory while writing and publish the JSON last. If a run is interrupted or the directory is busy, use a fresh directory. Leave any `.reskin-strips` reservation in place.
+
+`--inspect` reads only `sources` and writes `index.json` and numbered preview pages (`preview_001.png`, etc.). Frame numbers start at **1** and continue across sources in order. Inspect these images to identify motion and facing. See the [worked example](../tutorials/frame-animation/custom-reskin-templates.md) for a complete spec.
 
 | Source in `sources[]` (paths relative to spec) | Frame order |
 |---|---|
@@ -55,7 +57,9 @@ Use separate empty directories. `--inspect` reads only `sources` and writes `ind
 
 For preparation add `title`, `view_profile` and `actions` to the spec. Each action supplies a meaningful `name`, explicit `facing` and ordered `frames`. Indices can span several sheets. The packer preserves that order and original pixel scale. It centers each frame horizontally and aligns it to the bottom of a transparent cell using the largest width and height in the action. Reuse indices for intentional holds or shared poses. Account for skipped cells in top-level `exclude`.
 
-Preserve source timing by default. Set `fps` for uniform playback or `durations` for per-frame milliseconds. Untimed stills default to 7 fps. Set `loop` explicitly for one-shot attacks or loops. Otherwise the first animated source with a loop setting determines playback. With no setting, multi-frame actions loop and single poses play once.
+Preserve source timing by default. Set `fps` for uniform playback or `durations` for per-frame milliseconds. Untimed stills default to 7 fps.
+
+Copy the approved playback setting to each action. Use `"loop": false` for one play and `"loop": true` for repeats. Animated WebP files can carry a repeat count of zero even for one-shot moves. Packing any frames from such a file requires an explicit `loop` on that action. Inspection still works without it. For other inputs, an omitted setting follows the first animated source with a loop setting. With no setting, multi-frame actions loop and single poses play once.
 
 The packer checks [camera and mode](pixel-and-hd-assets.md#authoring-through-the-authenticated-v2-api), requires an explicit direction or `mixed` and rejects obvious placeholders, numbered sheet filenames and duplicate name/facing pairs before writing strips. Check the actual poses for semantic accuracy.
 
