@@ -91,8 +91,11 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     ap.add_argument("--prompt", required=True, help="Theme and contents description.")
     ap.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
     ap.add_argument("--view", choices=("top-down", "isometric"), default="top-down", help="Pack viewpoint (default: top-down).")
-    ap.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
-    ap.add_argument("--remove-bg", choices=("none", "standard"), default="none", help="Background removal (default: none).")
+    ap.add_argument("--resolution", choices=("auto", "1K", "2K"), default="auto", help="Resolution tier (default: auto).")
+    ap.add_argument("--pack-mode", choices=("batch", "grid", "evolution"), default="batch", help="Pack planning mode (default: batch).")
+    ap.add_argument("--sprite-size", default=None, help="Optional fixed cell size for grid or evolution mode (24x24, 32x32, 48x48, 64x64, 96x96, 128x128).")
+    ap.add_argument("--target-count", type=int, default=None, help="Optional cell count for uniform grid mode.")
+    ap.add_argument("--remove-bg", choices=("none", "standard"), default="standard", help="Background removal (default: standard, +5 credits).")
     ap.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(ap)
     ap.set_defaults(handler=_handle_pixel_asset_pack)
@@ -257,9 +260,14 @@ def _handle_pixel_asset_pack(client: MeowaClient, args: argparse.Namespace) -> d
         "prompt": args.prompt,
         "view": args.view,
         "resolution": args.resolution,
-        "remove_bg_method": args.remove_bg,
+        "pack_mode": getattr(args, "pack_mode", "batch") or "batch",
+        "remove_bg_method": args.remove_bg or "standard",
         "reference_asset_ids": ref_ids,
     }
+    if getattr(args, "sprite_size", None):
+        body["sprite_size"] = args.sprite_size
+    if getattr(args, "target_count", None) is not None:
+        body["target_count"] = int(args.target_count)
     if args.job_name:
         body["job_name"] = args.job_name
     return client.submit_and_run(

@@ -1104,8 +1104,9 @@
         },
         "resolution": {
           "flag": "--resolution",
-          "default": "1K",
+          "default": "auto",
           "choices": [
+            "auto",
             "1K",
             "2K"
           ],
@@ -1114,12 +1115,35 @@
         },
         "remove_bg_method": {
           "flag": "--remove-bg",
-          "default": "none",
+          "default": "standard",
           "choices": [
             "none",
             "standard"
           ],
-          "request_field": "remove_bg_method"
+          "request_field": "remove_bg_method",
+          "available_when": "default standard (+5 credits); none (0 credits)"
+        },
+        "pack_mode": {
+          "flag": "--pack-mode",
+          "default": "batch",
+          "choices": [
+            "batch",
+            "grid",
+            "evolution"
+          ],
+          "request_field": "pack_mode"
+        },
+        "sprite_size": {
+          "flag": "--sprite-size",
+          "default": "",
+          "request_field": "sprite_size",
+          "available_when": "optional cell size for grid or evolution mode (24x24, 32x32, 48x48, 64x64, 96x96, 128x128)"
+        },
+        "target_count": {
+          "flag": "--target-count",
+          "default": null,
+          "request_field": "target_count",
+          "available_when": "optional cell count for uniform grid mode"
         }
       },
       "endpoint": "/api/v2/pixel/asset-pack"

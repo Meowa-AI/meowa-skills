@@ -160,7 +160,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "ui/smart-split": frozenset({"model", "quality", "resolution", "max_calls", "call_count"}),
     "pixel/template-generate": frozenset({"template_id", "template_config", "direction", "resolution", "remove_bg_method", "generation_speed", "model", "target_count"}),
     "pixel/general-generate": frozenset({"template_id", "aspect_ratio", "view", "model", "remove_bg_method", "generation_speed"}),
-    "pixel/asset-pack": frozenset({"view", "resolution", "remove_bg_method"}),
+    "pixel/asset-pack": frozenset({"view", "resolution", "remove_bg_method", "pack_mode", "sprite_size", "target_count"}),
     "pixel/exact-size-generate": frozenset({"width", "height", "resolution", "content_mode", "strong_mode", "remove_bg_method", "model", "generation_speed"}),
     "pixel/pixelate": frozenset(),
     "pixel/character-reskin/template-generate": frozenset({

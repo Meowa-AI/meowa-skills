@@ -12,7 +12,7 @@ Run commands as `python3 <skill-dir>/meowa.py ...` and use `--quote` before subm
 | Pixel template generation | `pixel template-generate` | Fixed preset contract; `--model nano-banana-3` enables adaptive V2 native-transparent grids (`1K`/`2K`) on `supports_auto_grid: true` templates (32px+ built-ins; >32px custom) |
 | Exact-size pixel object | `pixel exact-size --width W --height H` | One object or single-source redraw (`8..512`, not for packs) |
 | Freeform pixel canvas | `pixel general` | Freer pixel canvas (`standard\|top-down\|isometric`, optional `--model`) |
-| Themed pixel asset pack | `pixel asset-pack` | Top-down or isometric pack (`1K\|2K`) |
+| Themed pixel asset pack | `pixel asset-pack` | Top-down or isometric pack (`auto\|1K\|2K`) |
 | Pixel character template reskin | `pixel reskin-templates`, `pixel reskin` | Walk/run sheets or selectable workspace actions (append via `--source-job-id`) |
 | [Custom action templates](#authoring-through-the-authenticated-v2-api) | `pixel reskin-create`, `pixel reskin-save`, `pixel reskin-publish` | [Prepare strips](local-tools.md#reskin-action-strips), edit drafts, publish, manage access and delete |
 | Standalone pixelation | `pixel pixelate` | Converts existing artwork to a clean pixel grid |
@@ -115,11 +115,11 @@ python3 <skill-dir>/meowa.py pixel general \
 
 python3 <skill-dir>/meowa.py pixel asset-pack \
   --prompt "Medieval tavern props and furniture" \
-  --view isometric --resolution 1K --remove-bg none --output-dir ./outputs/tavern-pack
+  --view isometric --resolution auto --remove-bg standard --output-dir ./outputs/tavern-pack
 ```
 
   - `pixel general`: `--aspect-ratio 4:3|3:4|1:2|2:1|2:3|3:2` (default `4:3`), `--view standard|top-down|isometric` (default `standard`), optional `--template` and `--model image-2.5|image-2.6|nano-banana`, `--remove-bg none|standard|advanced` (default `none`).
-  - `pixel asset-pack`: `--view top-down|isometric` (default `top-down`), `--resolution 1K|2K` (default `1K`), `--remove-bg none|standard` (default `none`).
+  - `pixel asset-pack`: `--view top-down|isometric` (default `top-down`), `--resolution auto|1K|2K` (default `auto`), `--pack-mode batch|grid|evolution` (default `batch`), optional `--sprite-size 24x24|32x32|48x48|64x64|96x96|128x128` and `--target-count`, `--remove-bg none|standard` (default `standard`, `+5` credits). Returns one intact sheet with only outer blank margin stripped (no auto-slicing).
 
 ## Pixel Character Template Reskin (`pixel reskin`)
 
