@@ -120,6 +120,8 @@ python3 <skill-dir>/meowa.py pixel asset-pack \
 
 ## Pixel Character Template Reskin (`pixel reskin`)
 
+**Omit `--prompt` by default** for built-in and custom templates, including redos and appended actions. The reference supplies the appearance and the template controls the poses and props. Do not describe the reference, repeat action or consistency rules, or add restrictions such as “no effects”. If the user explicitly asks for an appearance change, pass only that change, e.g. `--prompt "Make the scarf blue"`.
+
 ```bash
 python3 <skill-dir>/meowa.py pixel reskin-templates
 python3 <skill-dir>/meowa.py pixel reskin \

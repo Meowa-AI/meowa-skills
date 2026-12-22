@@ -280,6 +280,22 @@ def test_merged_map_preview_export_html_all_8_modes(tmp_path, mode):
     assert len(html) > 500
 
 
+def test_pixel_reskin_prompt_guidance_and_submission(capsys):
+    parser = meowa.build_parser()
+    with pytest.raises(SystemExit) as help_exit:
+        parser.parse_args(["pixel", "reskin", "--help"])
+    assert help_exit.value.code == 0
+    assert "omit by default" in " ".join(capsys.readouterr().out.lower().split())
+    for filename in ("SKILL.md", "references/pixel-and-hd-assets.md"):
+        assert "omit `--prompt` by default" in (SKILL_DIR / filename).read_text("utf-8").lower()
+
+    for flags, expected in [([], ""), (["--prompt", "Make the scarf blue"], "Make the scarf blue")]:
+        args = parser.parse_args(["pixel", "reskin", "--template", "modern_01", "--source", "pfile_1", *flags])
+        with patch.object(MeowaClient, "submit_and_run") as submit:
+            args.handler(MeowaClient(api_base="https://api.meowa.ai", api_key="offline"), args)
+        assert args.prompt == submit.call_args.args[1]["prompt"] == expected
+
+
 def test_pixel_reskin_action_quote_does_not_upload_or_send_source_id():
     argv = ["pixel", "reskin", "--template", "modern_01", "--reskin-mode", "actions",
             "--source-job-id", "job_1", "--action-id", "water_front", "--action-id", "water_side"]

@@ -122,7 +122,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     rs.add_argument("--template", default="wuxia_01", help="Reskin template ID (default: wuxia_01).")
     rs.add_argument("--template-revision", help="Published template_revision from reskin-templates --custom.")
     rs.add_argument("--plan-fingerprint", help="Custom template plan_fingerprint from the approved --quote.")
-    rs.add_argument("--prompt", default="", help="Optional extra visual instruction.")
+    rs.add_argument("--prompt", default="", help="Omit by default. Only include an appearance change explicitly requested by the user.")
     rs.add_argument("--resolution", choices=("1K", "2K"), default="1K", help="Resolution tier (default: 1K).")
     rs.add_argument("--bg-color", choices=("white", "green", "magenta"), default="green", help="Background color (default: green).")
     rs.add_argument("--remove-bg", choices=("none", "standard"), default="none",

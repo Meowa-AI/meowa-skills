@@ -84,6 +84,8 @@ python3 <skill-dir>/meowa.py check --offline
 
 > **Large detailed pixel still animation:** [tutorials/frame-animation/large-pixel-animation.md](tutorials/frame-animation/large-pixel-animation.md) is recommended for vision-capable frontier agents, because it requires inspecting individual pixels and repairing seams and outlines frame by frame. For small sprites, prefer Meowa frame animation (`meowa.py anim skeleton` / `anim v2`).
 
+> **Pixel template reskin** — For `pixel reskin`, omit `--prompt` by default. Include only an extra appearance change the user explicitly requests. Never add a character description, consistency reminders or generic quality constraints.
+
 > **Private pixel character templates:** run `pixel reskin-templates --custom`. The default is a green background with removal off. Choose `--bg-color` and `--remove-bg` before quoting the selected actions and published revision. See [custom character actions and authoring](references/pixel-and-hd-assets.md#custom-character-actions).
 
 ### Step 3: Standard Execution, Quoting & Recovery
