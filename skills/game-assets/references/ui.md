@@ -36,7 +36,7 @@ python3 <skill-dir>/meowa.py ui generate \
 
 - **Modes:**
   - `--mode precise` *(recommended within `ui generate`)*: render an exact layout using `--layout @layout.json`, optional `--style-ref <image>`, and optional `--precise-prompt-override`.
-  - `--mode extract`: extract UI components from `--source <image>` (or a single `--ref`).
+  - `--mode extract`: extract UI components from `--source <image>` (or a single `--ref`). Optional `--auto-layer-split` (default off; requires `--model nano-banana-3`) lets AI plan 1 flat sheet or minimal 2–6 editable pixel-aligned layers from a single prompt, reserving max credits upfront and refunding unused layers on completion (run `--quote` first to inspect `min_credits`/`max_credits`).
   - `--mode generate` *(legacy default)*: unconstrained UI sheet from prompt and optional `--template` / `--ref` (prefer sketch + `image generate` or `--mode precise` instead).
 - **Defaults:** `--model image-2.5` (`image-2.5|image-2.6|nano-banana|nano-banana-3`), `--quality standard` (`standard|detailed|ultimate`), `--resolution 2K` (`1K|2K`), `--aspect-ratio 1:1` (`1:1|4:3|3:4|16:9|9:16`), `--bg-color '#cccccc'`, `--remove-bg standard` (`none|standard|advanced`), `--split-components` enabled (`--no-split-components` disables; optional `--split-alpha-threshold`, `--split-connectivity 4|8`, `--split-min-component-size`, `--split-bbox-padding`).
 - `image-2.5`, `image-2.6`, and `nano-banana-3` offer free native `--remove-bg standard` (`advanced` is unavailable on these models). Smart UI Split does **not** support `nano-banana-3`.

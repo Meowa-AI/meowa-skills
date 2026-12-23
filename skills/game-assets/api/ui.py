@@ -44,6 +44,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     gen.add_argument("--split-connectivity", type=int, choices=(4, 8), default=4, help="Pixel connectivity 4|8 (default: 4).")
     gen.add_argument("--split-min-component-size", type=int, default=16, help="Min component size px (default: 16).")
     gen.add_argument("--split-bbox-padding", type=int, default=8, help="Bounding box padding px (default: 8).")
+    gen.add_argument("--auto-layer-split", action="store_true", default=False, help="Auto-plan 1 flat sheet or 2-6 editable layers for --mode extract with --model nano-banana-3 (default: false; reserves max credits and refunds unused layers).")
     gen.add_argument("--source", default=None, help="Primary extraction source image / asset_id (for --mode extract).")
     gen.add_argument("--ref", action="append", default=[], help="Additional reference images / asset_ids (repeatable).")
     gen.add_argument("--style-ref", default=None, help="Optional style reference image / asset_id (for --mode precise).")
@@ -76,6 +77,11 @@ def _handle_generate(client: MeowaClient, args: argparse.Namespace) -> dict[str,
             raw_source = raw_refs.pop(0)
         else:
             raise ValueError("--mode extract requires --source (or a single --ref image)")
+    if args.auto_layer_split:
+        if gen_mode != "extract":
+            raise ValueError("--auto-layer-split is only supported with --mode extract")
+        if args.model != "nano-banana-3":
+            raise ValueError("--auto-layer-split requires --model nano-banana-3")
 
     source_id = None if (quote_only or not raw_source) else client.ensure_asset_id(raw_source, kind="image", project_id=project_id)
     style_ref_id = None if (quote_only or not args.style_ref) else client.ensure_asset_id(args.style_ref, kind="image", project_id=project_id)
@@ -98,6 +104,7 @@ def _handle_generate(client: MeowaClient, args: argparse.Namespace) -> dict[str,
         "split_min_component_size": args.split_min_component_size,
         "split_bbox_padding": args.split_bbox_padding,
         "generation_mode": gen_mode,
+        **({"auto_layer_split": True} if args.auto_layer_split else {}),
         "reference_asset_ids": ref_ids,
     }
     if source_id:

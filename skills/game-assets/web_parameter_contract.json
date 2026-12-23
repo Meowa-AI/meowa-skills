@@ -1522,6 +1522,11 @@
           "flag": "--split-components",
           "default": true,
           "request_field": "split_components"
+        },
+        "auto_layer_split": {
+          "flag": "--auto-layer-split",
+          "default": false,
+          "request_field": "auto_layer_split"
         }
       },
       "endpoint": "/api/v2/ui/generate"
