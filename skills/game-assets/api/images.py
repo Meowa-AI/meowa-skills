@@ -95,7 +95,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     ap.add_argument("--pack-mode", choices=("batch", "grid", "evolution"), default="batch", help="Pack planning mode (default: batch).")
     ap.add_argument("--sprite-size", default=None, help="Optional fixed cell size for grid or evolution mode (24x24, 32x32, 48x48, 64x64, 96x96, 128x128).")
     ap.add_argument("--target-count", type=int, default=None, help="Optional cell count for uniform grid mode.")
-    ap.add_argument("--remove-bg", choices=("none", "standard"), default="standard", help="Background removal (default: standard, +5 credits).")
+    ap.add_argument("--remove-bg", choices=("standard",), default="standard", help="Mandatory free Meowa background removal (standard, 0 credits).")
     ap.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(ap)
     ap.set_defaults(handler=_handle_pixel_asset_pack)

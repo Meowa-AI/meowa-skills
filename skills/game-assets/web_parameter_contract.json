@@ -1120,11 +1120,10 @@
           "flag": "--remove-bg",
           "default": "standard",
           "choices": [
-            "none",
             "standard"
           ],
           "request_field": "remove_bg_method",
-          "available_when": "default standard (+5 credits); none (0 credits)"
+          "available_when": "mandatory free Meowa matting (standard, 0 credits)"
         },
         "pack_mode": {
           "flag": "--pack-mode",
