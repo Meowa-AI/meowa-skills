@@ -1098,7 +1098,10 @@
           "default": "top-down",
           "choices": [
             "top-down",
-            "isometric"
+            "extreme-topdown",
+            "isometric",
+            "front",
+            "side"
           ],
           "request_field": "view"
         },

@@ -87,10 +87,10 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     add_common_execution_args(gen)
     gen.set_defaults(handler=_handle_pixel_general)
 
-    ap = sp.add_parser("asset-pack", help="Generate a themed top-down or isometric pixel asset pack sheet.")
+    ap = sp.add_parser("asset-pack", help="Generate a themed pixel asset pack sheet (top-down, extreme-topdown, isometric, front, or side).")
     ap.add_argument("--prompt", required=True, help="Theme and contents description.")
     ap.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
-    ap.add_argument("--view", choices=("top-down", "isometric"), default="top-down", help="Pack viewpoint (default: top-down).")
+    ap.add_argument("--view", choices=("top-down", "extreme-topdown", "isometric", "front", "side"), default="top-down", help="Pack viewpoint (default: top-down).")
     ap.add_argument("--resolution", choices=("auto", "1K", "2K"), default="auto", help="Resolution tier (default: auto).")
     ap.add_argument("--pack-mode", choices=("batch", "grid", "evolution"), default="batch", help="Pack planning mode (default: batch).")
     ap.add_argument("--sprite-size", default=None, help="Optional fixed cell size for grid or evolution mode (24x24, 32x32, 48x48, 64x64, 96x96, 128x128).")
