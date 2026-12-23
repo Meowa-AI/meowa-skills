@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.22.4",
+  "version": "2026.12.24.1",
   "artifact_policy_version": 2,
   "runner": "meowa.py",
   "files": {
@@ -8,7 +8,7 @@
     "api/__init__.py": "2e7428348b12cc7f73cce683d912448bd7d38bb0926c4a38c730533217e3872f",
     "api/animations.py": "aeecff6c85395ab82bab5a49148f206dbb3612105dc05061a91d0be15badbf6c",
     "api/audio.py": "e202a8ce38f27d07a2c4207f7d1712c684fa32ab07c09920fa74a5d60a6474a8",
-    "api/client.py": "d4b2c2962bc676806a00ec5aac4908c6c499ea3aa95b4b30ba25bde17e3199b1",
+    "api/client.py": "2071566799160619bce19dd49070e008aa103803a7ec57590e1c31c1e83e11dc",
     "api/download.py": "02f13e9b53824f635d0fb5f5cb30556aa14fec42a533b1c22258c8f8b6a0e7c4",
     "api/images.py": "b04f3c59f71aa1f5673db38969054100099a6bbfdad67dc2320fdb297b4e66cf",
     "api/maps.py": "3a2b30503ea0ac16fde0f7759f07f3a4d4407a8896155e2b0dbe651650541e8b",
