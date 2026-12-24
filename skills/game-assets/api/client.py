@@ -191,6 +191,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "maps/image-expand": frozenset({"style_mode", "model", "quality", "resolution", "generation_speed"}),
     "animations/v2/generate": frozenset({"duration_seconds", "quality", "style_mode", "resolution", "animation_model", "remove_bg_method", "remove_bg_batch_size", "high_frame_rate", "local_region", "frame_count", "width", "height"}),
     "animations/v2/omni-reference": frozenset({"duration_seconds", "reference_video_duration_seconds", "style_mode", "resolution", "animation_model", "remove_bg_method", "remove_bg_batch_size", "alpha_mode", "high_frame_rate", "reference_video_count", "reference_image_count", "reference_video_asset_ids", "reference_image_asset_ids", "skeleton_ref_config", "frame_count"}),
+    "animations/equipment-split": frozenset({"mode", "style_mode", "resolution", "item_count", "frame_count"}),
     "animations/frame-edit": frozenset({"style_mode", "remove_bg_method", "generation_speed", "resolution", "frame_count", "width", "height"}),
     "animations/v1/generate": frozenset({"engine", "style_mode", "intelligence", "remove_bg_method", "frame_count", "width", "height"}),
     "animations/v1/keyframes": frozenset({"engine", "style_mode", "remove_bg_method", "frame_count", "width", "height"}),

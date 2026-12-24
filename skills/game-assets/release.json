@@ -6,14 +6,14 @@
     "SKILL.md": "f5d8d6dfe378a064ec2aadda8c6fca2b770e6b4d39b7461dc0f018e52be07ecc",
     "agents/openai.yaml": "040ed6b082f8cc09d48fe61f0b61d92fef6d89226c0a27ba1e868f9e6d8dc47d",
     "api/__init__.py": "2e7428348b12cc7f73cce683d912448bd7d38bb0926c4a38c730533217e3872f",
-    "api/animations.py": "aeecff6c85395ab82bab5a49148f206dbb3612105dc05061a91d0be15badbf6c",
+    "api/animations.py": "ff7493d4144358867f6d2cec27b8107ea5bfe0fcee21ddbd7753670d374f963e",
     "api/audio.py": "e202a8ce38f27d07a2c4207f7d1712c684fa32ab07c09920fa74a5d60a6474a8",
-    "api/client.py": "2071566799160619bce19dd49070e008aa103803a7ec57590e1c31c1e83e11dc",
+    "api/client.py": "9fc8d7078da0788780b7231ce63bb4f3ea4f24722b0c863bf10a7ad289e97ef0",
     "api/download.py": "02f13e9b53824f635d0fb5f5cb30556aa14fec42a533b1c22258c8f8b6a0e7c4",
     "api/images.py": "b04f3c59f71aa1f5673db38969054100099a6bbfdad67dc2320fdb297b4e66cf",
     "api/maps.py": "3a2b30503ea0ac16fde0f7759f07f3a4d4407a8896155e2b0dbe651650541e8b",
     "api/reskin.py": "b714aac6e092cc3ce9eaa35882ab294f11f3d3dd86e03bf74278b101a134a35a",
-    "api/routing.py": "2d16044a15169dc98ab3d1484447accc8e4e05cf15fb9a32e2a8fdb7bd3c00ae",
+    "api/routing.py": "51eaa29d8cf8146fcdd99c857e838d08ea1a130a90515760defbe145da4ebeb8",
     "api/spine.py": "dac637d3e6b84ab8fc23d07cd089d8a39d06fda60c79f13c1778be86f2e0ca01",
     "api/tools.py": "d3ddfa9c42816741582738a98ad110c875d97ac818506e435dddc252fc28cf1b",
     "api/ui.py": "9c3a8ef1a69421580b4d2a57a58a88f95516a7cc2bf62d005d608ecf42ffb416",
@@ -22,9 +22,9 @@
     "assets/map-tile-layout-demo.html": "2d9296d6b57138c05ecf18341d70c7e2d586022310dfe8ffa690ca894bdf763c",
     "meowa.py": "de1a10a1065a4ac48e803ef5a32331b13f06e7eb81fb5c674be3caa0463c8076",
     "references/audio.md": "e3b70400c99939b479c314b75112afa713697cf107bf39a94945b0cc26126173",
-    "references/capability-routing.md": "edfe2fe070d28bca28d106dc52a76af3cfe5d4b39ad12faab7d4bcac4169d991",
+    "references/capability-routing.md": "2d046c9f368e61715f43c110dcd7300b3b717be63684c807585cc1b925cb66eb",
     "references/cliff-tall-tileset.md": "3f62be466c2be7e112f22965b1de46783b88d10106710ea570cd309023a373bc",
-    "references/frame-animation.md": "4cb0a98360260aa6ae5bbc51a9f46cde5ace7c08c8927b5eb034389a3056f364",
+    "references/frame-animation.md": "f4e93bcd4ec3e409a7d39ffb7b459c19fc23c123681e130dba2c0e76993c3b4c",
     "references/game-design.md": "74849b7f2966a8e575a3c9c3c2533d0ed4ca574742b42662eb0ababb10e5dc0c",
     "references/game-development.md": "3ef1a9478ab59ca1062111b133e5caa59cae7bc83f86207dcf37b5bb74ef7eba",
     "references/image-tools.md": "c127f8d2f357351c88f8a7551b4c52edd4517f4072c4f14ed7d45e1ae797adca",
@@ -103,6 +103,6 @@
     "vfx/cli.cjs": "1c1581a112969b0ffdca8e754abe4c1301b2decdf38f016643080c8f337ed4f4",
     "vfx/decode_image.py": "e83087559b3e6c1cf0153f496559f9023dbcaab6ac65eac01c4419940ef2b10b",
     "vfx/godot-sources.zip": "eda651fc67efeca7641e73f9e9bbbbcf9339e28e884979f8db0041f18c49275c",
-    "web_parameter_contract.json": "a3223ba244672834a3cc459807facd8a8a380665e2ce091be5fa95f6462e7627"
+    "web_parameter_contract.json": "732e4c28075da0001f8c1415495cecea3cab6e69ae242f56368e11b6d6caf656"
   }
 }

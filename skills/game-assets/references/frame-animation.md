@@ -33,6 +33,7 @@ For reusable pixel actions, [turn approved Meowa animations into a template](../
 | Omni-Reference motion transfer | `anim omni-ref-prompt`, `anim omni-ref` | 0–1 reference video/GIF/WebP + 0–3 images with `@` slot syntax |
 | Frame Animation V2 (highest freedom) | `anim v2-prompt`, `anim v2` | First frame, first+last transition, or `--local-region`; optional synced WAV |
 | Animated-frame reskin | `anim frame-edit` | Reskins an existing GIF/WebP while preserving frame timing |
+| Paper-doll equipment split | `anim equipment-split` | Lifts worn items out of an animation as aligned transparent strips |
 | Legacy Frame Animation V1 & Keyframes | `anim v1`, `anim v1-prompt`, `anim v1-remove-bg`, `anim keyframes` | Legacy V1 route (minimal pixel idles or explicit keyframe interpolation) |
 
 For deterministic blade trails, afterimages, flying swords, or pixel VFX on existing frames, use the offline [VFX Workshop](../vfx/README.md). For seamless background loops, see [image-tools.md](image-tools.md).
@@ -202,6 +203,32 @@ python3 <skill-dir>/meowa.py anim frame-edit \
 ```
 
 Reskins an existing animated GIF or WebP while preserving source frame timing and layout. Keep animated inputs compact (e.g. `~96×96`, `~8` frames) and prefer at most one `--ref`; supports `--quote` and `--dry-run`.
+
+## Paper-Doll Equipment Split (`anim equipment-split`)
+
+Lifts hair, clothes, shoes or weapons out of a 1–32 frame animation. Every item comes back as one horizontal strip with the original frame size, position and frame count, plus an animated preview. The job price counts items, not frames.
+
+```bash
+python3 <skill-dir>/meowa.py anim equipment-split --source ./walk.webp --body ./walk-body.webp \
+  --style-mode pixel --layers @items.json --output-dir ./outputs/walk-gear --quote
+```
+
+```json
+[
+  {"category": "shoes", "name": "Boots", "prompt": "both dark boots",
+   "marks": [{"frame": 0, "type": "rect", "bbox": [0.42, 0.88, 0.62, 1.0]}]},
+  {"category": "top", "name": "Shirt", "prompt": "red shirt and belt"},
+  {"category": "weapon", "name": "Sword", "prompt": "sword including the white slash trail"}
+]
+```
+
+- **`--mode manual` (default): you are the planner.** View every frame first, then list items **bottom to top**. Each needs a `prompt`, `marks`, or both. `marks` use `rect`/`brush`/`erase` as in [Universal Split](image-tools.md#universal-split-tools-layer-split), with `[0, 1]` coordinates **inside one frame** and a 0-based `frame`. Marking one clear frame is enough, the item is followed through the others.
+- `category`: `hair|headwear|facewear|top|bottom|outfit|gloves|shoes|backwear|weapon|accessory|other`. `backwear` (cape, tail, backpack) is stacked behind the body.
+- `--body` is the same action on a bare body. It is optional but keeps hidden hands and waistlines correct. It is not charged.
+- Sprite sheets need `--grid ROWSxCOLS` and optionally `--fps`. Pixel art must fit at least 4× enlargement at 2K, otherwise reduce frames.
+- `--mode auto --body …` hands planning, repair and items that pass both in front of and behind the body to a cloud agent. It adds a fixed fee by frame count.
+- **Review:** outputs are ordered bottom to top. Stack them and compare with every source frame. If one item is wrong, resubmit only that item with a tighter mark or description. If a weapon or cape changes sides during the action, split it into two items or use auto mode.
+- Cost: 10 credits per item at 1K or 20 at 2K, plus 5 per started group of six items. Undelivered items are refunded.
 
 ## Validate
 

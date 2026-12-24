@@ -1,4 +1,4 @@
-"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, skeleton-catalog, skeleton-search, skeleton-motion, skeleton-download, skeleton-preview, skeleton, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit}."""
+"""Animation domain commands: meowa.py anim {v2, v2-prompt, omni-ref, omni-ref-prompt, skeleton-catalog, skeleton-search, skeleton-motion, skeleton-download, skeleton-preview, skeleton, v1, v1-prompt, keyframes, v1-remove-bg, frame-edit, equipment-split}."""
 from __future__ import annotations
 
 import argparse
@@ -429,6 +429,22 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     fe.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(fe)
     fe.set_defaults(handler=_handle_frame_edit)
+
+    # 12. equipment-split
+    eq = sp.add_parser("equipment-split", help="Split worn equipment out of a 1-32 frame animation into aligned transparent strips.")
+    eq.add_argument("--source", required=True, help="Animated GIF/WebP, sprite sheet (with --grid), or V2 asset_id.")
+    eq.add_argument("--mode", choices=("manual", "auto"), default="manual", help="manual: you describe every item. auto: a cloud agent plans, repairs and handles front/back items (needs --body).")
+    eq.add_argument("--layers", default=None, help="Manual mode: bottom-to-top JSON item specs or @file (1-31 items).")
+    eq.add_argument("--prompt", default="", help="Auto mode: what to split.")
+    eq.add_argument("--max-items", type=int, default=7, help="Auto mode: maximum items (default: 7).")
+    eq.add_argument("--body", default=None, help="Same action on a bare body, same frames and size. Improves occluded parts.")
+    eq.add_argument("--style-mode", choices=("hd", "pixel"), default="hd", help="Use pixel to restore the source grid (default: hd).")
+    eq.add_argument("--resolution", choices=("1K", "2K"), default=None, help="Default: 1K for pixel, 2K for hd.")
+    eq.add_argument("--grid", default=None, metavar="ROWSxCOLS", help="Sprite sheet layout of --source, e.g. 1x11.")
+    eq.add_argument("--body-grid", default=None, metavar="ROWSxCOLS", help="Sprite sheet layout of --body.")
+    eq.add_argument("--fps", type=float, default=None, help="Playback speed of a sprite sheet (default: 10).")
+    add_common_execution_args(eq)
+    eq.set_defaults(handler=_handle_equipment_split)
 
 
 def _v2_body(client: MeowaClient, args: argparse.Namespace, *, include_job_fields: bool) -> dict[str, Any]:
@@ -1204,3 +1220,45 @@ def _handle_frame_edit(client: MeowaClient, args: argparse.Namespace) -> dict[st
     if quote_only and fallback_note and isinstance(result, dict):
         result = {**result, "estimate_basis": "default_fallback", "estimate_warning": fallback_note}
     return result
+
+
+def _parse_grid(raw: str | None, flag: str) -> list[int] | None:
+    if raw is None:
+        return None
+    match = re.fullmatch(r"([1-9]\d?)x([1-9]\d?)", raw.strip().lower())
+    if match is None or int(match[1]) * int(match[2]) > 32:
+        raise CliUsageError(f"{flag} expects ROWSxCOLS with at most 32 cells, e.g. 1x11")
+    return [int(match[1]), int(match[2])]
+
+
+def _handle_equipment_split(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
+    grid, body_grid = _parse_grid(args.grid, "--grid"), _parse_grid(args.body_grid, "--body-grid")
+    resolution = args.resolution or ("1K" if args.style_mode == "pixel" else "2K")
+    body: dict[str, Any] = {
+        **build_common_job_fields(args), "mode": args.mode, "style_mode": args.style_mode, "resolution": resolution,
+    }
+    quote_params: dict[str, Any] = {"mode": args.mode, "style_mode": args.style_mode, "resolution": resolution}
+    if args.mode == "manual":
+        layers = parse_json_arg(args.layers, label="layers") if args.layers else None
+        if not isinstance(layers, list) or not 1 <= len(layers) <= 31 or not all(isinstance(layer, dict) for layer in layers):
+            raise CliUsageError("--mode manual requires --layers with 1-31 item objects")
+        body["layers"] = layers
+        quote_params["item_count"] = len(layers)
+    else:
+        if args.layers or not args.body:
+            raise CliUsageError("--mode auto requires --body and does not accept --layers")
+        body.update(prompt=args.prompt, max_items=args.max_items)
+        quote_params["item_count"] = args.max_items
+        if args.quote:
+            frames = grid[0] * grid[1] if grid else client.inspect_media_for_quote(args.source).get("frame_count")
+            if isinstance(frames, int):
+                quote_params["frame_count"] = frames
+    project_id = getattr(args, "project_id", None)
+    for name, path in (("source_asset_id", args.source), ("body_asset_id", args.body)):
+        if path:
+            body[name] = "quote-placeholder" if args.quote else client.ensure_asset_id(path, kind="image", project_id=project_id)
+    body.update({key: value for key, value in (("grid", grid), ("body_grid", body_grid), ("fps", args.fps)) if value is not None})
+    return client.submit_and_run(
+        "/api/v2/animations/equipment-split", body, args=args, operation="animations/equipment-split",
+        quote_params=quote_params, slug_seed="equipment-split",
+    )

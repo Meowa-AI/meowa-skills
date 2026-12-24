@@ -109,6 +109,7 @@ _SERVER_IDEMPOTENT_KEYED_POST_PATHS = frozenset(
         "/api/v2/animations/v2/generate",
         "/api/v2/animations/v2/omni-reference",
         "/api/v2/animations/frame-edit",
+        "/api/v2/animations/equipment-split",
         "/api/v2/animations/v1/generate",
         "/api/v2/animations/v1/keyframes",
         "/api/v2/spine/template-generate",

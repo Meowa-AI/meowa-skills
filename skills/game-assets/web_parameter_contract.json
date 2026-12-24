@@ -684,6 +684,65 @@
       },
       "endpoint": "/api/v2/tools/remove-background"
     },
+    "animation_layer_split": {
+      "command": "anim equipment-split",
+      "recovery_command": "poll",
+      "recovery_workflow_id": "animation_layer_split",
+      "web_sources": [
+        "components/PaperdollDecompositionDock.tsx",
+        "hooks/useAnimationSplit.ts"
+      ],
+      "parameters": {
+        "source": {
+          "flag": "--source",
+          "required": true,
+          "request_field": "source_asset_id"
+        },
+        "mode": {
+          "flag": "--mode",
+          "default": "manual",
+          "choices": [
+            "manual",
+            "auto"
+          ],
+          "request_field": "mode"
+        },
+        "layers": {
+          "flag": "--layers",
+          "default": null,
+          "request_field": "layers"
+        },
+        "max_items": {
+          "flag": "--max-items",
+          "default": 7,
+          "request_field": "max_items"
+        },
+        "body": {
+          "flag": "--body",
+          "default": null,
+          "request_field": "body_asset_id"
+        },
+        "style_mode": {
+          "flag": "--style-mode",
+          "default": "hd",
+          "choices": [
+            "hd",
+            "pixel"
+          ],
+          "request_field": "style_mode"
+        },
+        "resolution": {
+          "flag": "--resolution",
+          "default": null,
+          "choices": [
+            "1K",
+            "2K"
+          ],
+          "request_field": "resolution"
+        }
+      },
+      "endpoint": "/api/v2/animations/equipment-split"
+    },
     "animation_edit": {
       "command": "anim frame-edit",
       "recovery_command": "poll",
