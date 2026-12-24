@@ -114,14 +114,14 @@ Pixel-art games grow across days and sessions; verbal conventions drift easily. 
 
 ### Path A: Pixel V2 Adaptive Templates (Best for Perspective-Locked Batches)
 
-Trigger Pixel V2 (adaptive native-transparent grids) via `pixel template-generate` with **`--model nano-banana-3`**:
+Trigger Pixel V2 (adaptive native-transparent grids) via `pixel template-generate` with **`--pixel-mode v2`**:
 
 1. **Discover V2 perspective templates:**
    ```bash
-   python3 <skill-dir>/meowa.py pixel templates
-   python3 <skill-dir>/meowa.py pixel templates --category large
+   python3 <skill-dir>/meowa.py pixel templates --pixel-mode v2
+   python3 <skill-dir>/meowa.py pixel templates --pixel-mode v2 --category large
    ```
-   Check `supports_auto_grid: true`, `camera_perspective`, `auto_grid_featured`, `auto_grid_presets` (default/max counts per resolution), and preview URLs (`auto_grid_preview_image_url`, `auto_grid_stage_preview_image_url`):
+   Check `supported_pixel_modes`, `camera_perspective`, `auto_grid_featured`, `auto_grid_presets` (default/max counts per resolution), and preview URLs (`auto_grid_preview_image_url`, `auto_grid_stage_preview_image_url`):
    - **Side-view (`side-view`):** e.g. `char_32_side`, `char_40_side`, `48px characters`, `xianxia_64px`, `monster_64_side`, `building_96_side`, `building_128_front`, `weapon`.
    - **Top-down & extreme top-down (`topdown`):** e.g. `char_48_topdown`, `char_64_topdown`, `char_48_extreme_topdown`, `char_64_extreme_topdown`, `monster_64_extreme_topdown`, `building_96_topdown`, `tree_128_topdown`, plus tree/plant/ore/`food` presets. (If a size lacks a dedicated regular top-down monster template, reuse the matching `char_*_topdown` template and trust `camera_perspective` from `pixel templates`.)
    - **Isometric 2.5D (`isometric`):** e.g. `char_48_isometric`, `char_64_isometric`, `beast_64_isometric`, `monster_64_isometric`, `building_128_isometric`, `building_256_isometric`.
@@ -131,12 +131,12 @@ Trigger Pixel V2 (adaptive native-transparent grids) via `pixel template-generat
    ```bash
    python3 <skill-dir>/meowa.py pixel template-generate \
      --template char_64_topdown \
-     --model nano-banana-3 --resolution 1K --target-count 4 \
+     --pixel-mode v2 --resolution 1K --target-count 4 \
      --remove-bg standard \
      --prompt "4 fantasy adventurers: silver knight, forest archer, fire mage, holy cleric; crisp silhouettes and clean color blocks" \
      --output-dir ./outputs/party-topdown
    ```
-   > Note: `128px`/`256px`, `building_96_topdown`, and `large_*`/`xlarge_*` templates require `--resolution 2K`. `nano-banana-3` provides free native `--remove-bg standard` (`advanced` is unsupported).
+   > Note: `128px`/`256px`, `building_96_topdown`, and `large_*`/`xlarge_*` templates require `--resolution 2K`. `--pixel-mode v2` provides free native `--remove-bg standard` (`advanced` is unsupported), and `--target-count` is clamped down to the tier max (ignored by `v1` templates).
 
 ### Path B: Existing HD Art / Concept → Pixel Art
 

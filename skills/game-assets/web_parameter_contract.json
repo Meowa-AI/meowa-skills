@@ -1095,16 +1095,14 @@
           "default": "",
           "request_field": "template_config.direction"
         },
-        "model": {
-          "flag": "--model",
+        "pixel_mode": {
+          "flag": "--pixel-mode",
           "default": null,
           "choices": [
-            "nano-banana",
-            "nano-banana-3",
-            "image-2.5",
-            "image-2.6"
+            "v1",
+            "v2"
           ],
-          "request_field": "model"
+          "request_field": "pixel_mode"
         },
         "resolution": {
           "flag": "--resolution",
@@ -1119,7 +1117,8 @@
         "target_count": {
           "flag": "--target-count",
           "default": null,
-          "request_field": "target_count"
+          "request_field": "target_count",
+          "available_when": "v2 only (clamped down to template max; ignored by v1 templates)"
         },
         "optimize_prompt": {
           "flag": "--optimize-prompt",
@@ -1139,7 +1138,7 @@
             "advanced"
           ],
           "request_field": "template_config.remove_bg_method",
-          "available_when": "nano-banana-3: none or standard (free native); nano-banana: none, standard, advanced"
+          "available_when": "pixel_mode=v2: none or standard (free native); pixel_mode=v1: none, standard, advanced"
         }
       },
       "endpoint": "/api/v2/pixel/template-generate"

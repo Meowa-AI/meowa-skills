@@ -11,7 +11,7 @@ Read this guide together with [capability-routing.md](capability-routing.md) whe
 | Model | CLI `--model` Value | Characteristics & When to Use |
 |---|---|---|
 | **Nano Banana 2.1** | `nano-banana` | Previous-generation model. Art rendering can occasionally feel slightly nicer than Nano Banana 3, and it retains the highest grid stability on small `<96px` pixel sprites, but it is outperformed by Nano Banana 3 on everything else (no native transparency, weaker editing/precision). **Generally do not choose it** unless a command does not yet accept `nano-banana-3`, or you specifically need small `<96px` `pixel exact-size` stability. |
-| **Nano Banana 3** *(Flagship)* | `nano-banana-3` | **Recommended first choice (or at least worth trying first) for most tasks that support it.** Supports free native transparent backgrounds (`--remove-bg standard`), native 2–6 layer splitting, high-precision spatial editing, custom sizes (`pixel exact-size >96×96`), and Pixel V2 adaptive grids (`pixel template-generate`). Note: CLI defaults mirror the Meowa web UI (`nano-banana` / `image-2.5`), so pass `--model nano-banana-3` explicitly where supported (except `<96px` `pixel exact-size`). |
+| **Nano Banana 3** *(Flagship)* | `nano-banana-3` | **Recommended first choice (or at least worth trying first) for most tasks that support it.** Supports free native transparent backgrounds (`--remove-bg standard`), native 2–6 layer splitting, high-precision spatial editing, and custom sizes (`pixel exact-size >96×96`). Note: CLI defaults mirror the Meowa web UI (`nano-banana` / `image-2.5`), so pass `--model nano-banana-3` explicitly where supported (except `<96px` `pixel exact-size`; `pixel template-generate` selects `--pixel-mode v2` instead). |
 
 ### Efficiency vs. Cost-Saving Hybrid Workflow (Antigravity, Flow, Gemini, etc.)
 
@@ -28,7 +28,7 @@ Read this guide together with [capability-routing.md](capability-routing.md) whe
 | **GPT Image 2.5** | `image-2.5` | Essentially the same still-image capability as 2.6, **cheaper overall** — prefer `image-2.5` over `image-2.6` for static images unless you specifically want 2.6 or animated GIF output. |
 | **GPT Image 2.6** | `image-2.6` | Same core still capability as 2.5, plus supports native animated GIF generation (`image generate --model image-2.6 --output-format gif`). |
 
-- **Native transparency (`--remove-bg standard`):** Both 2.5 and 2.6 support free native transparent backgrounds on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` (`none|standard` only; fallback to opaque incurs 0 removal charge). **Exception:** on `pixel exact-size`, `image-2.5 --remove-bg standard` runs post-matting and incurs extra removal credits (only `--model nano-banana-3` waives removal credits on `pixel exact-size` and Pixel V2 templates). Always confirm live cost with `--quote`.
+- **Native transparency (`--remove-bg standard`):** Both 2.5 and 2.6 support free native transparent backgrounds on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` (`none|standard` only; fallback to opaque incurs 0 removal charge). **Exception:** on `pixel exact-size`, `image-2.5 --remove-bg standard` runs post-matting and incurs extra removal credits (only `--model nano-banana-3` waives removal credits on `pixel exact-size`; on `pixel template-generate`, use `--pixel-mode v2` for free native transparency). Always confirm live cost with `--quote`.
 - **Important prompt rule:** Whenever requesting a transparent background on GPT Image 2.5/2.6, **explicitly write "transparent background" (and "no drop shadow") in the prompt** — otherwise semi-transparent hazy/foggy halo patches can appear around the subject.
 
 ---
@@ -39,7 +39,7 @@ Read this guide together with [capability-routing.md](capability-routing.md) whe
 |---|---|---|
 | **Art Style & Cleanliness** | Cleaner, crisper linework and silhouettes out of the box. | Often looks more modern and richer aesthetically, **but** excessive fine detail and extra lines can sometimes look busy or slightly "dirty" — raising `--quality` (`detailed` / `ultimate`) improves cleanliness. |
 | **Edit Precision & Layer Splitting** | High spatial accuracy; minimal positional drift; natively powers 2–6 layer splitting (`tools layer-split`). | Lower precision on surgical edits; prone to positional shift or shape distortion when splitting/extracting objects. |
-| **Native Transparency** | `nano-banana-3` offers free native `--remove-bg standard` across supported image/edit/clone/HD/UI and `pixel exact-size` / Pixel V2 commands (`nano-banana` 2.1 does not). | Both `image-2.5` and `image-2.6` offer free native `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` (always specify transparent background in prompt). On `pixel exact-size`, `image-2.5 --remove-bg standard` adds standard matting credits — check `--quote`. |
+| **Native Transparency** | `nano-banana-3` offers free native `--remove-bg standard` across supported image/edit/clone/HD/UI and `pixel exact-size` commands (`pixel template-generate --pixel-mode v2` also waives removal credits; `nano-banana` 2.1 does not). | Both `image-2.5` and `image-2.6` offer free native `--remove-bg standard` on `image generate`, `tools edit`, `tools clone`, `hd template-generate`, and `ui generate` (always specify transparent background in prompt). On `pixel exact-size`, `image-2.5 --remove-bg standard` adds standard matting credits — check `--quote`. |
 
 ### Pixel-Art Performance Rankings
 
@@ -47,7 +47,7 @@ Read this guide together with [capability-routing.md](capability-routing.md) whe
 - **Art Style Diversity:** `GPT Image 2.5/2.6` > `Nano Banana 3` > `Nano Banana 2.1`
 - **Overall Pixel Recommendation:** **`Nano Banana 3`** > `GPT Image 2.5/2.6` = `Nano Banana 2.1`
 
-> **Size nuance on `pixel exact-size`:** For small sprites `<96px`, avoid `nano-banana-3` and use `nano-banana` or `image-2.5`; for areas `>96×96` (and for `pixel template-generate` Pixel V2 adaptive grids), prefer `nano-banana-3`. See [../tutorials/pixel-game-guide.md](../tutorials/pixel-game-guide.md) and [../tutorials/hd-to-pixel.md](../tutorials/hd-to-pixel.md).
+> **Size nuance on `pixel exact-size`:** For small sprites `<96px`, avoid `nano-banana-3` and use `nano-banana` or `image-2.5`; for areas `>96×96`, prefer `nano-banana-3`. For `pixel template-generate`, pass `--pixel-mode v2` for adaptive native-transparent grids. See [../tutorials/pixel-game-guide.md](../tutorials/pixel-game-guide.md) and [../tutorials/hd-to-pixel.md](../tutorials/hd-to-pixel.md).
 
 ---
 
@@ -58,7 +58,6 @@ Check this matrix before passing `--model` so calls never fail validation:
 | Command | Accepted `--model` Values | Default |
 |---|---|---|
 | `image generate` | `image-2.5`, `image-2.6`, `nano-banana`, `nano-banana-3` | `image-2.5` |
-| `pixel template-generate` | `image-2.5`, `image-2.6`, `nano-banana`, `nano-banana-3` *(triggers Pixel V2; check template `supports_auto_grid` / `supported_config_keys`)* | template default |
 | `pixel exact-size` | `nano-banana`, `nano-banana-3` *(prefer `>96×96`)*, `image-2.5` | `nano-banana` |
 | `pixel general` | `image-2.5`, `image-2.6`, `nano-banana` | server default |
 | `pixel pindou` | `nano-banana` only | server default |

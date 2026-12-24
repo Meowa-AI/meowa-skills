@@ -158,7 +158,7 @@ QUOTE_PARAM_KEYS: dict[str, frozenset[str]] = {
     "general-image/generate": frozenset({"model", "quality", "resolution", "generation_speed", "remove_bg_method", "output_format", "gif_size", "frame_count", "reference_asset_ids", "reference_image_count"}),
     "ui/generate": frozenset({"model", "quality", "resolution", "generation_speed", "remove_bg_method", "generation_mode", "source_asset_id", "reference_asset_ids", "style_reference_asset_id", "reference_image_count", "has_canvas_reference", "auto_layer_split"}),
     "ui/smart-split": frozenset({"model", "quality", "resolution", "max_calls", "call_count"}),
-    "pixel/template-generate": frozenset({"template_id", "template_config", "direction", "resolution", "remove_bg_method", "generation_speed", "model", "target_count"}),
+    "pixel/template-generate": frozenset({"template_id", "template_config", "direction", "pixel_mode", "resolution", "remove_bg_method", "generation_speed", "target_count"}),
     "pixel/general-generate": frozenset({"template_id", "aspect_ratio", "view", "model", "remove_bg_method", "generation_speed"}),
     "pixel/asset-pack": frozenset({"view", "resolution", "remove_bg_method", "pack_mode", "sprite_size", "target_count"}),
     "pixel/exact-size-generate": frozenset({"width", "height", "resolution", "content_mode", "strong_mode", "remove_bg_method", "model", "generation_speed"}),

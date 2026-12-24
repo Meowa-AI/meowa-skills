@@ -42,6 +42,7 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
 
     t = sp.add_parser("templates", help="List available pixel templates (standard or large).")
     t.add_argument("--category", choices=("standard", "large"), default=None, help="Filter by template category.")
+    t.add_argument("--pixel-mode", choices=("all", "v1", "v2"), default="all", help="Filter by supported pixel mode (all, v1 classic, or v2 adaptive).")
     add_common_execution_args(t, with_job_controls=False)
     t.set_defaults(handler=_handle_pixel_templates)
 
@@ -50,12 +51,13 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
     tg.add_argument("--prompt", required=True, help="Natural-language description of the pixel asset.")
     tg.add_argument("--ref", action="append", default=[], help="Reference image path or V2 asset_id (repeatable).")
     tg.add_argument("--direction", default="", help="Optional preset direction value.")
+    tg.add_argument("--pixel-mode", choices=("v1", "v2"), default=None, help="Explicit pixel mode: v2 adaptive grid/map or v1 classic (omitted uses v2 for V2-only templates, v1 otherwise).")
     tg.add_argument("--resolution", default="", choices=("", "1K", "2K", "4K"), help="Optional resolution tier.")
     tg.add_argument("--aspect-ratio", default="1:1", help="Target aspect ratio (default: 1:1).")
-    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default=None, help="Background removal override (omit to use template default; nano-banana-3 uses free native standard or none).")
-    tg.add_argument("--model", type=_MODEL_NATIVE, default=None, help="Optional model override (image-2.5|image-2.6|nano-banana|nano-banana-3).")
-    tg.add_argument("--target-count", type=int, default=None, help="Optional sprite count override (within template grid limits).")
-    tg.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=None, help="Toggle creative prompt expansion in nano-banana-3 auto-grid mode.")
+    tg.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default=None, help="Background removal override (omit to use template default; v2 uses free native standard or none).")
+    tg.add_argument("--target-count", type=int, default=None, help="Optional sprite count for v2 templates (clamped down to template max; ignored by v1 templates).")
+    tg.add_argument("--optimize-prompt", action=argparse.BooleanOptionalAction, default=None, help="Toggle creative prompt expansion in v2 auto-grid mode.")
+    tg.add_argument("--model", default=None, help=argparse.SUPPRESS)
     tg.add_argument("--template-config", default="", help="Optional JSON object or @file for template_config.")
     tg.add_argument("--job-name", default="", help="Optional display label.")
     add_common_execution_args(tg)
@@ -152,8 +154,12 @@ def _register_pixel(subparsers: argparse._SubParsersAction) -> None:
 
 def _handle_pixel_templates(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     client.try_ensure_auth()
-    params = {"category": args.category} if args.category else None
-    _, payload = client.request_json("GET", "/api/v2/pixel/templates", params=params, auth_required=False)
+    params: dict[str, str] = {}
+    if args.category:
+        params["category"] = args.category
+    if getattr(args, "pixel_mode", "all") and args.pixel_mode != "all":
+        params["pixel_mode"] = args.pixel_mode
+    _, payload = client.request_json("GET", "/api/v2/pixel/templates", params=params or None, auth_required=False)
     return payload
 
 
@@ -176,10 +182,8 @@ def _handle_pixel_template_generate(client: MeowaClient, args: argparse.Namespac
         body["direction"] = args.direction
     if args.resolution:
         body["resolution"] = args.resolution
-    if args.model:
-        if args.model == "nano-banana-3" and args.remove_bg == "advanced":
-            raise ValueError("nano-banana-3 does not support --remove-bg advanced (use none or standard)")
-        body["model"] = args.model
+    if getattr(args, "pixel_mode", None):
+        body["pixel_mode"] = args.pixel_mode
     if args.target_count is not None:
         body["target_count"] = int(args.target_count)
     if args.optimize_prompt is not None:
