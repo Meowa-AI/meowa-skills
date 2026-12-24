@@ -439,7 +439,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     eq.add_argument("--max-items", type=int, default=7, help="Auto mode: maximum items (default: 7).")
     eq.add_argument("--body", default=None, help="Same action on a bare body, same frames and size. Improves occluded parts.")
     eq.add_argument("--style-mode", choices=("hd", "pixel"), default="hd", help="Use pixel to restore the source grid (default: hd).")
-    eq.add_argument("--resolution", choices=("1K", "2K"), default=None, help="Default: 1K for pixel, 2K for hd.")
+    eq.add_argument("--resolution", choices=("1K", "2K"), default=None, help="Default: 2K.")
     eq.add_argument("--grid", default=None, metavar="ROWSxCOLS", help="Sprite sheet layout of --source, e.g. 1x11.")
     eq.add_argument("--body-grid", default=None, metavar="ROWSxCOLS", help="Sprite sheet layout of --body.")
     eq.add_argument("--fps", type=float, default=None, help="Playback speed of a sprite sheet (default: 10).")
@@ -1233,7 +1233,7 @@ def _parse_grid(raw: str | None, flag: str) -> list[int] | None:
 
 def _handle_equipment_split(client: MeowaClient, args: argparse.Namespace) -> dict[str, Any]:
     grid, body_grid = _parse_grid(args.grid, "--grid"), _parse_grid(args.body_grid, "--body-grid")
-    resolution = args.resolution or ("1K" if args.style_mode == "pixel" else "2K")
+    resolution = args.resolution or "2K"
     body: dict[str, Any] = {
         **build_common_job_fields(args), "mode": args.mode, "style_mode": args.style_mode, "resolution": resolution,
     }

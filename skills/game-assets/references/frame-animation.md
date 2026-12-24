@@ -216,16 +216,16 @@ python3 <skill-dir>/meowa.py anim equipment-split --source ./walk.webp --body ./
 ```json
 [
   {"category": "shoes", "name": "Boots", "prompt": "both dark boots",
-   "marks": [{"frame": 0, "type": "rect", "bbox": [0.42, 0.88, 0.62, 1.0]}]},
+   "marks": [{"type": "rect", "bbox": [0.42, 0.88, 0.62, 1.0]}]},
   {"category": "top", "name": "Shirt", "prompt": "red shirt and belt"},
   {"category": "weapon", "name": "Sword", "prompt": "sword including the white slash trail"}
 ]
 ```
 
-- **`--mode manual` (default): you are the planner.** View every frame first, then list items **bottom to top**. Each needs a `prompt`, `marks`, or both. `marks` use `rect`/`brush`/`erase` as in [Universal Split](image-tools.md#universal-split-tools-layer-split), with `[0, 1]` coordinates **inside one frame** and a 0-based `frame`. Marking one clear frame is enough, the item is followed through the others.
+- **`--mode manual` (default): you are the planner.** View every frame first, then list items **bottom to top**. Each needs a `prompt`, `marks`, or both. `marks` use `rect`/`brush`/`erase` as in [Universal Split](image-tools.md#universal-split-tools-layer-split), with `[0, 1]` coordinates **on the first frame**. Marks are optional hints, the item is followed through the other frames. Describe items the first frame does not show.
 - `category`: `hair|headwear|facewear|top|bottom|outfit|gloves|shoes|backwear|weapon|accessory|other`. `backwear` (cape, tail, backpack) is stacked behind the body.
 - `--body` is the same action on a bare body. It is optional but keeps hidden hands and waistlines correct. It is not charged.
-- Sprite sheets need `--grid ROWSxCOLS` and optionally `--fps`. Pixel art must fit at least 4× enlargement at 2K, otherwise reduce frames.
+- Sprite sheets need `--grid ROWSxCOLS` and optionally `--fps`. Default is 2K. Pixel art at 1K needs at least 6× enlargement, otherwise use 2K. Below 4× at 2K, reduce frames.
 - `--mode auto --body …` hands planning, repair and items that pass both in front of and behind the body to a cloud agent. It adds a fixed fee by frame count.
 - **Review:** outputs are ordered bottom to top. Stack them and compare with every source frame. If one item is wrong, resubmit only that item with a tighter mark or description. If a weapon or cape changes sides during the action, split it into two items or use auto mode.
 - Cost: 10 credits per item at 1K or 20 at 2K, plus 5 per started group of six items. Undelivered items are refunded.
