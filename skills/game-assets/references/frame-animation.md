@@ -108,10 +108,10 @@ python3 <skill-dir>/meowa.py anim omni-ref \
 
 ## 3D Skeleton Animation (`anim skeleton`)
 
-Generates single-direction (`single`, default matching Meowa Web), `4dir`, `8dir`, or `custom` animations from one character image using built-in 3D motion presets. **Unless already stated or unambiguously clear from the current project, confirm camera angle, direction count/cost, facing, body type, resolution, and live quote — and preview the white mannequin first.** The backend always re-renders from the submitted `skeleton_ref_config` parameters; previews never get uploaded as generation inputs.
+Generates single-direction (`single`, default matching Meowa Web), `4dir`, `8dir`, or `custom` (1–9 cells, supporting mixed motions per cell) animations from 1 character image (`single`), 3 turnaround images (`three_view`: `S`, `E`, `N`), or `K` aligned directional images (`aligned_grid`) using built-in 3D motion presets. **Unless already stated or unambiguously clear from the current project, confirm camera angle, direction count/cost, facing, body type, resolution, and live quote — and preview the white mannequin first.** The backend always re-renders from the submitted `skeleton_ref_config` parameters; previews never get uploaded as generation inputs.
 
 ```bash
-# 1. Search the full 3D motion library (2,600+ motions, zero credits, no auth required)
+# 1. Search the full 3D motion library (2,500+ motions, zero credits, no auth required)
 python3 <skill-dir>/meowa.py anim skeleton-search --q "sword slash" --page-size 12
 
 # Or inspect catalog defaults (white bodies, camera presets, directions, pose-tweak specs) or one motion
@@ -127,37 +127,58 @@ python3 <skill-dir>/meowa.py anim skeleton-preview \
 # Optional looping WebP preview: change --format png to --format webp
 
 # Optional: download white mannequin, weapon preview, or selected motion GLB on demand (for Blender/Godot)
-# (All 2,600+ motions are downloaded on demand; colored backend mannequins are strictly excluded.)
+# (All 2,500+ motions are downloaded on demand; colored backend mannequins are strictly excluded.)
 python3 <skill-dir>/meowa.py anim skeleton-download \
   --body chibi --motion walk --output-dir ./outputs/skeleton-assets
 
-# 3. Quote and confirm with user, then generate using the exact confirmed config and matching --style-mode
+# 3. Quote and confirm with user, then generate using the saved config (--motion optional when in --config)
 python3 <skill-dir>/meowa.py anim skeleton \
-  --image ./hero.png --motion walk --config @./outputs/hero-walk-config.json \
+  --image ./hero.png --config @./outputs/hero-walk-config.json \
   --style-mode pixel --resolution 720p --duration 2 --quote
 
 python3 <skill-dir>/meowa.py anim skeleton \
-  --image ./hero.png --motion walk --config @./outputs/hero-walk-config.json \
+  --image ./hero.png --config @./outputs/hero-walk-config.json \
   --style-mode pixel --resolution 720p --duration 2 \
   --output-dir ./outputs/hero-walk-side-E
+
+# Optional: three-view character references (S front, E right, N back; works on single/4dir/8dir/custom, 0 extra ref charge)
+python3 <skill-dir>/meowa.py anim skeleton \
+  --image ./hero-front.png --image ./hero-right.png --image ./hero-back.png \
+  --reference-input-mode three_view --reference-directions S,E,N \
+  --motion walk --direction 4dir --camera-preset topdown \
+  --style-mode pixel --resolution 720p --quote
+
+# Optional: custom multi-motion grid (1..9 compass slots via --config; top-level --motion not required)
+python3 <skill-dir>/meowa.py anim skeleton-preview \
+  --direction custom --camera-preset side \
+  --config '{"custom_cells":[{"slot":"W","direction":"E","motion_id":"walk"},{"slot":"E","direction":"E","motion_id":"run"}]}' \
+  --save-config ./outputs/custom-pack.json --output-dir ./outputs/custom-preview
 ```
 
 ### Shared `SkeletonRefConfig` Parameters (Matched to Meowa Web)
 
 | Flag | JSON Key | Values & Default | Notes |
 |---|---|---|---|
-| `--motion` | `motion_id` | required motion ID | Search via `anim skeleton-search` or inspect via `anim skeleton-motion` |
-| `--direction` | `direction_mode` | `single` (default), `4dir`, `8dir`, `custom` | Stability: `single` > `4dir` > `8dir` |
+| `--motion` | `motion_id` | motion ID (optional if `--config` supplies `motion_id` or `custom_cells`) | Search via `anim skeleton-search` or inspect via `anim skeleton-motion` |
+| `--direction` | `direction_mode` | `single` (default), `4dir`, `8dir`, `custom` | Stability: `single` > `4dir` > `8dir`; auto-resolves to `custom` if `--config` supplies `custom_cells` and `--direction` is omitted |
 | `--camera-preset` | `camera_preset` | `side` (0°), `topdown` (25°, **default**), `overhead` (55°), `birdseye` (80°) | **Trap:** omitting this on a side-scroller yields a 25° top-down view! |
 | `--elevation-deg` | `elevation_deg` | `0..80` (defaults to preset angle) | Optional fine-grained elevation override |
 | `--single-direction` | `single_direction` | `S`/`SE`/`E`/`NE`/`N`/`NW`/`W`/`SW` (`side`→`E`, topdown→`S`) | Always pass explicitly for single view (`E`=right, `W`=left, `S`=front, `N`=back) |
 | `--mirror` / `--no-mirror` | `mirror` | `true` default on `4dir`/`8dir`; forced `false` on `single`/`custom` | Keep mirror enabled for sharper per-panel quality unless strongly asymmetric (`4dir` mirror renders `1×3` `S/E/N` + mirrored `W`, while `--no-mirror` renders true `2×2` `S/E/N/W`; `8dir` mirror renders `2×3` `S/SE/E/NE/N` + mirrored `SW/W/NW`, while `--no-mirror` renders true `3×3` center-empty) |
 | `--body-type` | `body_type` | `chibi` (default), `realistic` | Match character proportions |
-| `--motion-profile` | `motion_profile` | `steady`, `dynamic` (auto if omitted) | Optional timing/stabilization override |
-| `--config` | whole object | JSON or `@file` | Advanced keys: `custom_cells`, `custom_directions`, `pose_tweaks`, `motion_pose_tweaks`; explicit CLI flags override matching keys |
+| `--motion-profile` | `motion_profile` | `steady`, `dynamic` (auto if omitted) | Auto picks `dynamic` for HD and new sword motions, `steady` for other pixel motions |
+| `--weapon-proxy-mode` | `weapon_proxy_mode` | `auto` (default), `show`, `hide` | Controls 3D weapon proxy visibility for sword motions with built-in weapon models (supported in both `anim skeleton-preview` and `anim skeleton`) |
+| `--config` | whole object | JSON or `@file` | Advanced keys: `custom_cells`, `custom_directions`, `pose_tweaks`, `motion_pose_tweaks`, `weapon_proxy_mode`, `reference_input_mode`, `reference_directions`; explicit CLI flags override matching keys |
 
-- **Direction count & cost warning:** always check how many directions are needed (unless already stated or clear from the project). **`1080p`/`1080p_full` costs substantially more than `480p`/`720p`:** recommend **`single`** (`480p`/`720p`) or **`4dir`** (`720p+`) for experiments, and reserve **`8dir`** (which requires `1080p`+ for per-panel clarity) for confirmed final runs after sharing live `--quote` costs.
-- **Generation flags & limits:** `--style-mode pixel` (`pixel|hd`), `--resolution 1080p` (`480p|720p|1080p|1080p_full`; `4dir`/3–4 cells require `720p+`, `8dir`/5–9 cells require `1080p+`), `--duration 2` (`2|3|4`), `--remove-bg none`, `--bg-color '#00b140'` (auto `#c6c6c6` under removal), `--alpha-mode sharp` (pixel) / `soft` (hd). Supports `--high-frame-rate`, `--auto-scale-to-input` (HD), `--quote`, and `--dry-run`. Server runs AI prompt compilation automatically.
+- **Multi-view character references (`--image`, `--reference-input-mode`, `--reference-directions`):** repeat `--image` (`1..8` paths or V2 asset IDs) with **0 extra reference-image surcharge** (opaque inputs are also auto-matted at 0 extra credits):
+  - `single` (default for 1 `--image`): classic single character image.
+  - `three_view`: 3 turnaround images (`S` Front, `E` Right Side, `N` Back) usable in any direction mode (`single`/`4dir`/`8dir`/`custom`); pass `--reference-directions S,E,N` (or the matching order of your 3 `--image` flags).
+  - `aligned_grid` (default for 2+ `--image` inputs when `--reference-input-mode` is omitted): `K` aligned directional images matching every unique active generated direction (`K ≥ 2`: e.g. 3 for mirrored `4dir` `S,E,N`, 4 for true `4dir` `S,E,N,W`, 5 for mirrored `8dir` `S,SE,E,NE,N`, 8 for true `8dir`, or the unique directions in `custom`).
+- **Custom multi-motion grids & pose tweaks (`--config`):**
+  - `custom_cells`: 1–9 objects `{"slot":"NW|N|NE|W|C|E|SW|S|SE","direction":"S|SE|E|NE|N|NW|W|SW","motion_id":"<id>"}` sorted top-left to bottom-right on the 3×3 compass (`1–6` cells pack into compact `1×1`..`2×3`, `7–9` cells keep 3×3 compass positions). Use `motion_pose_tweaks` (`{"<motion_id>": {...}}`) for per-motion bone tweaks.
+  - `pose_tweaks`: symmetric mannequin tuning (inspect full keys/ranges via `anim skeleton-catalog` under `pose_tweaks`), including `body_proportion` (`2.2..4.5`, default `3.0`, **`chibi` only** — lower is rounder, higher is taller while keeping total height aligned), `auto_mannequin_scale` (bool, default `true`, auto-fits character height in pixel mode at `≤55°`), `mannequin_scale` (`0.3..1.6`, default `1.0`), and `canvas_pad_top` / `canvas_pad_bottom` / `canvas_pad_front` / `canvas_pad_back` (`0.0..1.5`, default `0.0`; `front`/`back` adapt per direction across `4dir`/`8dir`). Preview tweaks via `anim skeleton-preview` before paying.
+- **Direction count & cost warning:** always check how many directions are needed (unless already stated or clear from the project). **`1080p`/`1080p_full` costs substantially more than `480p`/`720p`:** recommend **`single`** (`480p`/`720p`) or **`4dir`** (`720p+`) for experiments, and reserve **`8dir`** (or 5–9 `custom` cells, which require `1080p`+ for per-panel clarity) for confirmed final runs after sharing live `--quote` costs.
+- **Generation flags, model tier & limits:** `--animation-model standard|pro` (default `standard`; `pro` maps `1080p_full` → `1080p` and aligns pixel grids to 8px multiples — verify live `--quote`), `--style-mode pixel` (`pixel|hd`), `--resolution 1080p` (`480p|720p|1080p|1080p_full`; `1–2` cells allow `480p+`, `3–4` cells require `720p+`, `5–9` cells require `1080p+`), `--duration 2` (`2|3|4`), `--prompt` (optional extra style/action or held-weapon intent; server runs AI prompt compilation automatically), `--remove-bg none` (`none|standard|advanced`), `--remove-bg-batch-size 16` (`2|4|8|16` when `standard`), `--bg-color '#00b140'` (auto `#c6c6c6` under removal), `--alpha-mode sharp` (pixel) / `soft` (hd), `--high-frame-rate`, `--auto-scale-to-input` (HD only), `--quote`, and `--dry-run`. For shared post-generation QA, loop cleanup, green-screen cutout, and cross-action anchor alignment, follow [../tutorials/frame-animation/animation-production.md](../tutorials/frame-animation/animation-production.md) (and [../tutorials/frame-animation/pixel.md](../tutorials/frame-animation/pixel.md) for pixel constraints).
 
 ## Frame Animation V1 & Keyframes (`anim v1`, `anim keyframes`)
 

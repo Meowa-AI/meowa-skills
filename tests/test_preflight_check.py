@@ -678,6 +678,129 @@ def test_skeleton_motion_download_and_preview_commands(monkeypatch, tmp_path, ca
     capsys.readouterr()
 
 
+def test_skeleton_multiview_custom_cells_weapon_proxy_and_animation_model(monkeypatch, tmp_path, capsys):
+    from api import animations as anim_mod
+
+    submitted: list[tuple[str, dict, dict | None, str]] = []
+    ensured_batches: list[list[str]] = []
+
+    def fake_ensure_asset_ids(self, values, **kw):
+        batch = [str(v) for v in (values or [])]
+        ensured_batches.append(batch)
+        return [f"pfile_{i}" for i in range(len(batch))]
+
+    def fake_submit_and_run(self, path, body, *, args, operation, quote_params=None, slug_seed="", **kw):
+        submitted.append((path, body, quote_params, slug_seed))
+        return {"ok": True, "operation": operation, "quote_params": quote_params, "body": body}
+
+    monkeypatch.setattr(api_client.MeowaClient, "ensure_asset_ids", fake_ensure_asset_ids)
+    monkeypatch.setattr(api_client.MeowaClient, "submit_and_run", fake_submit_and_run)
+    monkeypatch.setattr(api_client.MeowaClient, "try_ensure_auth", lambda self: "")
+
+    # 1. Repeatable --image with three_view, --reference-directions, --weapon-proxy-mode, --animation-model pro
+    assert meowa.main([
+        "anim", "skeleton",
+        "--image", "front.png", "--image", "right.png", "--image", "back.png",
+        "--reference-input-mode", "three_view", "--reference-directions", "s,e,n",
+        "--motion", "sword_attack", "--direction", "4dir",
+        "--weapon-proxy-mode", "hide", "--animation-model", "pro",
+        "--no-wait", "--json",
+    ]) == 0
+    capsys.readouterr()
+    assert ensured_batches[-1] == ["front.png", "right.png", "back.png"]
+    path, body, qparams, slug = submitted[-1]
+    assert path == "/api/v2/animations/v2/omni-reference"
+    assert body["reference_image_asset_ids"] == ["pfile_0", "pfile_1", "pfile_2"]
+    assert body["animation_model"] == "pro"
+    assert body["skeleton_ref_config"]["reference_input_mode"] == "three_view"
+    assert body["skeleton_ref_config"]["reference_directions"] == ["S", "E", "N"]
+    assert body["skeleton_ref_config"]["weapon_proxy_mode"] == "hide"
+    assert qparams is None
+    assert slug == "anim-skeleton-sword_attack"
+
+    # 2. Quote mode passes actual image count (3) without uploading, and omits default animation_model when unset
+    prev_uploads = len(ensured_batches)
+    assert meowa.main([
+        "anim", "skeleton",
+        "--image", "front.png", "--image", "right.png", "--image", "back.png",
+        "--reference-input-mode", "three_view",
+        "--motion", "walk", "--direction", "4dir", "--quote", "--json",
+    ]) == 0
+    capsys.readouterr()
+    assert len(ensured_batches) == prev_uploads
+    _, q_body, q_params, _ = submitted[-1]
+    assert "animation_model" not in q_body
+    assert q_params is not None and q_params["reference_image_count"] == 3
+
+    # 3. Custom multi-motion --config works without top-level --motion or --direction (both preview & generate)
+    custom_cfg = tmp_path / "custom.json"
+    custom_cfg.write_text(json.dumps({
+        "camera_preset": "side",
+        "custom_cells": [
+            {"slot": "W", "direction": "E", "motion_id": "walk"},
+            {"slot": "E", "direction": "E", "motion_id": "run"},
+        ],
+        "pose_tweaks": {"body_proportion": 2.6, "canvas_pad_front": 0.2},
+    }), encoding="utf-8")
+
+    assert meowa.main([
+        "anim", "skeleton", "--image", "hero.png", "--config", f"@{custom_cfg}",
+        "--no-wait", "--json",
+    ]) == 0
+    capsys.readouterr()
+    _, c_body, _, c_slug = submitted[-1]
+    assert c_body["skeleton_ref_config"]["direction_mode"] == "custom"
+    assert "motion_id" not in c_body["skeleton_ref_config"]
+    assert c_body["skeleton_ref_config"]["pose_tweaks"]["body_proportion"] == 2.6
+    assert c_slug == "anim-skeleton-walk"
+
+    class _FakePreviewResp:
+        status_code = 200
+        headers = {
+            "Content-Type": "image/png",
+            "X-Skeleton-Camera-Preset": "side",
+            "X-Skeleton-Direction-Mode": "custom",
+            "X-Skeleton-Motion-Id": "walk",
+            "X-Skeleton-Body-Type": "chibi",
+        }
+
+        def iter_content(self, chunk_size=65536):
+            yield b"\x89PNG\r\n\x1a\nfake"
+
+        def close(self):
+            pass
+
+    preview_posts: list[dict] = []
+    monkeypatch.setattr(
+        anim_mod.requests,
+        "post",
+        lambda url, json=None, **kw: preview_posts.append(json) or _FakePreviewResp(),
+    )
+    assert meowa.main([
+        "anim", "skeleton-preview",
+        "--config", f"@{custom_cfg}", "--weapon-proxy-mode", "show",
+        "--output-dir", str(tmp_path / "custom_prev"), "--json",
+    ]) == 0
+    prev_out = json.loads(capsys.readouterr().out)
+    assert Path(prev_out["path"]).is_file()
+    assert preview_posts[-1]["skeleton_ref_config"]["direction_mode"] == "custom"
+    assert preview_posts[-1]["skeleton_ref_config"]["weapon_proxy_mode"] == "show"
+
+    # 4. Local fail-fast (exit code 2, zero uploads) on invalid multi-view / missing motion combinations
+    uploads_before_bad = len(ensured_batches)
+    for bad_argv in (
+        ["anim", "skeleton", "--image", "a.png", "--json"],
+        ["anim", "skeleton", "--image", "a.png", "--image", "b.png", "--motion", "walk", "--reference-input-mode", "single", "--json"],
+        ["anim", "skeleton", "--image", "a.png", "--image", "b.png", "--motion", "walk", "--reference-input-mode", "three_view", "--json"],
+        ["anim", "skeleton", "--image", "a.png", "--motion", "walk", "--reference-input-mode", "aligned_grid", "--json"],
+        ["anim", "skeleton", "--image", "a.png", "--image", "b.png", "--image", "c.png", "--motion", "walk", "--reference-input-mode", "three_view", "--reference-directions", "S,W,N", "--json"],
+        ["anim", "skeleton", "--image", "a.png", "--image", "b.png", "--motion", "walk", "--reference-directions", "S,E,N", "--json"],
+    ):
+        assert meowa.main(bad_argv) == 2, bad_argv
+        capsys.readouterr()
+    assert len(ensured_batches) == uploads_before_bad
+
+
 def test_all_python_cli_modules_only_reference_v2_routes():
     legacy_route_re = re.compile(r"^/api/(?!v2(?:/|$))[a-z0-9_-]")
     for py_file in [SKILL_DIR / "meowa.py", *sorted((SKILL_DIR / "api").glob("*.py"))]:

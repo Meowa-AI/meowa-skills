@@ -32,6 +32,9 @@ _SKELETON_DIRECTION_MODES = ("single", "4dir", "8dir", "custom")
 _SKELETON_DIRECTIONS = ("S", "SE", "E", "NE", "N", "NW", "W", "SW")
 _SKELETON_BODY_TYPES = ("chibi", "realistic")
 _SKELETON_MOTION_PROFILES = ("steady", "dynamic")
+_SKELETON_WEAPON_PROXY_MODES = ("auto", "show", "hide")
+_SKELETON_REFERENCE_INPUT_MODES = ("single", "three_view", "aligned_grid")
+_ANIMATION_MODELS = ("standard", "pro")
 _SKELETON_WHITE_BODY_FILES = {
     "chibi": "bodies/chibi_mannequin.glb",
     "realistic": "bodies/realistic_mannequin.glb",
@@ -72,7 +75,12 @@ class _TrackExplicitBool(argparse.BooleanOptionalAction):
 
 
 def _add_skeleton_config_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--motion", required=True, help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog`.")
+    parser.add_argument(
+        "--motion",
+        action=_TrackExplicit,
+        default="",
+        help="Motion preset ID from `anim skeleton-search` or `anim skeleton-catalog` (optional when --config supplies motion_id or custom_cells).",
+    )
     parser.add_argument(
         "--direction",
         action=_TrackExplicit,
@@ -122,10 +130,55 @@ def _add_skeleton_config_args(parser: argparse.ArgumentParser) -> None:
         help="Optional motion profile override: steady or dynamic.",
     )
     parser.add_argument(
+        "--weapon-proxy-mode",
+        action=_TrackExplicit,
+        choices=_SKELETON_WEAPON_PROXY_MODES,
+        default=None,
+        help="Optional 3D weapon proxy visibility for sword motions: auto (default), show, or hide.",
+    )
+    parser.add_argument(
         "--config",
         default="",
-        help="Optional JSON object or @file merged into skeleton_ref_config (custom_cells, custom_directions, pose_tweaks, motion_pose_tweaks, or a saved preview config). Explicit CLI flags override matching keys.",
+        help="Optional JSON object or @file merged into skeleton_ref_config (custom_cells, custom_directions, pose_tweaks, motion_pose_tweaks, weapon_proxy_mode, reference_input_mode, reference_directions, or a saved preview config). Explicit CLI flags override matching keys.",
     )
+
+
+def _skeleton_primary_motion_id(cfg: dict[str, Any]) -> str:
+    mid = str(cfg.get("motion_id") or "").strip()
+    if mid:
+        return mid
+    cells = cfg.get("custom_cells")
+    if isinstance(cells, list):
+        for cell in cells:
+            if isinstance(cell, dict):
+                cell_mid = str(cell.get("motion_id") or "").strip()
+                if cell_mid:
+                    return cell_mid
+    return "custom"
+
+
+def _parse_skeleton_reference_directions(raw: str) -> list[str]:
+    tokens = [tok.strip().upper() for tok in str(raw or "").split(",")]
+    if not tokens or any(not tok for tok in tokens):
+        raise CliUsageError(
+            "--reference-directions must be a comma-separated list of direction codes "
+            f"({', '.join(_SKELETON_DIRECTIONS)})."
+        )
+    if len(tokens) > 8:
+        raise CliUsageError("--reference-directions supports at most 8 entries.")
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for code in tokens:
+        if code not in _SKELETON_DIRECTIONS:
+            raise CliUsageError(
+                f"Invalid direction {code!r} in --reference-directions "
+                f"(allowed: {', '.join(_SKELETON_DIRECTIONS)})."
+            )
+        if code in seen:
+            raise CliUsageError(f"--reference-directions contains duplicate direction {code!r}.")
+        seen.add(code)
+        cleaned.append(code)
+    return cleaned
 
 
 def _build_skeleton_ref_config(args: argparse.Namespace) -> dict[str, Any]:
@@ -137,9 +190,32 @@ def _build_skeleton_ref_config(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError("--config must be a JSON object")
             cfg.update(extra_cfg)
 
-    cfg["motion_id"] = str(args.motion).strip()
-    if _was_explicit(args, "direction") or "direction_mode" not in cfg:
+    custom_cells = cfg.get("custom_cells")
+    custom_dirs = cfg.get("custom_directions")
+    has_nonempty_custom_cells = isinstance(custom_cells, list) and len(custom_cells) > 0
+    has_nonempty_custom_dirs = isinstance(custom_dirs, list) and len(custom_dirs) > 0
+    has_complete_custom_cells = (
+        has_nonempty_custom_cells
+        and all(isinstance(c, dict) and str(c.get("motion_id") or "").strip() for c in custom_cells)
+    )
+    if _was_explicit(args, "motion"):
+        motion_val = str(args.motion or "").strip()
+        if not motion_val:
+            raise CliUsageError("--motion must not be empty.")
+        cfg["motion_id"] = motion_val
+    else:
+        existing_motion = str(cfg.get("motion_id") or "").strip()
+        if existing_motion:
+            cfg["motion_id"] = existing_motion
+        elif not has_complete_custom_cells:
+            raise CliUsageError(
+                "--motion is required unless --config supplies motion_id or custom_cells with per-cell motion_id."
+            )
+
+    if _was_explicit(args, "direction"):
         cfg["direction_mode"] = args.direction
+    elif "direction_mode" not in cfg:
+        cfg["direction_mode"] = "custom" if (has_nonempty_custom_cells or has_nonempty_custom_dirs) else args.direction
     if _was_explicit(args, "camera_preset") or "camera_preset" not in cfg:
         cfg["camera_preset"] = args.camera_preset
     if _was_explicit(args, "body_type") or "body_type" not in cfg:
@@ -155,6 +231,8 @@ def _build_skeleton_ref_config(args: argparse.Namespace) -> dict[str, Any]:
         cfg["mirror"] = bool(args.mirror)
     if _was_explicit(args, "motion_profile") and args.motion_profile is not None:
         cfg["motion_profile"] = args.motion_profile
+    if _was_explicit(args, "weapon_proxy_mode") and args.weapon_proxy_mode is not None:
+        cfg["weapon_proxy_mode"] = args.weapon_proxy_mode
     return cfg
 
 
@@ -348,11 +426,41 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
     # 6. skeleton
     sk = sp.add_parser("skeleton", help="Generate single- or multi-direction Frame Animation V2 driven by a 3D skeleton motion preset.")
-    sk.add_argument("--image", required=True, help="Single character image path or V2 asset_id.")
+    sk.add_argument(
+        "--image",
+        action="append",
+        required=True,
+        help="Character reference image path or V2 asset_id (repeatable, 1..8: 1 for single, 3 for three_view S/E/N, or K aligned directional images for aligned_grid).",
+    )
     _add_skeleton_config_args(sk)
-    sk.add_argument("--prompt", default="", help="Optional extra style/action instruction.")
+    sk.add_argument(
+        "--reference-input-mode",
+        action=_TrackExplicit,
+        choices=_SKELETON_REFERENCE_INPUT_MODES,
+        default=None,
+        help="Reference image input mode: single (1 image), three_view (3 turnaround images: S, E, N), or aligned_grid (K aligned directional images matching active grid directions). Defaults to single for 1 image or aligned_grid for multiple.",
+    )
+    sk.add_argument(
+        "--reference-directions",
+        action=_TrackExplicit,
+        default="",
+        help="Optional comma-separated direction codes matching --image order (e.g. S,E,N for three_view or S,E,N for mirrored 4dir aligned_grid).",
+    )
+    sk.add_argument("--prompt", default="", help="Optional extra style/action or held-weapon instruction.")
     sk.add_argument("--style-mode", choices=("pixel", "hd"), default="pixel", help="Style mode (default: pixel).")
-    sk.add_argument("--resolution", choices=("480p", "720p", "1080p", "1080p_full"), default="1080p", help="Resolution tier (default: 1080p; 4dir requires 720p|1080p|1080p_full, 8dir requires 1080p|1080p_full).")
+    sk.add_argument(
+        "--animation-model",
+        action=_TrackExplicit,
+        choices=_ANIMATION_MODELS,
+        default="standard",
+        help="Animation model tier: standard (default) or pro (pro maps 1080p_full to 1080p; verify live --quote).",
+    )
+    sk.add_argument(
+        "--resolution",
+        choices=("480p", "720p", "1080p", "1080p_full"),
+        default="1080p",
+        help="Resolution tier (default: 1080p; 1-2 cells allow 480p+, 3-4 cells require 720p+, 5-9 cells require 1080p+; pro maps 1080p_full to 1080p).",
+    )
     sk.add_argument("--duration", type=int, choices=(2, 3, 4), default=2, help="Output duration seconds 2|3|4 (default: 2).")
     sk.add_argument("--remove-bg", choices=("none", "standard", "advanced"), default="none", help="Background removal: none, standard, or advanced (default: none).")
     sk.add_argument("--remove-bg-batch-size", type=_parse_remove_bg_batch_size, choices=(2, 4, 8, 16), default=16, help="Removal batch size when --remove-bg standard (2|4|8|16, default: 16; ignored when --remove-bg advanced).")
@@ -901,8 +1009,9 @@ def _handle_skeleton_preview(client: MeowaClient, args: argparse.Namespace) -> d
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()[:6]
+        primary_motion = _skeleton_primary_motion_id(skeleton_ref_config)
         fname = (
-            f"{_safe_slug_part(skeleton_ref_config['motion_id'], 'motion')}_"
+            f"{_safe_slug_part(primary_motion, 'motion')}_"
             f"{_safe_slug_part(h_preset, 'view')}_"
             f"{_safe_slug_part(dir_slug, 'dir')}_"
             f"{_safe_slug_part(h_body_type, 'chibi')}_"
@@ -933,7 +1042,7 @@ def _handle_skeleton_preview(client: MeowaClient, args: argparse.Namespace) -> d
                     pass
 
         effective = {
-            "motion_id": str(resp.headers.get("X-Skeleton-Motion-Id") or skeleton_ref_config["motion_id"]),
+            "motion_id": str(resp.headers.get("X-Skeleton-Motion-Id") or primary_motion),
             "body_type": str(resp.headers.get("X-Skeleton-Body-Type") or skeleton_ref_config.get("body_type") or "chibi"),
             "camera_preset": h_preset,
             "elevation_deg": float(resp.headers["X-Skeleton-Elevation-Deg"]) if resp.headers.get("X-Skeleton-Elevation-Deg") else None,
@@ -973,8 +1082,38 @@ def _handle_skeleton(client: MeowaClient, args: argparse.Namespace) -> dict[str,
     quote_only = bool(getattr(args, "quote", False))
     project_id = getattr(args, "project_id", None)
     skeleton_ref_config = _build_skeleton_ref_config(args)
+    if _was_explicit(args, "reference_input_mode") and args.reference_input_mode is not None:
+        skeleton_ref_config["reference_input_mode"] = args.reference_input_mode
+    if _was_explicit(args, "reference_directions"):
+        skeleton_ref_config["reference_directions"] = _parse_skeleton_reference_directions(args.reference_directions)
 
-    img_ids = [] if quote_only else [client.ensure_asset_id(args.image, kind="image", project_id=project_id)]
+    raw_images = [
+        str(item).strip()
+        for item in (args.image if isinstance(args.image, list) else [args.image])
+        if str(item or "").strip()
+    ]
+    if not raw_images:
+        raise CliUsageError("At least one --image is required.")
+    if len(raw_images) > 8:
+        raise CliUsageError("anim skeleton supports at most 8 --image inputs.")
+
+    ref_mode = str(skeleton_ref_config.get("reference_input_mode") or "").strip().lower()
+    if ref_mode == "single" and len(raw_images) != 1:
+        raise CliUsageError(f"reference_input_mode=single requires exactly 1 --image; got {len(raw_images)}.")
+    if ref_mode == "three_view" and len(raw_images) != 3:
+        raise CliUsageError(f"reference_input_mode=three_view requires exactly 3 --image inputs (S, E, N); got {len(raw_images)}.")
+    if ref_mode == "aligned_grid" and len(raw_images) < 2:
+        raise CliUsageError(f"reference_input_mode=aligned_grid requires at least 2 --image inputs; got {len(raw_images)}.")
+    cfg_ref_dirs = skeleton_ref_config.get("reference_directions")
+    if isinstance(cfg_ref_dirs, list) and cfg_ref_dirs:
+        if len(cfg_ref_dirs) != len(raw_images):
+            raise CliUsageError(
+                f"reference_directions has {len(cfg_ref_dirs)} entries but {len(raw_images)} --image input(s) were provided."
+            )
+        if ref_mode == "three_view" and {str(d).strip().upper() for d in cfg_ref_dirs} != {"S", "E", "N"}:
+            raise CliUsageError("reference_directions for three_view mode must contain exactly S, E, N.")
+
+    img_ids = [] if quote_only else client.ensure_asset_ids(raw_images, kind="image", project_id=project_id)
     alpha_mode = args.alpha_mode if _was_explicit(args, "alpha_mode") else ("soft" if args.style_mode == "hd" else "sharp")
     bg_color = args.bg_color if _was_explicit(args, "bg_color") else ("#c6c6c6" if args.remove_bg != "none" else "#00b140")
 
@@ -993,6 +1132,8 @@ def _handle_skeleton(client: MeowaClient, args: argparse.Namespace) -> dict[str,
         "skeleton_ref_config": skeleton_ref_config,
         "dry_run": args.dry_run,
     }
+    if _was_explicit(args, "animation_model"):
+        body["animation_model"] = args.animation_model
     if args.remove_bg == "standard":
         body["remove_bg_batch_size"] = args.remove_bg_batch_size
 
@@ -1000,17 +1141,18 @@ def _handle_skeleton(client: MeowaClient, args: argparse.Namespace) -> dict[str,
     if quote_only:
         quote_params = {
             **body,
-            "reference_image_count": 1,
+            "reference_image_count": len(raw_images),
             "reference_video_count": 0,
         }
 
+    primary_motion = _skeleton_primary_motion_id(skeleton_ref_config)
     return client.submit_and_run(
         "/api/v2/animations/v2/omni-reference",
         body,
         args=args,
         operation="animations/v2/omni-reference",
         quote_params=quote_params,
-        slug_seed=f"anim-skeleton-{args.motion}",
+        slug_seed=f"anim-skeleton-{primary_motion}",
         is_paid_submission=not args.dry_run,
     )
 

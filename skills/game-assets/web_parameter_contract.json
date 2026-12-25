@@ -2974,17 +2974,41 @@
       "templates_command": "anim skeleton-catalog",
       "recovery_command": "poll",
       "recovery_workflow_id": "meowa_animation",
+      "web_sources": [
+        "components/SkeletonAnimationPanel.tsx",
+        "components/SkeletonPoseTweaksDialog.tsx",
+        "components/MeowaAnimationModelControl.tsx",
+        "services/skeletonMultigridService.ts"
+      ],
       "endpoint": "/api/v2/animations/v2/omni-reference",
       "parameters": {
         "image_file": {
           "flag": "--image",
           "required": true,
-          "request_field": "reference_image_asset_ids"
+          "max_count": 8,
+          "request_field": "reference_image_asset_ids",
+          "notes": "Repeatable 1..8 character reference images: 1 for single, 3 for three_view (S, E, N), or K aligned directional images for aligned_grid."
+        },
+        "reference_input_mode": {
+          "flag": "--reference-input-mode",
+          "default": null,
+          "choices": [
+            "single",
+            "three_view",
+            "aligned_grid"
+          ],
+          "request_field": "skeleton_ref_config.reference_input_mode"
+        },
+        "reference_directions": {
+          "flag": "--reference-directions",
+          "default": "",
+          "request_field": "skeleton_ref_config.reference_directions"
         },
         "motion_id": {
           "flag": "--motion",
-          "required": true,
-          "request_field": "skeleton_ref_config.motion_id"
+          "required": false,
+          "request_field": "skeleton_ref_config.motion_id",
+          "notes": "Optional when --config supplies motion_id or custom_cells with per-cell motion_id."
         },
         "direction_mode": {
           "flag": "--direction",
@@ -3051,6 +3075,16 @@
           ],
           "request_field": "skeleton_ref_config.motion_profile"
         },
+        "weapon_proxy_mode": {
+          "flag": "--weapon-proxy-mode",
+          "default": null,
+          "choices": [
+            "auto",
+            "show",
+            "hide"
+          ],
+          "request_field": "skeleton_ref_config.weapon_proxy_mode"
+        },
         "prompt": {
           "flag": "--prompt",
           "default": "",
@@ -3065,6 +3099,15 @@
           ],
           "request_field": "style_mode"
         },
+        "animation_model": {
+          "flag": "--animation-model",
+          "default": "standard",
+          "choices": [
+            "standard",
+            "pro"
+          ],
+          "request_field": "animation_model"
+        },
         "resolution": {
           "flag": "--resolution",
           "default": "1080p",
@@ -3074,7 +3117,8 @@
             "1080p",
             "1080p_full"
           ],
-          "request_field": "resolution"
+          "request_field": "resolution",
+          "notes": "1-2 cells allow 480p+, 3-4 cells require 720p+, 5-9 cells require 1080p+; pro maps 1080p_full to 1080p."
         },
         "duration_seconds": {
           "flag": "--duration",
@@ -3115,6 +3159,11 @@
         "background_color": {
           "flag": "--bg-color",
           "default": "#00b140",
+          "conditional_default": {
+            "none": "#00b140",
+            "standard": "#c6c6c6",
+            "advanced": "#c6c6c6"
+          },
           "request_field": "background_color"
         },
         "alpha_mode": {
@@ -3138,12 +3187,18 @@
         "auto_scale_to_input": {
           "flag": "--auto-scale-to-input",
           "default": false,
+          "available_when": {
+            "style_mode": [
+              "hd"
+            ]
+          },
           "request_field": "auto_scale_to_input"
         },
         "skeleton_ref_config": {
           "flag": "--config",
           "default": "",
-          "request_field": "skeleton_ref_config"
+          "request_field": "skeleton_ref_config",
+          "notes": "JSON or @file merged into skeleton_ref_config (custom_cells, custom_directions, pose_tweaks including chibi body_proportion and canvas_pad_*, motion_pose_tweaks, weapon_proxy_mode, reference_input_mode, reference_directions)."
         }
       }
     },
